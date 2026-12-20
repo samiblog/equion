@@ -364,7 +364,8 @@ def _diag(p, target, lags=2, chow=None, cusum=True):
     obj = EquationObject(wf, "diag")
     from ..formula.parser import has_instruments
     obj._adopt(obj._make(expr, method="tsls" if has_instruments(expr) else None), expr, loud=False)
-    implicit.append("지금 자료로 추정해 진단(채택 계수가 아니라)")
+    implicit.append("파일의 식을 지금 자료로 다시 추정해 진단" if getattr(p, "is_file", False)
+                    else "지금 자료로 추정해 진단(채택 계수가 아니라)")
     tabs, charts, lines = [], [], []
     d = obj.diagnostics(lags).data
     tabs.append(("진단 검정", d))

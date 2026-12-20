@@ -69,11 +69,16 @@ def bash_lines(text):
 
 
 def parses(line):
-    """명령줄로 읽히면 None, 아니면 까닭."""
+    """명령줄로 읽히면 None, 아니면 까닭. `equion 파일.equion 동작 …`은 파일 명령의 읽기로(D68 F2)."""
+    from equion.cli.filecmds import _parser as file_parser
     err = io.StringIO()
+    words = shlex.split(line)[1:]
     try:
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
-            build_parser().parse_args(shlex.split(line)[1:])
+            if words and words[0].lower().endswith(".equion"):
+                file_parser(words[0]).parse_args(words[1:] or ["show"])
+            else:
+                build_parser().parse_args(words)
     except SystemExit:
         return err.getvalue().strip().splitlines()[-1] if err.getvalue().strip() else "SystemExit"
     return None
@@ -97,8 +102,8 @@ def _main(tmp, t0):
     print("\n== A. 안내 ==")
     check("A1 제목 · 쓴 파일이 그대로 읽힌다", g.splitlines()[0] == "# Equion — Claude를 위한 모형 작업 안내"
           and os.path.isfile(guide.GUIDE) and os.path.isfile(guide.SKILL))
-    secs = re.findall(r"<!-- equion:auto (\w+) -->\n(.*?)<!-- /equion:auto -->", g, re.S)
-    check("A2 자동 표 셋이 채워져 있다(명령·분석·허용 목록)", sorted(n for n, _ in secs) == ["allowed", "analyses", "commands"]
+    secs = re.findall(r"<!-- equion:auto ([\w-]+) -->\n(.*?)<!-- /equion:auto -->", g, re.S)
+    check("A2 자동 표 넷이 채워져 있다(명령·분석·허용 목록·파일 동작)", sorted(n for n, _ in secs) == ["allowed", "analyses", "commands", "file-actions"]
           and all(body.startswith("| ") for _, body in secs))
     check("A3 파일의 표가 지금 코드와 같다(make_api --check와 같은 검사)", guide.sync(check=True) == [])
     import argparse
@@ -113,7 +118,7 @@ def _main(tmp, t0):
     check("A7 꼭 지킬 것 — 근거 기록·결과 불변·제안만·거른 후보·알아서 한 것", all(r in g for r in (
         "근거 기록의 이름", "결과는 고치지 않는다", "제안만", "거른 후보도 기록", "알아서 한 것")))
 
-    lead = g.split("## 3. 명령")[0]
+    lead = g.split("## 4. 프로젝트의 명령")[0]
     check("A8 지금 동작과 맞다 — p.hs는 record=True일 때만 기록 · 없는 메시지를 인용하지 않는다 · 그만둔 Desk·desk show를 말하지 않는다(D68)",
           'record=True' in lead and "기록이 같다" not in g and "견줄 지난 기록 없음" not in g and "desk show" not in g and "Desk" not in g)
     check("A9 정의를 고치는 명령이 규칙에 — block add·remove · data define · scenario define · note add · model/block/group define, "
@@ -121,13 +126,20 @@ def _main(tmp, t0):
           all(f"`{x}" in lead for x in ("block add", "block remove", "data define", "scenario define", "note add", "model define",
                                         "milestone restore", "history revert")) and "사람에게 먼저 묻는다" in lead
           and "바깥" in lead and "명령이 없는 고침(블록 파일에 새 식" not in lead)
-    mp = g.split("## 2. 프로젝트 지도")[1].split("## 3.")[0]
+    mp = g.split("## 3. 프로젝트 지도")[1].split("## 4.")[0]
     check("A10 프로젝트 지도 — VIEWS/·work/milestones/·exports/ · SCENARIOS/는 scenario define도 · 블록 파일은 block add도",
           all(x in mp for x in ("`VIEWS/*.toml`", "`work/milestones/`", "`exports/`", "`scenario define`", "`block add`", "`model define`")))
     check("A11 알아서 한 것은 work show로 전부 · 스크립트 단계의 '누가'(스크립트 · run:) · 손으로 고친 구역(3 · 스크립트는 !) · 상대 경로 규칙",
           "`equion work show sim:…`" in g and "'누가'는 `스크립트`" in g and "그 단계가 `!`" in g and "지금 폴더에서 먼저" in g)
     check("A12 스킬도 — block add · scenario define · 되돌리기는 묻는다 · work show",
           all(x in sk for x in ("block add", "scenario define", "milestone restore", "history revert", "work show")))
+
+    from equion.workfile import actions as A
+    fs = g.split("## 2. `.equion` 파일로 일하기")[1].split("## 3.")[0]
+    missing = [a.name for a in A.actions() if f"| `{a.name}` |" not in fs]
+    check("A13 파일로 일하기 — 동작 모두(표) · JSON을 직접 고치지 않는다 · 낡음 · 한 일(log) · Lectern 탭 · snapshot · 스킬도",
+          not missing and "JSON을 직접 고치지 않는다" in lead and "낡은 결과" in fs and "`log`" in fs and "Equion 탭" in fs
+          and "equion snapshot" in fs and ".equion" in sk and "JSON을 직접 고치지 않는다" in sk and "log --script" in sk, f"{missing}")
 
     print("\n== B. 명령 예 ==")
     lines = bash_lines(g) + bash_lines(sk)
@@ -153,7 +165,7 @@ def _main(tmp, t0):
             r = wf.equation(f"skill_{i}").ls(x)
             ok.append(r is not None)
     check("C3 추정식 예가 예제 자료로 추정된다", ok and all(ok))
-    geqs = [strip_comment(x.strip()) for x in g.split("## 9. 방정식 문법")[1].split("| 쓸 수 있는 것")[0].split("\n")
+    geqs = [strip_comment(x.strip()) for x in g.split("## 10. 방정식 문법")[1].split("| 쓸 수 있는 것")[0].split("\n")
             if x.startswith("    ") and x.strip()]
     check("C4 안내의 방정식 예 — 추정식·추정식·항등식·추정식·비선형", [classify_line(x) for x in geqs] ==
           ["estimated", "estimated", "identity", "estimated", "nls"], str(geqs))

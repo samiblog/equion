@@ -306,21 +306,21 @@ print("\n".join(eqn.help.guide_text().splitlines()[4:19]))
 ```
 <!-- out -->
 ```text
+- **`.equion` 파일 하나** — 사람과 이야기하며 하는 분석의 기본. 자료·식·모형·시나리오·결과·메모·한 일이 JSON 글 파일 하나에 든다.
+  명령은 `equion 파일.equion 동작 …`(2절). 사람은 같은 파일을 Lectern의 Equion 탭에서 본다 — 둘이 같은 파일을 함께 고쳐도 꼬이지 않는다.
+- **프로젝트 폴더(`equion.toml`)** — 큰 모형의 정기 운영(자료 회차·블록·채택·월간 스크립트). 명령은 `equion est`·`hs`·`sim`·`an` …(3절부터),
+  기록은 `work/`. 지금 상태를 파일 하나로 보내려면 `equion snapshot 파일.equion`.
+
+어느 쪽이든 계산은 늘 `equion` 명령으로 하고, 결론은 이름(파일의 객체 · 프로젝트의 기록)으로 말합니다.
 
 ## 1. 꼭 지킬 것
 
-1. **계산은 명령으로.** 추정·과거 재현(HS)·전망·분석은 `equion est`·`hs`·`sim`·`an`으로 한다 — 할 때마다 `work/<종류>/<이름>/`에 기록이 남고
+1. **계산은 명령으로.** 파일이면 `equion 파일.equion est`·`solve`·`an` … — 결과가 그 파일의 객체와 한 일(`log`)로 남는다.
+   프로젝트면 추정·과거 재현(HS)·전망·분석은 `equion est`·`hs`·`sim`·`an`으로 한다 — 할 때마다 `work/<종류>/<이름>/`에 기록이 남고
    사람이 Lectern에서 그 기록을 연다. 같은 계산을 Python으로 따로 하지 않는다. 꼭 Python이면 `eqn.project(".")`의 메서드 — `p.est`·`p.sim`·`p.an`은
    명령과 같은 기록을 남기지만 `p.hs("main")`은 풀기만 한다(기록 `hs:`는 `p.hs("main", record=True)`).
-2. **결론에는 근거 기록의 이름을 붙인다.** "c5가 가장 낫다(근거 `est:cons_c5` · `hs:hs_0009`)". 이름 없는 수치를 말하지 않는다.
-3. **결과는 고치지 않는다.** `work/` 아래의 기록·`DATA/raw/`의 원자료·보고서와 노트의 결과 구역(`<!-- equion:… -->` 사이)은 손대지 않는다.
-   다시 계산하면 새 기록이고, 구역은 `note run`·`report update`가 바꾼다.
-4. **정의 파일은 명령으로 먼저 고친다.** 채택은 `equion adopt est:…`, 회차 바꾸기는 `equion data use`, 정의로 남기기는 `equion an keep`,
-   블록 파일의 식 한 줄은 `equion block add 블록 "식"`·`block remove 블록:목표`, 자료 정의(출처·시리즈)는 `equion data define`,
-   모형·블록·묶음은 `model define`·`block define`·`group define`, 시나리오는 `scenario define`, 노트의 블록은 `note add` —
-   명령으로 고친 것은 바뀜 기록에 누가(Claude)와 함께 남는다. 여러 파일은 제안(`equion propose new … ` → 사람이 `propose apply`).
-   명령이 없는 고침(주석·가정 CSV의 값 등)은 사람이 시켰을 때만 직접 고치고 — 다음 명령 때 '바깥' 바뀜으로 바뀜 기록에 남는다 — 무엇을 고쳤는지 말한다.
-   **정의를 한꺼번에 되돌리는 명령(`milestone restore`·`history revert`)은 사람에게 먼저 묻는다** — 사람이 시켰어도 먼저 무엇이 물려지는지
+2. **결론에는 근거 기록의 이름을 붙인다.** "c5가 가장 낫다(근거 `est:cons_c5` · `hs:hs_0009`)" — 파일이면 파일·객체 이름과 고친 차례
+   ("`소비.equion`의 `eq_cn`, revision 7"). 이름 없는 수치를 말하지 않는다.
 ```
 
 Claude Code 스킬 초안도 들어 있습니다(`equion guide skill`). 쓰려면 사람이 시킬 때 `equion guide skill --install user`(모든 프로젝트) 또는

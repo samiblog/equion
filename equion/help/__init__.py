@@ -18,7 +18,7 @@ from typing import Dict, List
 HERE = os.path.dirname(os.path.abspath(__file__))
 GUIDE = os.path.join(HERE, "guide.md")        # claude.md가 아니다 — 대소문자를 가리지 않는 OS에서 CLAUDE.md(지시 파일)로 읽힌다
 SKILL = os.path.join(HERE, "skill", "SKILL.md")
-AUTO = re.compile(r"(<!-- equion:auto (\w+) -->\n)(.*?)(<!-- /equion:auto -->)", re.S)
+AUTO = re.compile(r"(<!-- equion:auto ([\w-]+) -->\n)(.*?)(<!-- /equion:auto -->)", re.S)
 
 
 def _cell(s) -> str:
@@ -61,9 +61,22 @@ def _allowed() -> str:
             f"| 스크립트 `.eqs` | 노트의 것 + {' · '.join(f'`{x}`' for x in script)} |")
 
 
+def _file_actions() -> str:
+    """파일 동작 표(`equion 파일.equion 동작`) — 동작 등록(equion.workfile.actions)에서."""
+    from ..workfile import actions as A
+    rows = ["| 동작 | 하는 일 | 파일을 | 예 |", "|---|---|---|---|"]
+    for a in A.actions():
+        what = a.help
+        if a.name == "an":
+            what += " — 파일에서 도는 분석: " + " · ".join(f"`{n}`" for n in A.file_analyses())
+        changes = "고친다" if a.changes else ("보기(--keep이면 고친다)" if a.changes_if else "보기")
+        rows.append(f"| `{a.name}` | {_cell(what)} | {changes} | `{_cell(a.example)}` |")
+    return "\n".join(rows)
+
+
 def auto_sections() -> Dict[str, str]:
-    """안내에 끼우는 표 {이름: md} — 등록부·명령줄에서."""
-    return {"commands": _commands(), "analyses": _analyses(), "allowed": _allowed()}
+    """안내에 끼우는 표 {이름: md} — 등록부·명령줄·파일 동작에서."""
+    return {"commands": _commands(), "analyses": _analyses(), "allowed": _allowed(), "file-actions": _file_actions()}
 
 
 def fill(text: str) -> str:

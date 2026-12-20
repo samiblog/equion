@@ -1,0 +1,436 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+test_filecmds.py — 파일 중심 명령줄(D68 F2): `equion 파일.equion 동작 …` · `equion new 파일.equion` · `equion snapshot`.
+
+실행: uv run python tests/test_filecmds.py   (종료코드 = 실패 수)
+
+  A. 등록: 동작 목록·예시가 명령줄로 읽힌다 · 파일에서 도는 분석 · 목록(catalog)
+  B. 새 파일: 자료에서 · 주기·기간으로 · 있는 파일은 --force만 · 확장자 · 첫 한 일
+  C. 보기: 개요·시리즈·식·모형·값·한 일·검사 — md 모양(제목 하나·요약·표 캡션은 표 위) · --json · 보기는 파일을 바꾸지 않는다
+  D. 고치기: smpl·meta·genr·est(OLS·2SLS 저절로)·model·scenario(충격)·solve·forecast·memo·graph·delete·title — 고칠 때마다 revision +1 · 한 일 한 줄
+  E. 다시 돌리기: log --script의 줄을 새 폴더에서 차례로 치면 같은 파일(자료·객체·계수)
+  F. 오류: 없는 파일·시리즈·모형 · 이름 겹침 · 틀린 충격 · 모르는 동작(종료 코드 3) · --json 오류 · 다른 쪽이 고치는 중
+  G. 분석: an(단위근·기초 통계·상관·안정성) · 상대 표본 · --keep(메모 — 차트까지) · 파일에서 못 도는 분석
+  H. 차트: 색을 적지 않는다(Lectern이 고른 색 조합) · 자료는 차트 안에 · 명령줄 기본은 한 줄
+  I. 함께 쓰기: 두 프로세스가 한꺼번에 고쳐도 둘 다 남는다(자물쇠가 차례로)
+  J. 대화 장면: Claude가 사람과 이야기하며 — 만들기 → 살펴보기 → 추정 → 모형 → 풀기 → 시나리오 → 메모 → 자료가 바뀌어 낡음 → 다시 추정
+  K. snapshot: 프로젝트 폴더의 지금 상태를 파일 하나로 — 파일만으로 다시 풀린다
+"""
+
+import contextlib
+import io
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+os.chdir(ROOT)
+
+import numpy as np  # noqa: E402
+
+import equion as eqn  # noqa: E402
+from equion.cli import main as cli  # noqa: E402
+from equion.workfile import actions as A  # noqa: E402
+from equion.workfile import eqfile  # noqa: E402
+
+PASS, FAIL = [], []
+TOY = eqn.datasets.path("toy_q")
+
+
+def check(name, cond, detail=""):
+    (PASS if cond else FAIL).append(name)
+    print(f"  [{'PASS' if cond else 'FAIL'}] {name}" + (f"  — {detail}" if detail and not cond else ""))
+
+
+def run(args, where=None):
+    out, err = io.StringIO(), io.StringIO()
+    old = os.getcwd()
+    os.chdir(where or old)
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = cli(list(args))
+    finally:
+        os.chdir(old)
+    return code, out.getvalue(), err.getvalue()
+
+
+def doc(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def md_shape(text: str) -> bool:
+    """Lectern 문서 모양 — 첫 줄 '# 제목' 하나, 다음 빈 줄 뒤 요약 문단, 표 캡션은 표 바로 위."""
+    lines = text.splitlines()
+    if not lines or not lines[0].startswith("# ") or sum(1 for ln in lines if ln.startswith("# ")) != 1:
+        return False
+    if len(lines) < 3 or lines[1] != "" or not lines[2].strip() or lines[2].startswith(("#", "|", "표 ")):
+        return False
+    for i, ln in enumerate(lines):
+        if ln.startswith("|") and (i == 0 or not lines[i - 1].startswith("|")):      # 표의 첫 줄 — 위에 빈 줄, 그 위에 '표 N.'
+            if i < 2 or lines[i - 1] != "" or not lines[i - 2].startswith("표 "):
+                return False
+    return True
+
+
+def main():
+    t0 = time.time()
+    os.environ["EQUION_WHO"] = "terminal"
+    tmp = tempfile.mkdtemp(prefix="eqn_filecmds_")
+    try:
+        _main(tmp)
+    finally:
+        os.environ.pop("EQUION_WHO", None)
+        shutil.rmtree(tmp, ignore_errors=True)
+    print(f"\n결과: {len(PASS)}/{len(PASS) + len(FAIL)} 통과 ({time.time() - t0:.1f}초)")
+    if FAIL:
+        print("실패:\n  " + "\n  ".join(FAIL))
+    return len(FAIL)
+
+
+def _main(tmp):
+    shutil.copy(TOY, os.path.join(tmp, "toy_q.csv"))
+    f = os.path.join(tmp, "toy.equion")
+
+    print("== A. 등록 ==")
+    names = [a.name for a in A.actions()]
+    want = {"show", "series", "log", "check", "import", "genr", "smpl", "meta", "delete", "est", "model", "scenario", "solve",
+            "forecast", "memo", "graph", "title", "an"}
+    check("A1 동작 목록 — 보기·자료·추정·모형·메모·분석", want <= set(names), f"{sorted(want - set(names))}")
+    from equion.cli.filecmds import _parser
+    p = _parser("toy.equion")
+    bad = []
+    for a in A.actions():
+        words = shlex.split(a.example)
+        try:
+            assert words[0] == "equion" and words[1].endswith(".equion")
+            ns = p.parse_args(words[2:])
+            assert ns.action == a.name
+        except (SystemExit, AssertionError, IndexError):
+            bad.append(a.name)
+    check("A2 동작마다 예시가 있고 명령줄로 읽힌다", not bad and all(a.example for a in A.actions()), f"{bad}")
+    fa = A.file_analyses()
+    check("A3 파일에서 도는 분석 — 시리즈·식·모형·식 객체 대상, 정의 파일을 만드는 분석(seas·genr)과 기록·블록 대상(fcsteval·split·system)은 빼고",
+          {"summary", "unitroot", "stats", "corr", "acf", "stability", "multipliers", "diag"} <= set(fa)
+          and not {"seas", "genr", "fcsteval", "split", "system"} & set(fa), f"{fa}")
+    cat = A.catalog()
+    est = next(c for c in cat if c["name"] == "est")
+    check("A4 목록(catalog) — 이름·이름표·묶음·고치는가·인자·선택지(Lectern 폼·안내가 쓴다)",
+          est["changes"] and est["group"] == "추정" and [g["name"] for g in est["args"]] == ["name", "spec"]
+          and any(o["name"] == "method" and "tsls" in o["choices"] for o in est["options"])
+          and not next(c for c in cat if c["name"] == "show")["changes"])
+
+    print("\n== B. 새 파일 ==")
+    code, out, err = run(["new", "toy.equion", "--data", "toy_q.csv", "--title", "소비함수 점검"], tmp)
+    d = doc(f)
+    check("B1 자료에서 새 파일 — 개요 md · 제목 · revision 1 · 첫 한 일(new …)",
+          code == 0 and out.startswith("# toy.equion — 소비함수 점검") and d["revision"] == 1 and d["title"] == "소비함수 점검"
+          and len(d["series"]) == 10 and d["log"][0]["cmd"].startswith("new toy.equion --data toy_q.csv")
+          and d["log"][0]["who"] == "terminal", f"{code} {err[:200]}")
+    check("B2 개요는 Lectern 문서 모양(제목 하나·요약·표 캡션은 표 위)", md_shape(out), out[:300])
+    code, out, err = run(["new", "toy.equion", "--data", "toy_q.csv"], tmp)
+    check("B3 있는 파일은 덮지 않는다(종료 코드 3) — 파일 그대로", code == 3 and "--force" in err and doc(f)["revision"] == 1, err)
+    e = os.path.join(tmp, "empty.equion")
+    code, out, err = run(["new", "empty.equion", "--freq", "Q", "--start", "2000Q1", "--end", "2030Q4"], tmp)
+    de = doc(e)
+    check("B4 주기·기간으로 빈 파일", code == 0 and de["workfile"]["freq"] == "Q" and de["series"] == [] and
+          de["workfile"]["start"] == "2000Q1", f"{code} {err}")
+    code, out, err = run(["new", "empty.equion", "--freq", "A", "--start", "2000", "--end", "2030", "--force"], tmp)
+    check("B5 --force면 덮는다(revision은 이어진다)", code == 0 and doc(e)["workfile"]["freq"] == "A" and doc(e)["revision"] == 2,
+          f"{code} {err}")
+    code, out, err = run(["new", "x.equion"], tmp)
+    code2, _, err2 = run(["new", "x.equion", "--template", "project"], tmp)
+    code3, _, err3 = run(["new", "folder", "--data", "toy_q.csv"], tmp)
+    check("B6 자료도 기간도 없으면 · 폴더 선택지와 섞으면 입력 오류(3)",
+          code == 3 and "--data" in err and code2 == 3 and code3 == 3 and not os.path.exists(os.path.join(tmp, "folder")),
+          f"{err} | {err2} | {err3}")
+
+    print("\n== C. 보기 ==")
+    before = open(f, "rb").read()
+    code, out, _ = run([f, "show", "CN"])
+    check("C1 시리즈 하나 — 요약 통계·끝 8기·흐름", code == 0 and md_shape(out) and "표 1. 요약 통계" in out and "표 2. 끝 8기" in out, out[:400])
+    code, out, _ = run([f, "series", "CN", "Y", "--last", "3"])
+    check("C2 값 표 — 기간 × 시리즈, 끝 3기", code == 0 and out.count("| 2019Q") == 3 and "| 기간 | CN | Y |" in out, out)
+    code, out, _ = run([f, "series", "CN", "--start", "2000Q1", "--end", "2000Q4", "--json"])
+    j = json.loads(out)
+    check("C3 --json — 기간·값", j["ok"] and j["periods"] == ["2000Q1", "2000Q2", "2000Q3", "2000Q4"] and len(j["series"]["CN"]) == 4)
+    code, out, _ = run([f])
+    check("C4 동작 없이 부르면 개요(show)", code == 0 and out.startswith("# toy.equion"))
+    code, out, _ = run([f, "--help"])
+    check("C5 --help — 동작과 예시", code == 0 and "est" in out and "예:" in out)
+    check("C6 보기는 파일을 바꾸지 않는다(바이트 그대로)", open(f, "rb").read() == before)
+
+    print("\n== D. 고치기 ==")
+    steps = [
+        (["smpl", "1971Q1", "2019Q4"], "표본 1971Q1~2019Q4"),
+        (["meta", "CN", "--unit", "조원", "--desc", "민간소비"], "CN"),
+        (["genr", "YD = Y - G"], "YD"),
+        (["est", "eq_i", "I c Y(-1) R"], "OLS I"),
+        (["est", "eq_cn", "CN c Y CN(-1) @inst G R CN(-1) Y(-1)"], "TSLS CN"),
+        (["model", "m", "--add", "eq_i", "--add", "eq_cn", "--identity", "Y = CN + I + G"], "추정식 2 · 항등식 1"),
+        (["solve", "m", "--start", "2010Q1", "--end", "2019Q4"], "baseline(_0) 2010Q1~2019Q4"),
+        (["scenario", "m", "high_g", "--shock", "G=+10%@2015Q1:2019Q4"], "충격 1"),
+        (["solve", "m", "--scenario", "high_g", "--start", "2010Q1", "--end", "2019Q4"], "high_g(_1)"),
+        (["forecast", "m", "2020Q1", "2020Q4", "--exog-fill", "last"], "2020Q1~2020Q4"),
+        (["memo", "note", "# 소비함수\\n\\n2SLS로 추정했다."], "메모 note"),
+        (["graph", "g_y", "Y", "Y_0", "Y_1", "--title", "국민소득"], "그래프 g_y"),
+        (["title", "소비함수 점검 — 1차", "--note", "toy_q 자료"], "제목"),
+    ]
+    rev = doc(f)["revision"]
+    bad = []
+    for args, want_summary in steps:
+        code, out, err = run([f] + args)
+        d = doc(f)
+        last = d["log"][-1]
+        ok = code == 0 and d["revision"] == rev + 1 and want_summary in last["summary"] and last["cmd"].split()[0] == args[0]
+        if not ok:
+            bad.append(f"{args[0]}: {code} {err[:150]} {last}")
+        rev = d["revision"]
+    check(f"D1 고치는 동작 {len(steps)}개 — 고칠 때마다 revision +1 · 한 일 한 줄(명령·결과)", not bad, " | ".join(bad))
+    d = doc(f)
+    w = eqn.wfopen(f)
+    objs = w._objects
+    check("D2 결과가 파일에 — 식 둘(OLS·TSLS)·모형(시나리오 둘·푼 것)·메모·그래프·만든 시리즈·풀이 시리즈",
+          objs["eq_i"].eq.method == "ols" and objs["eq_cn"].eq.method == "tsls" and set(objs["m"]._scenarios) >= {"baseline", "high_g"}
+          and set(objs["m"]._solved) == {"baseline", "high_g"} and objs["note"].md.startswith("# 소비함수\n\n")
+          and objs["g_y"].kind == "graph" and {"YD", "Y_0", "Y_1", "CN_0"} <= {s["name"] for s in d["series"]}
+          and d["title"] == "소비함수 점검 — 1차" and d["note"] == "toy_q 자료",
+          f"{list(objs)} {objs['eq_i'].eq.method} {objs['eq_cn'].eq.method} {list(objs['m']._solved)}")
+    code, out, _ = run([f, "show", "eq_cn"])
+    check("D3 식 보기 — 추정법·계수표·통계표", code == 0 and md_shape(out) and "TSLS 추정" in out and "표 1. 계수 추정값" in out, out[:300])
+    code, out, _ = run([f, "show", "m", "--json"])
+    j = json.loads(out)
+    check("D4 모형 보기(--json) — 식·시나리오·푼 것(낡음 아님)", j["equations"] == ["eq_i", "eq_cn"] and
+          {s["scenario"] for s in j["solved"]} == {"baseline", "high_g"} and not any(s["stale"] for s in j["solved"]), f"{j.get('solved')}")
+    code, out, _ = run([f, "delete", "YD"])
+    check("D5 지우기", code == 0 and "YD" not in {s["name"] for s in doc(f)["series"]})
+    code, out, _ = run([f, "check"])
+    check("D6 검사 — 문제 없음", code == 0 and "문제 없음" in out, out)
+
+    print("\n== E. 다시 돌리기 ==")
+    code, out, _ = run([f, "log", "--script", "--json"])
+    lines = json.loads(out)["script"]
+    re_dir = os.path.join(tmp, "replay")
+    os.makedirs(re_dir)
+    shutil.copy(TOY, os.path.join(re_dir, "toy_q.csv"))
+    bad = []
+    for ln in lines:
+        words = shlex.split(ln)
+        c, o, e_ = run(words[1:], re_dir)
+        if c != 0:
+            bad.append(f"{ln}: {e_[:120]}")
+    f2 = os.path.join(re_dir, "toy.equion")
+    if not bad:
+        a, b = eqn.wfopen(f), eqn.wfopen(f2)
+        same_series = list(a.data.columns) == list(b.data.columns) and np.allclose(a.data.to_numpy(float), b.data.to_numpy(float),
+                                                                                    equal_nan=True, rtol=1e-12, atol=1e-12)
+        ca, cb = a.eq_cn.coefs, b.eq_cn.coefs
+        same = same_series and list(a._objects) == list(b._objects) and np.allclose(ca.to_numpy(), cb.to_numpy(), rtol=1e-12)
+    else:
+        same = False
+    check(f"E1 한 일 {len(lines)}줄을 새 폴더에서 차례로 — 같은 자료·객체·계수", not bad and same, " | ".join(bad))
+    check("E2 다시 돌린 파일의 한 일도 같은 명령", [x["cmd"] for x in doc(f2)["log"]] == [x["cmd"] for x in doc(f)["log"]])
+
+    print("\n== F. 오류 ==")
+    rev = doc(f)["revision"]
+    cases = [
+        ([os.path.join(tmp, "nofile.equion"), "show"], "파일이 없습니다"),
+        ([f, "show", "NOSUCH"], "시리즈도 객체도 아닙니다"),
+        ([f, "series", "CN", "ZZ"], "없는 시리즈: ZZ"),
+        ([f, "est", "Y", "Y c G"], "시리즈 이름입니다"),
+        ([f, "est", "eq_bad", "CN c NOSUCH"], "NOSUCH"),
+        ([f, "solve", "nomodel"], "모형이 아닙니다"),
+        ([f, "scenario", "m", "s2", "--shock", "G+10%"], "변수=크기"),
+        ([f, "model", "m", "--add", "nothing"], "식이 아닙니다"),
+        ([f, "frob"], "고를 수 없는 값"),
+        ([f, "smpl", "2019Q4", "1990Q1"], "뒤"),
+        ([f, "delete", "ZZZ"], "없습니다"),
+    ]
+    bad = []
+    for args, text in cases:
+        c, o, e_ = run(args)
+        if c != 3 or text not in e_ or e_.count("'") % 2:
+            bad.append(f"{args[1:]}: {c} {e_.strip()[:120]}")
+    check(f"F1 틀린 입력 {len(cases)}가지 — 종료 코드 3 · 무엇이 틀렸는지(따옴표가 잘리지 않음)", not bad, " | ".join(bad))
+    check("F2 틀린 입력은 파일을 바꾸지 않는다", doc(f)["revision"] == rev)
+    c, o, e_ = run([f, "show", "NOSUCH", "--json"])
+    j = json.loads(o)
+    check("F3 --json이면 오류도 JSON 하나(표준출력)", c == 3 and j["error"]["exit_code"] == 3 and "NOSUCH" in j["error"]["message"], o)
+    c, o, e_ = run([f, "frob", "--json"])
+    check("F4 --json 사용법 오류도 JSON", c == 3 and "error" in json.loads(o), o[:200])
+    code = ("import sys,time; sys.path.insert(0, %r); from equion.workfile import eqfile\n"
+            "with eqfile.locked(%r):\n    print('held', flush=True); time.sleep(4)\n") % (ROOT, f)
+    proc = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+    proc.stdout.readline()
+    from equion.work import lock
+    os.environ[lock.TIMEOUT_ENV] = "0.5"
+    try:
+        c, o, e_ = run([f, "title", "끼어들기"])
+        c2, o2, _ = run([f, "show"])
+    finally:
+        os.environ.pop(lock.TIMEOUT_ENV, None)
+    proc.wait()
+    check("F5 다른 쪽이 고치는 중이면 기다린 뒤 알린다(3) — 보기는 잠그지 않아 그대로 된다",
+          c == 3 and "고치는 중" in e_ and c2 == 0 and doc(f)["title"] != "끼어들기", f"{c} {e_[:150]}")
+
+    print("\n== G. 분석 ==")
+    rev = doc(f)["revision"]
+    c, o, e_ = run([f, "an", "unitroot", "CN", "Y", "--trend", "ct"])
+    check("G1 단위근 — 결과·표·알아서 한 것, 파일은 그대로", c == 0 and md_shape(o) and "표 1. 단위근 검정" in o and "## 알아서 한 것" in o
+          and doc(f)["revision"] == rev, f"{c} {e_[:200]}")
+    c, o, e_ = run([f, "an", "stats", "CN", "dlog(Y)", "--smpl", "2000Q1:last", "--json"])
+    j = json.loads(o) if c == 0 else {}
+    check("G2 기초 통계 — 식 대상(dlog(Y)) · 상대 표본(2000Q1:last)", c == 0 and j["sample"] == ["2000Q1", "2019Q4"]
+          and set(j["result"]["rows"]) == {"CN", "dlog(Y)"}, f"{c} {e_[:200]} {j.get('sample')}")
+    c, o, e_ = run([f, "an", "stability", "m"])
+    check("G3 모형 분석(안정성)", c == 0 and "최대 |λ|" in o, e_[:200])
+    c, o, e_ = run([f, "an", "diag", "eq_i", "--chow", "2008Q3", "--json"])
+    j = json.loads(o) if c == 0 else {}
+    c2, o2, e2 = run([f, "an", "diag", "CN"])
+    check("G3b 식 진단 — 식 객체 이름으로(계열상관·이분산·정규성·Chow·CUSUM) · 식이 아니면 거절",
+          c == 0 and len(j["result"]["tests"]) >= 3 and any("Chow" in t["title"] for t in j["tables"])
+          and any("파일의 식" in x for x in j["implicit"]) and c2 == 3 and "식이 아닙니다" in e2, f"{e_[:200]} {e2[:200]}")
+    c, o, e_ = run([f, "an", "corr", "CN", "Y", "I", "--keep", "corr_memo"])
+    d = doc(f)
+    memo = next((x for x in d["objects"] if x["name"] == "corr_memo"), {})
+    check("G4 --keep — 결과를 메모로(차트까지 · 다시 칠 명령) · revision +1 · 한 일",
+          c == 0 and d["revision"] == rev + 1 and "```vega-lite" in memo.get("md", "") and "an corr CN Y I --keep corr_memo" in memo.get("md", "")
+          and d["log"][-1]["cmd"] == "an corr CN Y I --keep corr_memo", f"{c} {e_[:200]}")
+    c, o, e_ = run([f, "an", "seas", "CN"])
+    c2, o2, e2 = run([f, "an", "corr", "CN"])
+    check("G5 파일에서 못 도는 분석·대상 수가 틀리면 입력 오류(3)", c == 3 and c2 == 3 and "둘 이상" in e2, f"{e_[:100]} | {e2[:100]}")
+    c, o, e_ = run([f, "an", "unitroot", "CN", "--lags", "-1"])
+    check("G6 선택지의 한계(등록부) — 계산 전에 거절", c == 3 and "--lags" in e_, e_[:200])
+
+    print("\n== H. 차트 ==")
+    c, o, _ = run([f, "show", "CN"])
+    check("H1 명령줄 기본은 차트를 한 줄로(터미널·AI가 읽을 분량)", "```vega-lite" not in o and "그림 1." in o and "Lectern" in o)
+    c, o, _ = run([f, "show", "g_y", "--charts"])
+    blocks = [b.split("```")[0] for b in o.split("```vega-lite\n")[1:]]
+    specs = [json.loads(b) for b in blocks]
+    def colours(x):
+        s = json.dumps(x)
+        return any(k in s for k in ('"scheme"', '"#', '"fill"', '"stroke":', '"background"', '"font"'))
+    check("H2 --charts — 자료는 차트 안(values) · 색·글꼴을 적지 않는다(계열은 열로)",
+          c == 0 and specs and all("values" in s["data"] for s in specs) and not any(colours(s) for s in specs)
+          and specs[0]["encoding"]["color"] == {"field": "시리즈", "type": "nominal", "title": None}, f"{len(specs)}")
+    c, o, _ = run([f, "an", "corr", "CN", "Y", "I", "--charts"])
+    heat = [json.loads(b.split("```")[0]) for b in o.split("```vega-lite\n")[1:]]
+    check("H3 상관 색 격자도 색 조합을 적지 않는다", heat and not any(colours(s) for s in heat), f"{len(heat)}")
+
+    print("\n== I. 함께 쓰기 ==")
+    rev = doc(f)["revision"]
+    env = dict(os.environ, EQUION_WHO="terminal", PYTHONIOENCODING="utf-8")
+    cmd = [sys.executable, "-m", "equion", f]
+    p1 = subprocess.Popen(cmd + ["memo", "memo_a", "첫째"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    p2 = subprocess.Popen(cmd + ["memo", "memo_b", "둘째"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    o1, e1 = p1.communicate(timeout=120)
+    o2, e2 = p2.communicate(timeout=120)
+    r1, r2 = p1.returncode, p2.returncode
+    d = doc(f)
+    names = {o["name"] for o in d["objects"]}
+    check("I1 두 프로세스가 한꺼번에 고쳐도 둘 다 남는다(revision +2 · 한 일 둘)",
+          r1 == 0 and r2 == 0 and {"memo_a", "memo_b"} <= names and d["revision"] == rev + 2
+          and {x["cmd"] for x in d["log"][-2:]} == {"memo memo_a '첫째'", "memo memo_b '둘째'"},
+          f"{r1} {r2} {d['revision']} {e1.decode('utf-8', 'replace')[-300:]} {e2.decode('utf-8', 'replace')[-300:]}")
+    left = [n for n in os.listdir(tmp) if n.endswith(".tmp-equion")]
+    check("I2 임시 파일·자물쇠 밖 찌꺼기가 남지 않는다", not left, f"{left}")
+
+    print("\n== J. 대화 장면 ==")
+    # 사람: "toy_q 자료로 소비함수를 봐 줘" → Claude가 파일을 만들고 살펴본다
+    j_dir = os.path.join(tmp, "talk")
+    os.makedirs(j_dir)
+    shutil.copy(TOY, os.path.join(j_dir, "toy_q.csv"))
+    jf = "소비.equion"
+    say = []
+
+    def step(*args):
+        c, o, e_ = run([jf] + list(args), j_dir)
+        say.append((args[0], c))
+        return c, o, e_
+
+    c, o, e_ = run(["new", jf, "--data", "toy_q.csv", "--title", "소비함수"], j_dir)
+    c1, o1, _ = step("an", "summary", "CN", "Y")
+    c2, o2, _ = step("an", "unitroot", "CN", "Y", "--json")
+    ur = json.loads(o2)["result"]["rows"]
+    check("J1 만들기 → 살펴보기(요약·단위근 JSON — AI가 판단에 쓴다)", c == 0 and c1 == 0 and c2 == 0 and ur["CN"]["판단"] in
+          ("단위근", "정상", "엇갈림 — 두 검정이 다르다"), f"{say}")
+    # 사람: "차분으로 2SLS 해 봐" → 추정, 결과를 JSON으로 읽어 계수를 말한다
+    c, o, e_ = step("est", "eq_cn", "dlog(CN) c dlog(Y) @inst dlog(G) dlog(CN(-1))", "--json")
+    jj = json.loads(o) if c == 0 else {}
+    check("J2 추정(--json) — 계수·표준오차·p값·통계가 JSON에", c == 0 and jj["method"] == "tsls" and "dlog(Y)" in jj["coefficients"]
+          and jj["statistics"]["n_obs"] > 100 and isinstance(jj["statistics"]["n_obs"], int), f"{e_[:200]}")
+    # 사람: "그 식으로 모형 만들어 풀어 봐, 정부지출 10% 늘리면?"
+    c1, _, e1 = step("est", "eq_i", "I c Y(-1) R")
+    c2, _, e2 = step("model", "m", "--add", "eq_cn", "--add", "eq_i", "--identity", "Y = CN + I + G")
+    c3, o3, e3 = step("solve", "m", "--start", "2015Q1", "--end", "2019Q4", "--json")
+    c4, _, e4 = step("scenario", "m", "g10", "--shock", "G=+10%@2015Q1:2019Q4")
+    c5, o5, e5 = step("solve", "m", "--scenario", "g10", "--start", "2015Q1", "--end", "2019Q4", "--json")
+    ok = all(x == 0 for x in (c1, c2, c3, c4, c5))
+    if ok:
+        w = eqn.wfopen(os.path.join(j_dir, jf))
+        gap = float((w["Y_1"] - w["Y_0"]).iloc[-1])
+    check("J3 모형 → 기준선 풀기 → 시나리오(G +10%) → 풀기 — 소득이 늘어난다",
+          ok and json.loads(o3)["counts"]["failed"] == 0 and gap > 0, f"{e1[:80]} {e2[:80]} {e3[:80]} {e4[:80]} {e5[:80]}")
+    # 판단을 메모로 남긴다
+    c, o, e_ = step("memo", "judgement", "# 정부지출 승수\\n\\n2019Q4에 소득이 늘었다.")
+    check("J4 판단을 메모로", c == 0 and "정부지출 승수" in eqn.wfopen(os.path.join(j_dir, jf))._objects["judgement"].md)
+    # 자료가 바뀌면(사람이 G를 고침) 결과가 낡았다고 알린다 → 다시 추정·풀이
+    c, o, e_ = step("genr", "G = G * 1.01")
+    c2, o2, _ = step("check", "--json")
+    st = json.loads(o2)["stale"]
+    stale_objs = {x["object"] for x in st}
+    check("J5 쓰던 자료가 바뀌면 낡은 결과(G를 쓰는 식·풀이)", c == 0 and "eq_cn" in stale_objs and "m" in stale_objs
+          and "eq_i" not in stale_objs, f"{st}")
+    c, o, _ = step("show")
+    check("J6 개요에 '낡은 결과' 절", "## 낡은 결과" in o)
+    for args in (["est", "eq_cn", "dlog(CN) c dlog(Y) @inst dlog(G) dlog(CN(-1))"],
+                 ["solve", "m", "--start", "2015Q1", "--end", "2019Q4"],
+                 ["solve", "m", "--scenario", "g10", "--start", "2015Q1", "--end", "2019Q4"]):
+        step(*args)
+    c, o, _ = step("check", "--json")
+    jc = json.loads(o)
+    check("J7 다시 추정·풀면 낡음이 사라진다 · 형식 문제 없음", jc["ok"] and jc["stale"] == [], f"{jc['stale']}")
+    c, o, _ = step("log", "--json")
+    check("J8 한 일이 모두 남는다(누가·명령·결과)", json.loads(o)["total"] == sum(1 for a, c in say if a not in
+                                                                    ("an", "check", "show", "log") and c == 0) + 1,
+          f"{json.loads(o)['total']}")
+
+    print("\n== K. snapshot ==")
+    prj = os.path.join(tmp, "prj")
+    c, o, e_ = run(["new", prj, "--template", "project"])
+    c2, o2, e2 = run(["data", "build", "--use", "-p", prj])
+    snap = os.path.join(tmp, "snap.equion")
+    c3, o3, e3 = run(["snapshot", snap, "-p", prj])
+    d = doc(snap) if os.path.exists(snap) else {}
+    kinds = [o_["type"] for o_ in d.get("objects", [])]
+    check("K1 프로젝트 → 파일 하나(자료 회차·모형·식) · 제목에 회차 · 한 일 snapshot",
+          c == c2 == c3 == 0 and "model" in kinds and kinds.count("equation") >= 3 and "자료 d" in d["title"]
+          and d["log"][0]["cmd"].startswith("snapshot"), f"{c} {c2} {c3} {e3[:200]}")
+    c, o, e_ = run([snap, "solve", "main", "--start", "2015Q1", "--end", "2019Q4", "--json"])
+    check("K2 파일만으로 다시 풀린다(프로젝트 없이)", c == 0 and json.loads(o)["counts"]["failed"] == 0, e_[:200])
+    c, o, e_ = run(["snapshot", snap, "-p", prj])
+    check("K3 있는 파일은 덮지 않는다(--force만)", c == 3 and "--force" in e_)
+    c, o, e_ = run(["snapshot", os.path.join(tmp, "x.txt"), "-p", prj])
+    check("K4 .equion이 아닌 이름은 거절", c == 3 and ".equion" in e_)
+
+
+def test_suite():
+    """pytest 진입점 — 이 파일의 검사 묶음 전체(하나라도 실패하면 실패). `python tests/test_filecmds.py`와 같은 검사."""
+    assert main() == 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception:
+        traceback.print_exc()
+        sys.exit(99)

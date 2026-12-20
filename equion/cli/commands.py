@@ -126,12 +126,26 @@ def build_parser() -> argparse.ArgumentParser:
                     help="레거시 pickle을 연다(열 때 코드가 실행될 수 있음 — 믿을 수 있는 파일만)")
     cv.add_argument("--name", help="워크파일 이름")
 
-    n = sub.add_parser("new", help="새 프로젝트 폴더(예시 데이터·방정식·스크립트)")
-    n.add_argument("path", help="만들 폴더")
-    n.add_argument("--template", choices=("script", "project", "desk"), default="script",
-                   help="script: 스크립트 예시(기본) · project: 블록·모형 조립 프로젝트(equion.toml — 옛 이름 desk)")
-    n.add_argument("--bare", action="store_true", help="예시 없이 빈 뼈대만(script)")
-    n.add_argument("--force", action="store_true", help="비어 있지 않은 폴더에도 쓴다(같은 이름 파일을 덮음)")
+    sn = sub.add_parser("snapshot", help="프로젝트 폴더의 지금 상태(자료 회차·모형)를 .equion 파일 하나로")
+    sn.add_argument("path", help="만들 파일(파일.equion)")
+    sn.add_argument("--project", "-p", default=".", metavar="폴더", help="프로젝트 폴더(기본: 지금 폴더)")
+    sn.add_argument("--model", action="append", default=[], metavar="모형", help="넣을 모형(여러 번 — 기본: equion.toml [hs] model)")
+    sn.add_argument("--title", metavar="글", help="파일 제목(기본: 프로젝트 이름 — 자료 회차)")
+    sn.add_argument("--force", action="store_true", help="있는 파일을 덮는다")
+    sn.add_argument("--json", action="store_true", help="결과를 JSON으로")
+
+    n = sub.add_parser("new", help="새 .equion 파일 · 새 프로젝트 폴더(예시 데이터·방정식·스크립트)")
+    n.add_argument("path", help="만들 .equion 파일(파일.equion) 또는 폴더")
+    n.add_argument("--data", metavar="파일", help="(.equion) 자료 파일(xlsx·csv)에서 — 첫 열이 시점")
+    n.add_argument("--freq", choices=("Q", "M", "A"), help="(.equion) 자료 없이 만들 때 주기(또는 자료 주기를 직접)")
+    n.add_argument("--start", metavar="기간", help="(.equion) 자료 없이 만들 때 처음 기간")
+    n.add_argument("--end", metavar="기간", help="(.equion) 자료 없이 만들 때 끝 기간")
+    n.add_argument("--title", metavar="글", help="(.equion) 제목")
+    n.add_argument("--json", action="store_true", help="(.equion) 결과를 JSON으로")
+    n.add_argument("--template", choices=("script", "project", "desk"), default=None,
+                   help="(폴더) script: 스크립트 예시(기본) · project: 블록·모형 조립 프로젝트(equion.toml — 옛 이름 desk)")
+    n.add_argument("--bare", action="store_true", help="(폴더) 예시 없이 빈 뼈대만(script)")
+    n.add_argument("--force", action="store_true", help="있는 .equion 파일을 덮는다 · 비어 있지 않은 폴더에도 쓴다(같은 이름 파일을 덮음)")
 
     a = sub.add_parser("assemble", help="프로젝트의 모형을 조립해 검사한다(계산 없이 — 내생·외생·겹친 목표·모르는 변수)")
     a.add_argument("model", nargs="?", help="모형 또는 블록 이름(기본: equion.toml [hs] model)")
@@ -634,6 +648,23 @@ def cmd_convert(args) -> int:
     return EXIT_OK
 
 
+def cmd_snapshot(args) -> int:
+    """equion snapshot 파일.equion -p 프로젝트 — 프로젝트의 지금 상태를 파일 하나로(D69)."""
+    from ..projects import ProjectError
+    from ..workfile import actions as A
+    try:
+        p = _open_project(args.project)
+        res = A.snapshot(p, args.path, models=args.model, title=args.title, force=args.force)
+    except (ProjectError, A.ActionError, KeyError, ValueError) as e:
+        fail(f"{e.args[0] if isinstance(e, KeyError) else e}")
+        return EXIT_INPUT
+    if args.json:
+        print(json.dumps({"ok": True, "action": "snapshot", "changed": True, **res.data}, ensure_ascii=False, indent=2, default=str))
+    else:
+        sys.stdout.write(res.md)
+    return EXIT_OK
+
+
 def cmd_guide(args) -> int:
     from .. import help as guide
     if args.install:
@@ -655,6 +686,16 @@ def cmd_guide(args) -> int:
 
 
 def cmd_new(args) -> int:
+    if args.path.lower().endswith(".equion"):
+        if args.template or args.bare:
+            fail("--template·--bare는 폴더에서만 씁니다 — .equion 파일은 --data 또는 --freq·--start·--end")
+            return EXIT_INPUT
+        from .filecmds import cmd_new_file
+        return cmd_new_file(args)
+    if any(getattr(args, k) for k in ("data", "freq", "start", "end", "title")):
+        fail("--data·--freq·--start·--end·--title은 .equion 파일을 만들 때 씁니다(예: equion new 분석.equion --data 자료.csv)")
+        return EXIT_INPUT
+    args.template = args.template or "script"
     from .new import create_project
     prj = None
     try:
@@ -1160,6 +1201,9 @@ def _main(argv) -> int:
         argv, script_args = argv[:k], argv[k + 1:]
     global _ARGV
     _ARGV = list(argv)
+    if argv and argv[0].lower().endswith(".equion") and not argv[0].startswith("-"):
+        from .filecmds import main_file           # equion 파일.equion 동작 … (D68 F2)
+        return main_file(argv)
     parser = build_parser()
     if not argv:
         parser.print_help()
@@ -1184,6 +1228,8 @@ def _main(argv) -> int:
             return cmd_guide(args)
         if args.command == "convert":
             return cmd_convert(args)
+        if args.command == "snapshot":
+            return cmd_snapshot(args)
         if args.command == "assemble":
             return cmd_assemble(args)
         if args.command == "ident":

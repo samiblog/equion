@@ -519,8 +519,8 @@ def _main(tmp, t0):
     co = quiet(pj.an, "corr", "dlog(CN) dlog(Y) R")
     cref = S.correlation(pd.DataFrame({x: wj.eval(x) if "(" in x else wj[x] for x in ("dlog(CN)", "dlog(Y)", "R")}))
     md_co = co.record.summary_md()
-    check("상관: 행렬·p값 = 통계 함수, 색 격자 차트(긴 표 행·열·값)", np.allclose(co.table(1).to_numpy(dtype=float), cref.corr.to_numpy())
-          and co.meta["tables"] == ["상관 행렬", "p값", "공분산", "쌍마다"] and '"type": "rect"' in md_co and '"blueorange"' in md_co
+    check("상관: 행렬·p값 = 통계 함수, 색 격자 차트(긴 표 행·열·값 — 색 조합·글자 색을 적지 않는다)", np.allclose(co.table(1).to_numpy(dtype=float), cref.corr.to_numpy())
+          and co.meta["tables"] == ["상관 행렬", "p값", "공분산", "쌍마다"] and '"type": "rect"' in md_co and '"scheme"' not in md_co and '"#' not in md_co
           and list(co.record.read_csv("chart_1.csv").columns) == ["행", "열", "값"] and co.meta["result"]["nobs"] == cref.nobs)
     c2 = quiet(pj.an, "corr", "dlog(CN) dlog(Y)", method="spearman")
     check("상관: 둘이면 산점도(최소제곱 직선)도 · 스피어먼 · 하나면 오류", c2.meta["charts"][1] == "dlog(CN) · dlog(Y)" and '"regression"' in c2.record.summary_md()

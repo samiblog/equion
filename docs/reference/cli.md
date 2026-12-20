@@ -29,7 +29,8 @@ Equion — 방정식 추정·연립 모델 풀이: 스크립트 실행·검사·
     check      실행 없이 방정식 파일·스크립트·.equion 파일을 검사한다
     info       데이터·워크파일·방정식 파일·보고서 폴더 요약(경로 없으면 실행 환경)
     convert    옛 저장 형식(.eqw·.mmw·.wt·레거시 pickle)과 데이터 파일을 .equion 파일로
-    new        새 프로젝트 폴더(예시 데이터·방정식·스크립트)
+    snapshot   프로젝트 폴더의 지금 상태(자료 회차·모형)를 .equion 파일 하나로
+    new        새 .equion 파일 · 새 프로젝트 폴더(예시 데이터·방정식·스크립트)
     assemble   프로젝트의 모형을 조립해 검사한다(계산 없이 — 내생·외생·겹친 목표·모르는 변수)
     model      프로젝트의 모형 정의 — equion.toml의 [model.이름]을 더하거나 고친다
     block      프로젝트의 블록 — equion.toml의 [block]에 블록(방정식 파일 하나)을 더하거나 고친다
@@ -183,6 +184,120 @@ helptext("info", "--help")
 
 경로 없이 부르면 실행 환경(판·플랫폼·BLAS·스레드), 데이터 파일·워크파일·방정식 파일·보고서 폴더면 그 요약.
 
+## 파일 명령 — equion 파일.equion 동작
+
+`.equion` 파일 하나를 대상으로 하는 일입니다(D68). 첫 인자가 `.equion`으로 끝나면 그 파일의 동작으로 읽고, 동작 없이 부르면 개요(`show`)를 보입니다.
+결과는 Lectern 문서 모양의 md(첫 줄 제목 · 요약 · 표 캡션은 표 위)이고, `--json`이면 사전 하나, `--charts`면 vega-lite 차트 블록을 넣습니다(차트 자료는
+차트 안에, 색은 적지 않는다). 고치는 동작은 파일의 자물쇠를 쥔 채 읽기 → 고치기 → 한 일(`log`) 한 줄 → 쓰기를 한 번에 합니다. 보는 동작(`show` · `series` ·
+`log` · `check` · `an`)은 파일을 바꾸지 않습니다. 동작 목록과 선택지는 동작 등록(`equion.workfile.actions`)에서 나오며 Lectern의 폼과 Claude용 안내의 표도
+같은 등록을 봅니다.
+
+```python
+helptext("toy.equion", "--help")
+helptext("toy.equion", "an", "--help")
+```
+<!-- out -->
+```text
+사용법: equion toy.equion [-h] 동작 ...
+
+`.equion` 파일 하나를 대상으로 하는 동작 — 보기·자료·추정·모형·메모
+
+인자:
+  동작
+    show      보기 — 파일 개요(시리즈·객체·낡은 결과·최근에 한 일) 또는 시리즈·객체 하나
+    series    값 보기 — 시리즈 값 표(기간 × 시리즈)
+    log       한 일 — 누가·언제·무엇을 했나(명령·결과). --script면 그대로 다시 돌릴 명령 줄
+    check     검사 — 형식과 낡은 결과(지문이 맞지 않는 추정·풀이)
+    import    자료 가져오기 — 자료 파일의 시리즈를 이 파일로 — 같은 이름은 바꾸고, 파일 끝이 더 뒤면 기간을 늘린다 (파일을 고친다)
+    genr      시리즈 만들기 — 식으로 시리즈를 만들거나 바꾼다(표본 구간만 — 밖은 그대로) (파일을 고친다)
+    smpl      표본 — 추정·풀이·genr의 기본 구간을 정한다(all이면 전체) (파일을 고친다)
+    meta      설명·단위 — 시리즈의 설명·단위·출처 (파일을 고친다)
+    delete    지우기 — 시리즈나 객체를 지운다 (파일을 고친다)
+    est       식 추정 — 식을 추정해 이 파일에 둔다(같은 이름이면 다시 추정) — 결과표와 함께 (파일을 고친다)
+    model     모형 만들기 — 모형을 만들거나 고친다 — 추정한 식을 더하고 항등식을 붙인다 (파일을 고친다)
+    scenario  시나리오 — 시나리오를 만들거나 고친다 — 충격·고정 (파일을 고친다)
+    solve     풀기 — 모형을 풀어 결과를 별칭 시리즈(Y_0 …)로 둔다 — 과거 재현·시나리오 (파일을 고친다)
+    forecast  전망 — 필요하면 기간을 늘리고 외생 경로를 채운 뒤 푼다 (파일을 고친다)
+    memo      메모 — 메모(Markdown 글)를 쓴다 — 분석의 설명·판단·할 일 (파일을 고친다)
+    graph     그래프 — 그래프 객체(선) — show로 본다 (파일을 고친다)
+    title     제목 — 파일의 제목·메모 (파일을 고친다)
+    an        분석 — 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 …
+
+옵션:
+  -h, --help  도움말을 보이고 끝낸다
+
+예:
+  equion toy.equion show eq_cn
+  equion toy.equion series Y CN --last 8
+  equion toy.equion log --script
+  equion toy.equion check
+  equion toy.equion import 새자료.xlsx --names CPI
+  equion toy.equion genr "YD = Y - G"
+  equion toy.equion smpl 1990Q1 2019Q4
+  equion toy.equion meta CN --unit 조원 --desc 민간소비
+  equion toy.equion delete TMP eq_old
+  equion toy.equion est eq_cn "CN c Y CN(-1)"
+  equion toy.equion model m --add eq_cn --add eq_i --identity "Y = CN + I + G"
+  equion toy.equion scenario m high_g --shock G=+10%@2015Q1:2019Q4
+  equion toy.equion solve m --start 2010Q1 --end 2019Q4
+  equion toy.equion forecast m 2020Q1 2021Q4 --exog-fill last
+  equion toy.equion memo note "소비함수는 2SLS로"
+  equion toy.equion graph g_y Y Y_0 --title 국민소득
+  equion toy.equion title "소비함수 점검" --note "2026년 1분기 자료"
+  equion toy.equion an unitroot CN Y --trend ct
+사용법: equion toy.equion an [-h] 분석 ...
+
+등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 …
+
+예: equion toy.equion an unitroot CN Y --trend ct
+
+인자:
+  분석
+    summary      요약 — 구간·결측·끝 값·단위·값의 종류 표, 수준 차트
+    unitroot     단위근 — 시리즈 × ADF·KPSS·판단 표
+    coint        공적분 — 순위 검정 표
+    diag         식 진단 — 진단 검정 표·Chow·CUSUM 차트
+    stability    동태 안정성 — 고윳값 표·판정
+    multipliers  충격 승수 — 기간별 반응 표·차트
+    ecm          오차수정모형 — 장기식·조정 속도·반감기·단기식
+    var          VAR — 계수·시차 고르기·Granger·안정성 표, 충격반응 차트
+    vecm         VECM — α·β·Γ 표
+    stats        기술 통계 — 시리즈마다 관측치·평균·표준편차·사분위·왜도·첨도·Jarque-Bera 표
+    hist         히스토그램 — 구간별 도수·비율·정규 기대도수 표, 막대 차트
+    acf          자기상관 — 시차별 자기상관·편자기상관·Q·p값 표, 막대 차트(95% 한계)
+    corr         상관 — 상관 행렬·p값·공분산·쌍마다 표, 색 격자(둘이면 산점도)
+    xcorr        교차상관 — 시차별 교차상관 표, 막대 차트(95% 한계)
+    granger      Granger 인과 — 원인 → 결과마다 F·p값 표, p값 행렬
+    fevd         분산분해 — 반응 변수마다 기간별 분산분해(%) 표·차트
+    convert      주기 변환 — 변환한 값 표·차트
+    stochastic   확률적 모의 — 변수마다 평균·표준편차·5·50·95% 표, 평균과 90% 띠 차트
+
+옵션:
+  -h, --help     도움말을 보이고 끝낸다
+```
+
+새 파일은 `equion new 파일.equion`(자료 파일에서 `--data`, 빈 파일은 `--freq · --start · --end`), 프로젝트 폴더의 지금 상태(자료 회차 · 모형)를
+파일 하나로 내려면 `equion snapshot 파일.equion -p 폴더`입니다.
+
+```python
+helptext("snapshot", "--help")
+```
+<!-- out -->
+```text
+사용법: equion snapshot [-h] [--project 폴더] [--model 모형] [--title 글] [--force] [--json] path
+
+인자:
+  path              만들 파일(파일.equion)
+
+옵션:
+  -h, --help        도움말을 보이고 끝낸다
+  --project, -p 폴더  프로젝트 폴더(기본: 지금 폴더)
+  --model 모형        넣을 모형(여러 번 — 기본: equion.toml [hs] model)
+  --title 글         파일 제목(기본: 프로젝트 이름 — 자료 회차)
+  --force           있는 파일을 덮는다
+  --json            결과를 JSON으로
+```
+
 ## equion new · equion convert
 
 ```python
@@ -191,17 +306,25 @@ helptext("convert", "--help")
 ```
 <!-- out -->
 ```text
-사용법: equion new [-h] [--template {script,project,desk}] [--bare] [--force] path
+사용법: equion new [-h] [--data 파일] [--freq {Q,M,A}] [--start 기간] [--end 기간] [--title 글] [--json]
+                [--template {script,project,desk}] [--bare] [--force]
+                path
 
 인자:
-  path                  만들 폴더
+  path                  만들 .equion 파일(파일.equion) 또는 폴더
 
 옵션:
   -h, --help            도움말을 보이고 끝낸다
+  --data 파일             (.equion) 자료 파일(xlsx·csv)에서 — 첫 열이 시점
+  --freq {Q,M,A}        (.equion) 자료 없이 만들 때 주기(또는 자료 주기를 직접)
+  --start 기간            (.equion) 자료 없이 만들 때 처음 기간
+  --end 기간              (.equion) 자료 없이 만들 때 끝 기간
+  --title 글             (.equion) 제목
+  --json                (.equion) 결과를 JSON으로
   --template {script,project,desk}
-                        script: 스크립트 예시(기본) · project: 블록·모형 조립 프로젝트(equion.toml — 옛 이름 desk)
-  --bare                예시 없이 빈 뼈대만(script)
-  --force               비어 있지 않은 폴더에도 쓴다(같은 이름 파일을 덮음)
+                        (폴더) script: 스크립트 예시(기본) · project: 블록·모형 조립 프로젝트(equion.toml — 옛 이름 desk)
+  --bare                (폴더) 예시 없이 빈 뼈대만(script)
+  --force               있는 .equion 파일을 덮는다 · 비어 있지 않은 폴더에도 쓴다(같은 이름 파일을 덮음)
 사용법: equion convert [-h] [--allow-pickle] [--name NAME] src dst
 
 인자:

@@ -1217,7 +1217,7 @@ class Workfile:
 
     def _register(self, obj):
         if not _NAME_RE.match(obj.name):
-            raise ValueError(f"객체 이름이 올바르지 않습니다: {obj.name!r}")
+            raise ValueError(f"객체 이름이 올바르지 않습니다: {obj.name!r} — 영문자나 밑줄로 시작하고 영문자·숫자·밑줄만(예: eq_cn · memo_1)")
         if self._col(obj.name) is not None:
             raise ValueError(f"'{obj.name}'은(는) 이미 시리즈 이름입니다(시리즈 {self._col(obj.name)} — 이름은 대소문자를 "
                              f"가리지 않고 시리즈·객체가 함께 씁니다. 객체 이름에 접두사를 붙이세요: 예 eq_{obj.name})")

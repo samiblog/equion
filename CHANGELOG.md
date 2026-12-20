@@ -16,12 +16,23 @@ Equion의 판별 변경 기록. 새것이 위에 있습니다. 설계 결정은 
   형식의 정의는 JSON Schema(`equion/workfile/equion.schema.json`)와 [파일 형식](docs/reference/formats.md).
 - **메모 객체** `wf.text(이름, md)` — Markdown 글 하나를 워크파일에(`TextObject`).
 - `equion check 파일.equion` — 형식과 낡은 결과(`--strict`면 낡은 결과도 3, `--json`). `equion info 파일.equion`.
+- **파일 명령 `equion 파일.equion 동작 …`**(D68 F2): 보기(`show` · `series` · `log` · `check`) · 자료(`import` · `genr` · `smpl` · `meta` · `delete`) ·
+  추정(`est` — `@inst`면 2SLS) · 모형(`model` · `scenario` 충격 `G=+10%@2015Q1:2019Q4` · `solve` · `forecast`) · 메모(`memo` · `graph` · `title`) ·
+  분석(`an` — 등록부의 분석 가운데 시리즈 · 식 · 모형 · 식 객체가 대상인 것, `--keep 이름`이면 결과를 메모로). 결과는 Lectern 문서 모양의 md(`--json` · `--charts`).
+  고치는 동작은 자물쇠 안에서 읽기 → 고치기 → 한 일 한 줄 → 쓰기 — 한 일은 `log --script`로 그대로 다시 돌릴 명령 줄이 된다. 동작은
+  `equion.workfile.actions`에 등록되고(`run_action` · `catalog`) 명령줄 · Lectern 작업 프로세스 · Claude용 안내가 함께 쓴다.
+- `equion new 파일.equion [--data 자료 | --freq Q --start … --end …] [--title] [--force]` — 새 파일. `equion snapshot 파일.equion -p 폴더 [--model …]` —
+  프로젝트 폴더의 지금 상태(자료 회차 · 모형)를 파일 하나로.
+- Claude용 안내(`equion guide`)와 스킬이 파일 중심 — 2절 '`.equion` 파일로 일하기'(동작 표는 등록에서 자동), 보고 꼴에 파일의 예.
 
 ### 바뀜
 - **`wf.save("이름")`의 기본이 `.equion` 파일**이다(전: `이름.eqw/` 폴더). `.eqw`로 끝나는 경로를 주면 전처럼 폴더로 쓴다. `eqn.wfopen("이름")`은
   `이름.equion` · `이름.eqw/`를 차례로 찾는다. 옛 `.eqw/` · `.mmw/` · `.wt/`는 계속 읽는다. `wf.save(…, force=False)` 인자가 더해졌다.
 - `equion convert 옛것 새이름`의 결과가 `.equion` 파일이다(전: `.eqw/` — `.eqw`로 끝나는 새이름을 주면 그대로). 있는 파일 · 폴더는 덮지 않는다(3).
 - 방정식 객체에 `inputs`(추정할 때 입력의 지문), 모델 객체에 `_solved`(시나리오마다 푼 기록과 지문)가 있다 — 옛 `.eqw/`에도 함께 쓴다.
+- md의 상관 색 격자(`vega_heat`)가 색 조합과 글자 색을 적지 않는다 — Lectern이 사람이 고른 색 조합으로 그린다. md 차트 도우미
+  (`vega_line` · `vega_bar` · `vega_heat` · `vega_scatter`)는 CSV 이름 대신 행 목록을 받으면 자료를 차트 안(`values`)에 넣는다.
+- 객체 이름 오류 글에 쓸 수 있는 글자를 적었다. 프로젝트 분석 '식 진단'의 '알아서 한 것'은 파일에서 돌 때 '파일의 식을 지금 자료로 다시 추정해 진단'.
 - **Equion Desk를 그만둔다**(D68): `0.2.0rc3`에서 멈추고 정식판은 내지 않는다. 저장소에서 `desk/` 패키지(uv workspace)·Desk 사용설명서(`docs/desk/`)·
   CI의 Desk 작업 셋을 걷었다 — 코드와 설명서는 태그 `desk-v0.2.0rc3`에 있고, 기획 자료는 `docs/archive/`로 옮겼다.
 - **`equion desk show`와 `Project.desk_show`를 없앴다** — 알릴 앱이 없다. 요청 파일 `work/desk/requests.jsonl`도 쓰지 않는다(옛 파일은 그대로 둬도 된다).

@@ -1,14 +1,34 @@
 ---
 name: equion
-description: Equion 프로젝트(equion.toml이 있는 폴더)에서 거시 모형을 다룰 때 — 방정식 추정·과거 재현(HS)·전망·시나리오·자료 회차·분석·노트·보고서·스크립트(.eqs)를 equion 명령으로 하고 결과를 기록 이름으로 보고한다. 방정식 파일(EQUATIONS/*.txt)의 문법, equion 명령의 오류와 종료 코드, 월간 스크립트 돌리기에도 쓴다.
+description: Equion으로 계량·거시 모형을 다룰 때 — .equion 파일(자료·식·모형·결과·메모를 한 JSON 파일에) 또는 Equion 프로젝트(equion.toml이 있는 폴더)에서 방정식 추정·진단·단위근 같은 통계 분석·연립 모형 풀이·시나리오·전망을 equion 명령으로 하고 결과를 객체·기록 이름으로 보고한다. 사람과 이야기하며 .equion 파일을 분석할 때, 방정식 문법, equion 명령의 오류와 종료 코드, 자료 회차·월간 스크립트(.eqs)에도 쓴다.
 ---
 
 # Equion
 
-Equion 프로젝트에서 일할 때의 요약입니다. **처음 한 번은 전체 안내를 읽는다**: `equion guide`(프로젝트 지도·명령 표·분석 표·판단 기준·
-보고 꼴). 명령마다 `equion <명령> --help`.
+Equion으로 일할 때의 요약입니다. **처음 한 번은 전체 안내를 읽는다**: `equion guide`(파일 동작 표·프로젝트 지도·명령 표·분석 표·판단 기준·
+보고 꼴). 명령마다 `equion <명령> --help`, 파일은 `equion 파일.equion --help`.
 
-## 규칙
+## `.equion` 파일
+
+사람과 이야기하며 하는 분석은 `.equion` 파일 하나로 한다 — `equion 파일.equion 동작 …`. 사람은 같은 파일을 Lectern의 Equion 탭에서 본다.
+
+- 파일의 JSON을 직접 고치지 않는다 — 동작으로(고친 동작마다 `log`에 누가·명령·결과가 남고, 자물쇠가 사람의 고침과 차례를 맞춘다).
+- 대화를 이어받으면 `show`(개요·낡은 결과)와 `log`(누가 무엇을 했나)부터 읽는다. 결론에는 파일·객체 이름과 revision을 붙인다.
+- '낡은 결과'(쓴 자료·식이 바뀐 추정·풀이)는 알리고, 시키면 다시 `est`·`solve`. 출력은 md — 필요한 것만 `--json`.
+
+```bash
+equion new 소비.equion --data toy_q.csv          # 새 파일(자료 파일에서)
+equion 소비.equion show                          # 개요 · show 이름 — 시리즈·객체 하나
+equion 소비.equion an unitroot CN Y              # 분석 — an diag eq_cn(식 진단) · an corr CN Y I · --keep 메모이름
+equion 소비.equion est eq_cn "CN c Y CN(-1)" --json   # 추정 — 계수·통계
+equion 소비.equion model m --add eq_cn --identity "Y = CN + I + G"   # 모형 → solve m · scenario m g10 --shock G=+10%@2015Q1:2019Q4
+equion 소비.equion memo judgement "# 판단\n\n…"   # 판단을 메모로
+equion 소비.equion log --script                  # 한 일 → 다시 돌릴 명령 줄
+```
+
+## 프로젝트 폴더
+
+규칙:
 
 - 계산은 `equion` 명령으로(est·hs·sim·an·run) — 할 때마다 `work/`에 기록이 남는다. 결론에는 근거 기록 이름(`est:…`·`hs:…`·`sim:…`)을 붙인다.
 - `work/`·`DATA/raw/`·보고서와 노트의 결과 구역(`<!-- equion:… -->`)은 고치지 않는다.

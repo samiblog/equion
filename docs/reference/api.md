@@ -6176,7 +6176,8 @@ type(eng).__name__, sorted(eng.get_endogenous_variables())
 | `check` | --data --freq --help --json --project --set --smpl --strict | 실행 없이 방정식 파일·스크립트·.equion 파일을 검사한다 |
 | `info` | --all --freq --help --json | 데이터·워크파일·방정식 파일·보고서 폴더 요약(경로 없으면 실행 환경) |
 | `convert` | --allow-pickle --help --name | 옛 저장 형식(.eqw·.mmw·.wt·레거시 pickle)과 데이터 파일을 .equion 파일로 |
-| `new` | --bare --force --help --template | 새 프로젝트 폴더(예시 데이터·방정식·스크립트) |
+| `snapshot` | --force --help --json --model --project --title | 프로젝트 폴더의 지금 상태(자료 회차·모형)를 .equion 파일 하나로 |
+| `new` | --bare --data --end --force --freq --help --json --start --template --title | 새 .equion 파일 · 새 프로젝트 폴더(예시 데이터·방정식·스크립트) |
 | `assemble` | --help --json --project | 프로젝트의 모형을 조립해 검사한다(계산 없이 — 내생·외생·겹친 목표·모르는 변수) |
 | `model` | --help | 프로젝트의 모형 정의 — equion.toml의 [model.이름]을 더하거나 고친다 |
 | `block` | --help | 프로젝트의 블록 — equion.toml의 [block]에 블록(방정식 파일 하나)을 더하거나 고친다 |

@@ -64,12 +64,17 @@ def bullets(items: Sequence[str]) -> str:
     return "\n".join(f"- {cell(x)}" for x in items) if items else "없음"
 
 
-def vega_line(csv: str, x: str, series: Sequence[str], title: str = "", height: int = 220) -> str:
-    """선 차트 블록 — 같은 폴더의 CSV(넓은 표: x 열 + 시리즈 열)를 vega-lite로. Lectern·vega 렌더러가 그린다."""
+def _data(csv) -> dict:
+    """차트 자료 — 같은 폴더의 CSV 이름(글)이면 url, 행 목록이면 차트 안에(values)."""
+    return {"url": csv} if isinstance(csv, str) else {"values": list(csv)}
+
+
+def vega_line(csv, x: str, series: Sequence[str], title: str = "", height: int = 220) -> str:
+    """선 차트 블록 — 같은 폴더의 CSV(넓은 표: x 열 + 시리즈 열) 또는 행 목록(차트 안에)을 vega-lite로. Lectern·vega 렌더러가 그린다."""
     spec = {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
         "title": title, "height": height, "width": "container",
-        "data": {"url": csv},
+        "data": _data(csv),
         "transform": [{"fold": list(series), "as": ["시리즈", "값"]}],
         "mark": {"type": "line"},
         "encoding": {"x": {"field": x, "type": "ordinal", "axis": {"labelOverlap": True}, "title": None},
@@ -84,7 +89,7 @@ def _block(spec: dict) -> str:
     return "```vega-lite\n" + json.dumps(spec, ensure_ascii=False) + "\n```"
 
 
-def vega_bar(csv: str, x: str, y: str, title: str = "", height: int = 200, band: float = None, line: str = None,
+def vega_bar(csv, x: str, y: str, title: str = "", height: int = 200, band: float = None, line: str = None,
              x_type: str = "ordinal") -> str:
     """막대 차트 블록 — 같은 폴더 CSV의 x 열(가로)과 y 열(막대). band를 주면 ±band 점선(자기상관의 95% 한계),
     line을 주면 그 열을 점 찍은 선으로 겹친다(히스토그램의 정규 기대도수)."""
@@ -95,30 +100,30 @@ def vega_bar(csv: str, x: str, y: str, title: str = "", height: int = 200, band:
                        "mark": {"type": "rule", "strokeDash": [4, 3]}, "encoding": {"y": {"field": "한계", "type": "quantitative"}}})
     if line:
         layers.append({"mark": {"type": "line", "point": True}, "encoding": {"x": enc_x, "y": {"field": line, "type": "quantitative"}}})
-    return _block({"title": title, "height": height, "width": "container", "data": {"url": csv}, "layer": layers})
+    return _block({"title": title, "height": height, "width": "container", "data": _data(csv), "layer": layers})
 
 
-def vega_heat(csv: str, row: str = "행", col: str = "열", value: str = "값", title: str = "", domain=(-1, 1)) -> str:
-    """색 격자 블록 — 긴 CSV(행·열·값)를 칸마다 색(가운데 0, 파랑 음수 · 주황 양수)과 값 글자로. 상관 행렬에 쓴다."""
+def vega_heat(csv, row: str = "행", col: str = "열", value: str = "값", title: str = "", domain=(-1, 1)) -> str:
+    """색 격자 블록 — 긴 CSV 또는 행 목록(행·열·값)을 칸마다 색과 값 글자로. 상관 행렬에 쓴다.
+
+    색 조합은 적지 않는다(Lectern이 사람이 고른 색 조합으로 그린다) — 값의 범위(domain)만 −1~1로 고정해 같은 상관은 같은 색이 되게."""
     order_r = {"field": row, "type": "nominal", "title": None, "sort": None}
     order_c = {"field": col, "type": "nominal", "title": None, "sort": None, "axis": {"orient": "top", "labelAngle": 0}}
     lo, hi = domain
     return _block({
-        "title": title, "width": "container", "data": {"url": csv},
+        "title": title, "width": "container", "data": _data(csv),
         "encoding": {"y": order_r, "x": order_c},
         "layer": [
             {"mark": {"type": "rect"}, "encoding": {"color": {"field": value, "type": "quantitative", "title": None,
-                                                              "scale": {"scheme": "blueorange", "domain": [lo, 0, hi]}}}},
-            {"mark": {"type": "text", "fontSize": 11}, "encoding": {
-                "text": {"field": value, "type": "quantitative", "format": ".2f"},
-                "color": {"condition": {"test": f"abs(datum['{value}']) > 0.6", "value": "#ffffff"}, "value": "#1b1f24"}}},
+                                                              "scale": {"domain": [lo, hi]}}}},
+            {"mark": {"type": "text"}, "encoding": {"text": {"field": value, "type": "quantitative", "format": ".2f"}}},
         ]})
 
 
-def vega_scatter(csv: str, x: str, y: str, title: str = "", height: int = 240) -> str:
+def vega_scatter(csv, x: str, y: str, title: str = "", height: int = 240) -> str:
     """산점도 블록 — 같은 폴더 CSV의 두 열을 점으로, 최소제곱 직선을 겹친다."""
     enc = {"x": {"field": x, "type": "quantitative", "scale": {"zero": False}}, "y": {"field": y, "type": "quantitative", "scale": {"zero": False}}}
-    return _block({"title": title, "height": height, "width": "container", "data": {"url": csv}, "layer": [
+    return _block({"title": title, "height": height, "width": "container", "data": _data(csv), "layer": [
         {"mark": {"type": "point", "filled": True, "opacity": 0.6, "size": 26}, "encoding": enc},
         {"transform": [{"regression": y, "on": x}], "mark": {"type": "line"}, "encoding": enc},
     ]})

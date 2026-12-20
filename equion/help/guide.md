@@ -1,15 +1,24 @@
 # Equion — Claude를 위한 모형 작업 안내
 
-이 안내는 Equion 프로젝트에서 모형 작업을 맡은 Claude가 먼저 읽는 글입니다(`equion guide`로 언제든 다시 본다). 사람은 같은 폴더를 Lectern(Equion 탭)·
-편집기로 보며, 둘이 **같은 명령·같은 기록·같은 파일**을 씁니다. 계산은 늘 `equion` 명령으로 하고, 결론은 기록 이름으로 말합니다.
+이 안내는 Equion으로 모형 작업을 맡은 Claude가 먼저 읽는 글입니다(`equion guide`로 언제든 다시 본다). 작업 단위는 둘입니다.
+
+- **`.equion` 파일 하나** — 사람과 이야기하며 하는 분석의 기본. 자료·식·모형·시나리오·결과·메모·한 일이 JSON 글 파일 하나에 든다.
+  명령은 `equion 파일.equion 동작 …`(2절). 사람은 같은 파일을 Lectern의 Equion 탭에서 본다 — 둘이 같은 파일을 함께 고쳐도 꼬이지 않는다.
+- **프로젝트 폴더(`equion.toml`)** — 큰 모형의 정기 운영(자료 회차·블록·채택·월간 스크립트). 명령은 `equion est`·`hs`·`sim`·`an` …(3절부터),
+  기록은 `work/`. 지금 상태를 파일 하나로 보내려면 `equion snapshot 파일.equion`.
+
+어느 쪽이든 계산은 늘 `equion` 명령으로 하고, 결론은 이름(파일의 객체 · 프로젝트의 기록)으로 말합니다.
 
 ## 1. 꼭 지킬 것
 
-1. **계산은 명령으로.** 추정·과거 재현(HS)·전망·분석은 `equion est`·`hs`·`sim`·`an`으로 한다 — 할 때마다 `work/<종류>/<이름>/`에 기록이 남고
+1. **계산은 명령으로.** 파일이면 `equion 파일.equion est`·`solve`·`an` … — 결과가 그 파일의 객체와 한 일(`log`)로 남는다.
+   프로젝트면 추정·과거 재현(HS)·전망·분석은 `equion est`·`hs`·`sim`·`an`으로 한다 — 할 때마다 `work/<종류>/<이름>/`에 기록이 남고
    사람이 Lectern에서 그 기록을 연다. 같은 계산을 Python으로 따로 하지 않는다. 꼭 Python이면 `eqn.project(".")`의 메서드 — `p.est`·`p.sim`·`p.an`은
    명령과 같은 기록을 남기지만 `p.hs("main")`은 풀기만 한다(기록 `hs:`는 `p.hs("main", record=True)`).
-2. **결론에는 근거 기록의 이름을 붙인다.** "c5가 가장 낫다(근거 `est:cons_c5` · `hs:hs_0009`)". 이름 없는 수치를 말하지 않는다.
-3. **결과는 고치지 않는다.** `work/` 아래의 기록·`DATA/raw/`의 원자료·보고서와 노트의 결과 구역(`<!-- equion:… -->` 사이)은 손대지 않는다.
+2. **결론에는 근거 기록의 이름을 붙인다.** "c5가 가장 낫다(근거 `est:cons_c5` · `hs:hs_0009`)" — 파일이면 파일·객체 이름과 고친 차례
+   ("`소비.equion`의 `eq_cn`, revision 7"). 이름 없는 수치를 말하지 않는다.
+3. **결과는 고치지 않는다.** `.equion` 파일의 JSON을 직접 고치지 않는다 — 동작으로 고친다(손으로 고치면 결과의 지문이 맞지 않아 '낡음',
+   틀리면 형식 문제). `work/` 아래의 기록·`DATA/raw/`의 원자료·보고서와 노트의 결과 구역(`<!-- equion:… -->` 사이)은 손대지 않는다.
    다시 계산하면 새 기록이고, 구역은 `note run`·`report update`가 바꾼다.
 4. **정의 파일은 명령으로 먼저 고친다.** 채택은 `equion adopt est:…`, 회차 바꾸기는 `equion data use`, 정의로 남기기는 `equion an keep`,
    블록 파일의 식 한 줄은 `equion block add 블록 "식"`·`block remove 블록:목표`, 자료 정의(출처·시리즈)는 `equion data define`,
@@ -32,7 +41,62 @@
 10. **'알아서 한 것'을 전한다.** 기록의 '알아서 한 것'(채움·결측 제외·실패 대체·건너뛴 단계 등)은 사람에게 그대로 알린다. 스크립트의 단계 줄·끝 줄은
    한 줄로 줄여 보이므로 전부는 그 기록에서 읽는다 — `equion work show sim:…`(또는 `hs:…`·`est:…`·`run:…`).
 
-## 2. 프로젝트 지도
+## 2. `.equion` 파일로 일하기
+
+`equion 파일.equion 동작 …` — 동작 없이 부르면 개요(`show`). 출력은 Lectern 문서 모양의 md(제목·요약·표 캡션)이고 차트는 한 줄로 줄인다
+(`--charts`면 vega-lite 블록 — Lectern에서는 그려진다). `--json`이면 전체(계수·통계·기간·값). 고치는 동작은 파일의 자물쇠를 쥔 채
+읽기 → 고치기 → 한 일 한 줄 → 쓰기를 한 번에 해서, 사람이 Lectern에서 같은 파일을 고치고 있어도 꼬이지 않는다(기다렸다 하고, 오래 쥐고 있으면
+'고치는 중' — 종료 코드 3, 잠시 뒤 다시).
+
+<!-- equion:auto file-actions -->
+| 동작 | 하는 일 | 파일을 | 예 |
+|---|---|---|---|
+| `show` | 파일 개요(시리즈·객체·낡은 결과·최근에 한 일) 또는 시리즈·객체 하나 | 보기 | `equion toy.equion show eq_cn` |
+| `series` | 시리즈 값 표(기간 × 시리즈) | 보기 | `equion toy.equion series Y CN --last 8` |
+| `log` | 누가·언제·무엇을 했나(명령·결과). --script면 그대로 다시 돌릴 명령 줄 | 보기 | `equion toy.equion log --script` |
+| `check` | 형식과 낡은 결과(지문이 맞지 않는 추정·풀이) | 보기 | `equion toy.equion check` |
+| `import` | 자료 파일의 시리즈를 이 파일로 — 같은 이름은 바꾸고, 파일 끝이 더 뒤면 기간을 늘린다 | 고친다 | `equion toy.equion import 새자료.xlsx --names CPI` |
+| `genr` | 식으로 시리즈를 만들거나 바꾼다(표본 구간만 — 밖은 그대로) | 고친다 | `equion toy.equion genr "YD = Y - G"` |
+| `smpl` | 추정·풀이·genr의 기본 구간을 정한다(all이면 전체) | 고친다 | `equion toy.equion smpl 1990Q1 2019Q4` |
+| `meta` | 시리즈의 설명·단위·출처 | 고친다 | `equion toy.equion meta CN --unit 조원 --desc 민간소비` |
+| `delete` | 시리즈나 객체를 지운다 | 고친다 | `equion toy.equion delete TMP eq_old` |
+| `est` | 식을 추정해 이 파일에 둔다(같은 이름이면 다시 추정) — 결과표와 함께 | 고친다 | `equion toy.equion est eq_cn "CN c Y CN(-1)"` |
+| `model` | 모형을 만들거나 고친다 — 추정한 식을 더하고 항등식을 붙인다 | 고친다 | `equion toy.equion model m --add eq_cn --add eq_i --identity "Y = CN + I + G"` |
+| `scenario` | 시나리오를 만들거나 고친다 — 충격·고정 | 고친다 | `equion toy.equion scenario m high_g --shock G=+10%@2015Q1:2019Q4` |
+| `solve` | 모형을 풀어 결과를 별칭 시리즈(Y_0 …)로 둔다 — 과거 재현·시나리오 | 고친다 | `equion toy.equion solve m --start 2010Q1 --end 2019Q4` |
+| `forecast` | 필요하면 기간을 늘리고 외생 경로를 채운 뒤 푼다 | 고친다 | `equion toy.equion forecast m 2020Q1 2021Q4 --exog-fill last` |
+| `memo` | 메모(Markdown 글)를 쓴다 — 분석의 설명·판단·할 일 | 고친다 | `equion toy.equion memo note "소비함수는 2SLS로"` |
+| `graph` | 그래프 객체(선) — show로 본다 | 고친다 | `equion toy.equion graph g_y Y Y_0 --title 국민소득` |
+| `title` | 파일의 제목·메모 | 고친다 | `equion toy.equion title "소비함수 점검" --note "2026년 1분기 자료"` |
+| `an` | 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 … — 파일에서 도는 분석: `summary` · `unitroot` · `coint` · `diag` · `stability` · `multipliers` · `ecm` · `var` · `vecm` · `stats` · `hist` · `acf` · `corr` · `xcorr` · `granger` · `fevd` · `convert` · `stochastic` | 보기(--keep이면 고친다) | `equion toy.equion an unitroot CN Y --trend ct` |
+<!-- /equion:auto -->
+
+```bash
+equion new 소비.equion --data toy_q.csv --title "소비함수"     # 새 파일(자료 파일에서) · 빈 파일은 --freq Q --start 2000Q1 --end 2030Q4
+equion 소비.equion show                                        # 개요 — 시리즈·객체·낡은 결과·최근에 한 일 · show 이름 — 시리즈·객체 하나
+equion 소비.equion an unitroot CN Y --trend ct                 # 분석 — 파일은 그대로 · --keep 메모이름이면 결과(차트까지)를 메모로
+equion 소비.equion est eq_cn "dlog(CN) c dlog(Y) @inst dlog(G) dlog(CN(-1))"   # 추정(같은 이름이면 다시) — --json으로 계수·통계
+equion 소비.equion an diag eq_cn --chow 2008Q3                 # 식 진단 — 계열상관·이분산·정규성·RESET·Chow·CUSUM
+equion 소비.equion model m --add eq_cn --add eq_i --identity "Y = CN + I + G"   # 모형 — --drop으로 빼기
+equion 소비.equion solve m --start 2015Q1 --end 2019Q4          # 풀기 → 시리즈 Y_0 …(과거 재현) · forecast m 2020Q1 2021Q4 --exog-fill last
+equion 소비.equion scenario m g10 --shock G=+10%@2015Q1:2019Q4  # 시나리오 → solve m --scenario g10 → 시리즈 Y_1 …
+equion 소비.equion memo judgement "# 판단\n\n2019Q4에 소득이 늘었다."   # 판단을 메모로(Markdown — \n은 줄바꿈)
+equion 소비.equion check                                        # 형식 · 낡은 결과
+equion 소비.equion log --script                                 # 한 일 → 그대로 다시 돌릴 명령 줄
+equion snapshot 운영.equion -p 프로젝트폴더                        # 프로젝트의 지금 상태(자료 회차·모형)를 파일 하나로
+```
+
+- **이름**: 식·모형·메모 같은 객체 이름은 영문자·숫자·`_`(시리즈 이름과 겹치면 안 된다 — 식은 `eq_cn`처럼). 한글은 제목·메모 글에.
+- **낡음**: 추정·풀이 뒤에 그 결과가 쓴 자료·식이 바뀌면(사람이 `genr`로 고침, `import`로 새 자료 등) `check`·`show`가 '낡은 결과'로 알린다.
+  저절로 다시 계산하지 않는다 — 사람에게 알리고, 시키면 다시 `est`·`solve`.
+- **한 일**: 고친 동작마다 `log`에 누가(Claude·Lectern·터미널)·명령·결과 한 줄. "무엇을 했나"는 `log`로 답하고 다시 계산하지 않는다.
+  사람이 Lectern에서 한 일도 같은 `log`에 남는다 — 대화를 이어받으면 `show`·`log`부터 읽는다.
+- **보는 동작**(`show`·`series`·`log`·`check`·`an`)은 파일을 바꾸지 않는다. 파일에서 도는 분석은 시리즈·식·모형·식 객체가 대상인 것이다 —
+  계절조정·파생(정의로 남기는 분석)과 기록·블록이 대상인 분석(`fcsteval`·`split`·`system`)은 프로젝트에서.
+- **차트·표를 사람에게**: md를 그대로 붙이지 말고 요점을 말한 뒤 "Lectern의 Equion 탭에서 파일을 열면 표와 차트가 보인다"고 안내한다.
+  보고서에 넣을 결과는 `an … --keep 이름`으로 메모에 남긴다.
+
+## 3. 프로젝트 지도
 
 | 위치 | 무엇 | 누가 고치나 |
 |---|---|---|
@@ -52,7 +116,7 @@
 **이름**: 부품(식 하나) `블록:목표` — `demand:CN`. 기록 `종류:이름` — `est:cons_c5` · `hs:hs_0003` · `sim:2026-11_base` · `an:unitroot_0001` ·
 `run:monthly_0001`. 자료 회차 `d2026-11a`. 영문·숫자·`_`만(한글은 `desc`·제목에). 기간 `2005Q1`·`2020M3`·`2019`, 상대 기간 `2005Q1:last`·`last-39:last`·`next:8`.
 
-## 3. 명령
+## 4. 프로젝트의 명령
 
 모든 명령은 프로젝트 폴더(또는 그 하위 폴더 — 위로 올라가며 `equion.toml`을 찾는다)에서 돌거나 `-p 폴더`를 받는다. 출력은 짧은 글, `--json`이면 전체.
 **경로**: 있는 파일을 가리키는 상대 경로는 지금 폴더에서 먼저, 없으면 프로젝트 폴더에서 찾는다(`-p`로 다른 폴더에서 불러도
@@ -66,7 +130,8 @@
 | `check` | 실행 없이 방정식 파일·스크립트·.equion 파일을 검사한다 |  |
 | `info` | 데이터·워크파일·방정식 파일·보고서 폴더 요약(경로 없으면 실행 환경) |  |
 | `convert` | 옛 저장 형식(.eqw·.mmw·.wt·레거시 pickle)과 데이터 파일을 .equion 파일로 |  |
-| `new` | 새 프로젝트 폴더(예시 데이터·방정식·스크립트) |  |
+| `snapshot` | 프로젝트 폴더의 지금 상태(자료 회차·모형)를 .equion 파일 하나로 |  |
+| `new` | 새 .equion 파일 · 새 프로젝트 폴더(예시 데이터·방정식·스크립트) |  |
 | `assemble` | 프로젝트의 모형을 조립해 검사한다(계산 없이 — 내생·외생·겹친 목표·모르는 변수) |  |
 | `model` | 프로젝트의 모형 정의 — equion.toml의 [model.이름]을 더하거나 고친다 | define |
 | `block` | 프로젝트의 블록 — equion.toml의 [block]에 블록(방정식 파일 하나)을 더하거나 고친다 | define · add · remove |
@@ -115,7 +180,7 @@ equion history list                                   # 정의 파일이 누가�
 equion history revert h0007                           # 바뀜 하나 되돌리기 — milestone restore와 함께 사람에게 먼저 묻는다
 ```
 
-## 4. 판단 기준과 기록 읽기
+## 5. 판단 기준과 기록 읽기
 
 - **판단 기준** `[criteria]`: 기대 부호(`[criteria.signs]`), 진단 p값(`tests` — p < `alpha`면 걸러짐), `t_min`. 추정 기록의 '기준' 줄이
   통과·걸러짐과 까닭을 적는다. `est --adopted --adopt if_pass`는 통과한 식만 새 계수로 채택하고, 걸린 식은 옛 채택 계수를 쓰며 `!`로 표시한다.
@@ -135,7 +200,7 @@ equion history revert h0007                           # 바뀜 하나 되돌리�
 **파일 읽기(Windows)**: 정의 파일·노트·보고서는 BOM 없는 UTF-8이다. Windows PowerShell 5.1의 `Get-Content`는 이것을 깨뜨려 보이므로
 `Get-Content -Encoding utf8`이나 파일 읽기 도구로 읽는다(`equion` 명령의 출력은 파이프·파일로도 UTF-8이다).
 
-## 5. 분석·노트·보고서
+## 6. 분석·노트·보고서
 
 분석 하나 = 명령 하나 = 기록 하나(`an:`) = 카드 하나. 옵션은 `equion an <분석> --help`.
 
@@ -181,7 +246,7 @@ equion history revert h0007                           # 바뀜 하나 되돌리�
 | 스크립트 `.eqs` | 노트의 것 + `adopt` · `check` · `data add` · `data build` · `data inbox` · `data use` · `export` · `note check` · `note run` · `report add` · `report check` · `report new` · `report update` · `work memo` · `work pin` |
 <!-- /equion:auto -->
 
-## 6. 스크립트와 월간 작업
+## 7. 스크립트와 월간 작업
 
 `FLOWS/*.eqs`는 한 줄이 명령 하나인 스크립트다(`# 주석` · `## 제목` · `param 이름 = 값` · `{이름}` · `expect … --flag` · `run 다른.eqs` · `py x.py`).
 반복·조건은 없다 — 모자라면 `equion script export x.eqs --py`. 새 자료가 오면:
@@ -214,7 +279,7 @@ equion run --replay run:monthly_0001                  # 그때 그대로 다시 
 - 숫자가 이상해 보이면(새 기간이 모든 시리즈에서 같은 비율, 한 시리즈만 개정 등) 계산을 고치지 말고 그대로 사람에게 묻는다 — 원자료는 사람이 확인한다.
 - 탐색한 일을 굳히려면 `equion script new 이름 --from-records 기록…`(초안 — 고쳐 쓴다).
 
-## 7. 종료 코드와 흔한 문제
+## 8. 종료 코드와 흔한 문제
 
 | 코드 | 뜻 | 할 일 |
 |---|---|---|
@@ -234,10 +299,21 @@ equion run --replay run:monthly_0001                  # 그때 그대로 다시 
 | `손으로 고쳤습니다 — 덮으려면 --force` | 보고서·노트의 결과 구역을 사람이 고쳤다 — 덮지 말고 사람에게 묻는다 |
 | `노트에서 부를 수 없습니다` · `스크립트에서 부를 수 없습니다` | 허용 목록 밖(위 표) — 바꾸는 명령은 터미널에서 |
 | `채택 기록 없이 지금 자료로 추정` | 그 식은 아직 채택 계수가 없다 — 정상이지만 결론에 말한다 |
+| `다른 쪽(터미널·Lectern·Claude)이 … 고치는 중` | 사람이 Lectern에서 같은 파일·프로젝트를 고치고 있다 — 잠시 뒤 다시(아무것도 바뀌지 않았다) |
+| `낡은 결과` (파일 `check`·`show`) | 추정·풀이 뒤에 쓴 자료·식이 바뀌었다 — 사람에게 알리고, 시키면 다시 `est`·`solve` |
+| `객체 이름이 올바르지 않습니다` · `이미 시리즈 이름입니다` | 객체 이름은 영문자·숫자·`_`, 시리즈와 겹치지 않게(`eq_cn` · `memo_1`) |
 
-## 8. 사람에게 보고하는 꼴
+## 9. 사람에게 보고하는 꼴
 
-짧게, 근거 기록을 붙여서, 사람이 할 일을 명령으로:
+짧게, 근거(파일의 객체 · 프로젝트의 기록)를 붙여서, 사람이 할 일을 명령으로. 파일이면:
+
+    소비.equion에서 소비함수를 2SLS로 추정했습니다(eq_cn · revision 5).
+    - dlog(Y) 계수 0.62(표준오차 0.05) · R² 0.41 · n=196 — 진단은 ARCH만 5%에서 기각
+    - 모형 m에 G를 10% 늘리는 시나리오 g10: 2019Q4 Y가 기준선보다 4.1 많다(Y_1 − Y_0)
+    - 판단은 메모 judgement에 적었습니다.
+    볼 것: Lectern의 Equion 탭에서 소비.equion을 열면 표와 차트가 보입니다. 이분산을 고려해 --cov hac으로 다시 추정할까요?
+
+프로젝트면:
 
     월간 스크립트를 돌렸습니다(run:monthly_0003 · 자료 회차 d2026-12a, 새 기간 2020Q1).
     - 자료: toy_q_2020Q1.csv → [source.na] · 개정 I 2019Q4 −0.5% · 항등식 demand:Y 2019Q4에서 0.08% 어긋남 [!]
@@ -248,7 +324,7 @@ equion run --replay run:monthly_0001                  # 그때 그대로 다시 
     알아서 한 것: 가정이 없는 정책금리 R을 마지막 값으로 채움(2020Q2~2022Q1).
     볼 것: demand:CN 후보를 찾아볼까요? (equion est "…" --for demand:CN → equion compare --part demand:CN)
 
-## 9. 방정식 문법(요약)
+## 10. 방정식 문법(요약)
 
 블록 파일은 한 줄에 한 식, `#` 뒤는 설명. 최상위 `=`가 없으면 추정식(첫 변수가 목표, `c`는 상수항), `=`가 있고 `c(n)`이 없으면 항등식,
 `=`와 `c(n)`이 있으면 비선형 추정식이다(`c` 유무로 가르지 않는다).
