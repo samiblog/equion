@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""명령 한 줄 실행기 (D52) — Equion Desk의 명령 창이 쓴다: `est demand:CN`처럼 친 줄을 같은 프로세스에서 명령줄 그대로 돌린다.
+"""명령 한 줄 실행기 (D52) — 작업 프로세스(Lectern의 Equion 탭 — D70)가 쓴다: `est demand:CN`처럼 친 줄을 같은 프로세스에서 명령줄 그대로 돌린다.
 
     from equion.cli.line import run_line, catalog
     r = run_line("D:/prj", "an unitroot Y --trend ct")
     r.code, r.records, r.changes, r.out
 
 - 문법은 명령줄 그대로(앞의 `equion`은 빼도 된다). 터미널에서 같은 줄을 치면 같은 일이 되고 같은 기록이 남는다.
-- 받지 않는 것: Python 스크립트 실행(`run x.py`)과 새 프로젝트(`new`), 다른 프로젝트(`-p`/`--project` — 명령 창은 그 탭의 프로젝트),
+- 받지 않는 것: Python 스크립트 실행(`run x.py`)과 새 프로젝트(`new`), 다른 프로젝트(`-p`/`--project` — 작업 프로세스는 그 프로젝트),
   프로세스를 다시 띄우거나 지켜보는 선택지(`--threads` · `--watch`), 사용자 폴더에 스킬 설치(`guide skill --install`) — 그것은 터미널에서.
-  셸 명령은 애초에 Equion 명령이 아니다. Desk의 작업 프로세스는 Python 단계·블록을 돌리지 않는다(EQUION_NO_PYTHON — 스크립트의 `py` 단계와
+  셸 명령은 애초에 Equion 명령이 아니다. 작업 프로세스는 Python 단계·블록을 돌리지 않는다(EQUION_NO_PYTHON — 스크립트의 `py` 단계와
   노트의 Python 블록은 '거절'로 끝나고 터미널에 붙일 명령을 알린다).
-- 명령은 입력을 기다리지 않는다 — 표준 입력은 비워 둔다(Desk의 작업 프로세스는 표준 입력으로 요청을 받는다).
+- 명령은 입력을 기다리지 않는다 — 표준 입력은 비워 둔다(작업 프로세스는 표준 입력으로 요청을 받는다).
 - 돌려주는 것: 종료 코드·출력 글·새로 생긴 기록(work/log.jsonl)·새 바뀜 기록(work/history) — 화면이 결과 탭과 '되돌리기'를 잇는다.
 - `catalog()`는 명령줄 정의(argparse)에서 명령·옵션 목록을 뽑는다 — 자동 완성의 재료. 분석이 늘면 함께 는다(등록부).
 """
@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional
 
 DENIED = {
-    "new": "새 프로젝트는 터미널이나 Desk의 시작 화면에서",
+    "new": "새 프로젝트는 터미널에서",
 }
 MAX_OUT = 60_000
 
@@ -103,7 +103,7 @@ def why_not(toks: List[str]) -> Optional[str]:
     return None
 
 
-def run_line(root: str, line: str, who: str = "desk") -> LineResult:
+def run_line(root: str, line: str, who: str = "lectern") -> LineResult:
     """명령 한 줄을 프로젝트 폴더에서 같은 프로세스로 실행한다(명령줄 `equion …`과 같다). 기록의 '누가'는 who."""
     from ..work.store import detect_who  # noqa: F401 — 같은 규칙(EQUION_WHO)을 쓴다
     from .commands import main as cli

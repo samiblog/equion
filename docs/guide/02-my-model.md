@@ -27,13 +27,13 @@ wb.save("국민계정_2019Q4.xlsx")
 ## 1. 틀이 될 프로젝트와 원자료
 
 ```console
-$ equion new mine --template desk
+$ equion new mine --template project
 $ cd mine
 $ equion data add ../국민계정_2019Q4.xlsx
 ```
 <!-- out -->
 ```text
-$ equion new mine --template desk
+$ equion new mine --template project
 새 프로젝트 mine:
   equion.toml
   DATA/series.toml

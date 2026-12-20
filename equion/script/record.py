@@ -65,7 +65,7 @@ def reserve(store, name: Optional[str], prefix: str) -> str:
 
 
 def save_active(s, current: StepResult = None) -> None:
-    """도는 실행의 상태를 적는다(단계마다) — 프로세스가 끝나 버려도(Desk의 '취소' 등) 다음 실행이 이것으로 기록을 남긴다."""
+    """도는 실행의 상태를 적는다(단계마다) — 프로세스가 끝나 버려도(작업 프로세스의 '취소' 등) 다음 실행이 이것으로 기록을 남긴다."""
     state = {"format": "equion-run-active", "pid": os.getpid(), "name": s.name, "id": s.id, "project": s.p.name,
              "who": s.who, "command": s.command, "script": s.script, "title": s.title, "params": s.params,
              "from": s.from_step, "today": s.today, "fail_on": s.fail_on, "origin": s.origin, "replay_of": s.replay_of,
@@ -125,7 +125,7 @@ def _running(store, state: dict) -> bool:
 
 
 def recover(root: str) -> List[str]:
-    """끝나지 못한 실행(프로세스가 끝났는데 기록이 없는 것 — Desk의 '취소'·창 닫기·강제 종료)의 실행 기록을 남긴다 → 남긴 기록 이름들.
+    """끝나지 못한 실행(프로세스가 끝났는데 기록이 없는 것 — 작업 프로세스의 '취소'·창 닫기·강제 종료)의 실행 기록을 남긴다 → 남긴 기록 이름들.
 
     기록은 그때까지 끝난 단계와 하던 단계(그 단계가 만든 기록 — 기록의 run이 이 실행인 것), 상태 '끝나지 못함(취소·중단)'·종료 코드 130.
     정의 사본(defs/)이 없어 다시 하기(--replay)는 안 된다. 도는 실행(다른 프로세스·이 프로세스)은 건드리지 않는다."""

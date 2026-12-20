@@ -101,7 +101,10 @@ Equion Desk 개발 계획(`DESK_DEVPLAN.md`)의 단계 E. 끝나면 Desk 없이�
 - [ ] `macro_model`이 `equion`을 판 번호로 가져다 쓰고 패키지 코드를 지운다(공개 뒤)
 - (2026-10-30에는 보류로 정했다 — 주인이 공개를 원해 앞당김)
 
-## P3 — 데스크톱 앱 Equion Desk (lectern 스타일, Windows 전용 — D29) — 개발 계획 확정 (2026-11-09, D31)
+## P3 — 데스크톱 앱 Equion Desk (lectern 스타일, Windows 전용 — D29) — 그만둠 (2026-12-20, D68)
+
+> 2026-12-20 사용자 결정으로 Desk를 그만두었다 — `0.2.0rc3`(사전 릴리스)에서 멈추고 코드는 태그 `desk-v0.2.0rc3`, 기획 자료는 `docs/archive/`.
+> 아래는 그때까지의 기록이다. 다음 계획은 맨 아래 '새 방향'.
 
 기획 자료(`DESK*.md`)와 개발 계획(`DESK_DEVPLAN.md`)을 따른다. 0.8(단계 E)을 먼저 끝내고 그 명령 위에 화면을 얹는다 — D0만 E와 나란히.
 설치 파일 `EquionDesk-<버전>-setup.exe` 하나(Windows 전용, WebView2 — D29), 설치 폴더 안 Python 런타임 하나(D39). 코드는 이 저장소의
@@ -136,7 +139,7 @@ Equion Desk 개발 계획(`DESK_DEVPLAN.md`)의 단계 E. 끝나면 Desk 없이�
 - [x] 출시 후보 릴리스(2026-11-12, D48·D49): 터미널 색이 창의 바탕을 따른다 · `desk-v0.1.0rc1` 사전 릴리스(설치 파일 첨부 — 패키지는 `main`의 미공개 변경 포함,
       `0.8.1`은 Desk `0.1.0`과 함께)
 
-- [x] 2차판 화면 — 대상에서 출발(2026-11-12, D50~D54 — [`DESK_V2.md`](DESK_V2.md), `main`의 Desk `0.2.0.dev0`): 세 열 1/3 · 왼쪽 작업대 줄과 탭 다섯(변수 · 분석 · 모형 · 파일 · 기록) ·
+- [x] 2차판 화면 — 대상에서 출발(2026-11-12, D50~D54 — [`DESK_V2.md`](archive/DESK_V2.md), `main`의 Desk `0.2.0.dev0`): 세 열 1/3 · 왼쪽 작업대 줄과 탭 다섯(변수 · 분석 · 모형 · 파일 · 기록) ·
       변수 여럿 고르기와 우클릭 메뉴(등록부의 count) · 묶음 · 변수 창 · 그룹 창 · 분석 탭(개별 식 · 낡음 · 다시 돌리기 · 모형에 넣기) · 터미널 다섯 · 명령 창 ·
       패키지 기초 통계 분석 아홉(`stats`·`corr`·`acf`·`granger`·`hist`·`xcorr` + 등록만 `fevd`·`convert`·`stochastic`) · `group`·`block add·remove` · `equion.cli.line`
 
@@ -151,8 +154,22 @@ Equion Desk 개발 계획(`DESK_DEVPLAN.md`)의 단계 E. 끝나면 Desk 없이�
 
 **배포를 넓힐 때** — 코드 서명(D29), 인터넷 없는 PC용 큰 설치본 · **미래** — scikit-learn 선택 확장 팩(Keras 제외)
 
+## 새 방향 — 명령줄과 Lectern 추가 기능 (2026-12-20, D68~D70)
+
+제안서 [`LECTERN.md`](LECTERN.md). 인터페이스는 명령줄(주로 AI와의 대화)과 Lectern의 Equion 탭 둘, 작업 단위는 `.equion` 파일 하나(D69).
+
+- [x] F0 결정과 정리 (2026-12-20) — D68~D70, Desk 걷기(`desk/`·uv workspace·사용설명서·CI 작업·`equion desk show`), `--template project`, 안내·README·로드맵
+- [ ] F1 `.equion` 판 1 — JSON Schema, 읽기·쓰기(워크파일 API), 옛 형식 변환, 한 모양 쓰기, 결과의 지문과 낡음, 함께 쓰기(revision·자물쇠·바꿔 끼우기)
+- [ ] F2 파일 중심 명령줄 — 파일을 첫 대상으로 받는 명령, JSON 출력, `show` 요약, 한 일 기록, 등록부 넓히기, Claude용 안내·스킬, Lectern 작성 규칙의 md,
+      프로젝트의 지금 상태를 `.equion`으로(`snapshot`)
+- [ ] F3 작업 프로세스 규약 — `equion serve --stdio`, 요청 여덟 가지(hello·list·outline·catalog·view·run·new·check), Lectern 없이 규약 시험
+- [ ] F4 Lectern Equion 탭(Lectern 저장소) — 등록 읽기, 사이드바 탭·파일과 객체 목록, 메인 화면(개요·기능·폼·결과), 파일 감시, Claude에게 맡기기, 문서로 보내기
+- [ ] F5 설치와 등록 — `equion lectern install·uninstall`, 설치 파일(런타임 + equion + 등록), 다른 PC 점검
+- [ ] F6 문서와 출시 — 사용자 문서 개편(Lectern에서 Equion 쓰기 따라 하기), equion 0.10.0과 Lectern 판
+
 ## 하지 않기로 한 것
 
+- 독립 데스크톱 앱 — Equion Desk를 `0.2.0rc3`에서 그만두고 Lectern 추가 기능으로 (D68)
 - EViews 프로그램 문법(.prg) 실행기, `.wf1` 파일 직접 읽기, 'EViews' 이름·아이콘·설명서 문장 사용 (D13)
 - 다중 사용자 웹 대시보드(FastAPI + Vue) — 0.4.0에서 삭제, 화면은 데스크톱 앱 하나로 (D11)
 - PyQt6(GPL) 기반 배포 (D8)

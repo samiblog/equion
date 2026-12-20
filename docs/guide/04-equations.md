@@ -4,12 +4,12 @@
 확인한 뒤 **채택**합니다. 채택하면 그 뒤 모형은 그 계수로 풀고(다시 추정하지 않는다), 바뀜 기록에 남아 되돌릴 수 있습니다.
 
 ```console
-$ equion new eqs --template desk
+$ equion new eqs --template project
 $ cd eqs
 ```
 <!-- out -->
 ```text
-$ equion new eqs --template desk
+$ equion new eqs --template project
 새 프로젝트 eqs:
   equion.toml
   DATA/series.toml

@@ -11,8 +11,10 @@ the engine is built to accept equation sets that change often — the model is a
   commands such as `equion est`, `equion hs` and `equion sim`.
 - Synthetic example data sets ship with the package (`eqn.datasets`: `toy_q`, `toy_a`, `toy_m`, `klein_like`), generated
   from known models, so every example and test runs anywhere and estimates can be compared with the truth.
-- A Windows desktop app, **Equion Desk**, is at the release candidate of its second version (0.2.0rc3) in [`desk/`](desk/README.md)
-  (Korean UI; install checks on other PCs are still pending). Its step-by-step manual (in Korean) is [`docs/desk/`](docs/desk/README.md).
+- **Direction (2026-12-20)**: two interfaces — the command line (mostly driven by an AI such as Claude in conversation with a person)
+  and an 'Equion' tab inside the document app Lectern — sharing one file per analysis, `.equion` (JSON: data, equations, models,
+  results and a log in one file, like a workfile). Work in progress; the plan (in Korean) is [`docs/LECTERN.md`](docs/LECTERN.md).
+  The standalone desktop app Equion Desk was discontinued at 0.2.0rc3.
 - Most documentation is in Korean ([`docs/README.md`](docs/README.md)). In English: [getting started](docs/en/README.md),
   [your first model](docs/en/first-model.md), a [cheat sheet](docs/en/cheatsheet.md), and the generated API reference
   [`docs/reference/api.md`](docs/reference/api.md), which lists every public function and method with its signature.
@@ -92,7 +94,7 @@ with size limits — equation text can never execute code.
 | Command line | `equion run` (report folder, exit codes 0/1/2/3, `--set`, `--smpl`, `--fail-on`, `--watch`, `--redact`), `check`, `info`, `new`, `convert` |
 | Projects | `equion.toml` with blocks and models (`assemble`); data definitions and vintages built from raw files (`data build · diff · inbox`); work commands that leave a record each — `est` (candidates and criteria), `adopt`, `compare`, `hs` (swap, before/after, replay), `sim` (assumptions, add factors, scenarios); analyses, notes and reports that are refreshed from new records; history of definition changes with revert; milestones and bundles (zip) for moving a project |
 | Scripts | `.eqs` scripts — one `equion` command per line, parameters, `expect` checks — with a run record; `equion run --replay run:…` re-runs a past run on a copy and compares the numbers; `script export --py` |
-| Desktop app | Equion Desk (Windows 11) — the same commands and records on screen, with terminals for people and Claude Code; manual in [`docs/desk/`](docs/desk/README.md) |
+| Lectern add-on (in progress) | an 'Equion' tab in Lectern: pick a `.equion` file, run a function, read the result as a Lectern document; Claude in the terminal works on the same file |
 
 Estimation and solving share one intermediate representation of every equation, so "the residual of the compiled
 model on actual data equals the estimation residual" holds by construction — this is checked in the test suite.

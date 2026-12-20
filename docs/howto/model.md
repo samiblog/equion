@@ -146,7 +146,7 @@ P      1.780    1.767
 ## R48. 프로젝트로 블록·모형 조립하기
 
 식을 블록(방정식 파일 하나)으로 나누고, `equion.toml`에서 블록과 다른 모형을 이름으로 끼워 모형을 조립합니다(형식은
-[파일 형식](../reference/formats.md#프로젝트equiontoml)). 예제 프로젝트는 명령줄 `equion new 폴더 --template desk`로도 만듭니다.
+[파일 형식](../reference/formats.md#프로젝트equiontoml)). 예제 프로젝트는 명령줄 `equion new 폴더 --template project`로도 만듭니다.
 
 ```python
 p = eqn.Project.create("demo_prj", force=True)   # 블록 demand·price·finance, 모형 core·main·main_fixrl
@@ -311,26 +311,26 @@ print(q.name, q.vintage == p.vintage, [m["name"] for m in q.milestones()])
 ```
 <!-- out -->
 ```text
-[ms_prj] 자료 회차 d2026-11a를 만들었습니다
-[ms_prj] 지금 자료 회차: d2026-11a
+[ms_prj] 자료 회차 d2026-12a를 만들었습니다
+[ms_prj] 지금 자료 회차: d2026-12a
 [milestone] fc_2026_11 — 11월 전망 확정
-  만든 때 2026-11-12T13:27:22 · python
-  자료 회차 d2026-11a · 정의 파일 11 · 고정한 기록 0
+  만든 때 2026-12-20T18:20:54 · python
+  자료 회차 d2026-12a · 정의 파일 10 · 고정한 기록 0
   폴더   work/milestones/fc_2026_11
 [milestone show] fc_2026_11 와 지금 — 바뀐 파일 1
   고침  EQUATIONS/price.txt  +1 −0
   되돌리기  equion milestone restore fc_2026_11
 True True
-[bundle make] exports/ms_prj_2026-11-12.zip — 파일 32 · 34KB
-  자료 회차 d2026-11a · 기록 0 · 원자료 넣지 않음
+[bundle make] exports/ms_prj_2026-12-20.zip — 파일 31 · 34KB
+  자료 회차 d2026-12a · 기록 0 · 원자료 넣지 않음
   뺀 것   원자료 DATA/raw/ — 받은 쪽은 지금 자료 회차로 이어 한다(자료를 다시 만들려면 원자료를 따로 넣는다)
   뺀 것   기록 — 남길 것만(모두 0개 가운데 0개)
-  뺀 것   바뀜 기록 work/history · Desk 화면 상태 — 그 PC의 것
+  뺀 것   바뀜 기록 work/history — 그 PC의 것
   받은 쪽  equion bundle open 묶음.zip 폴더
 ms_prj True ['fc_2026_11']
 ```
 
 명령줄은 `equion milestone make · list · show · restore` · `equion bundle make [--raw] [--records keep|all|none]` · `equion bundle open 묶음.zip 폴더`.
-되돌리기는 바뀜 기록 하나로 남아 그것도 되돌릴 수 있습니다. Equion Desk에서는 기록 탭의 '이정표'와 개요의 '묶어 보내기', 첫 화면의 '묶음 열기'.
+되돌리기는 바뀜 기록 하나로 남아 그것도 되돌릴 수 있습니다.
 
 관련: [R52](#r52-제안바뀜-기록그때-그대로-다시)

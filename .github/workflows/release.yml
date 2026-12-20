@@ -61,7 +61,7 @@ jobs:
           cd ..
           "$PY" -m equion --version
           "$PY" -c "import equion, equion.assets as a; assert len(a.plotly_js()) > 1_000_000; print(equion.__version__)"
-          "$PY" -m equion new wheel_demo --template desk
+          "$PY" -m equion new wheel_demo --template project
           "$PY" -m equion est demand:CN -p wheel_demo
 
   publish:

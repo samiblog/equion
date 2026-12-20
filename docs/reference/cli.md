@@ -34,7 +34,6 @@ Equion — 방정식 추정·연립 모델 풀이: 스크립트 실행·검사·
     model      프로젝트의 모형 정의 — equion.toml의 [model.이름]을 더하거나 고친다
     block      프로젝트의 블록 — equion.toml의 [block]에 블록(방정식 파일 하나)을 더하거나 고친다
     group      프로젝트의 묶음 — equion.toml의 [group](이름 붙인 시리즈 묶음 — 분석의 대상)
-    desk       Equion Desk(데스크톱 앱)에 알린다 — 떠 있는 앱이 그 화면을 연다
     view       프로젝트의 보기(VIEWS/*.toml) — 어느 시리즈를 어떤 모양으로 볼지
     milestone  이정표 — 중요한 때의 정의·자료 회차·고정한 기록을 이름으로 묶어 두고, 지금과 견주고, 되돌린다
     bundle     프로젝트 묶어 보내기(zip) · 묶음 열기 — 다른 PC로 옮길 때
@@ -192,15 +191,15 @@ helptext("convert", "--help")
 ```
 <!-- out -->
 ```text
-사용법: equion new [-h] [--template {script,desk}] [--bare] [--force] path
+사용법: equion new [-h] [--template {script,project,desk}] [--bare] [--force] path
 
 인자:
   path                  만들 폴더
 
 옵션:
   -h, --help            도움말을 보이고 끝낸다
-  --template {script,desk}
-                        script: 스크립트 예시(기본) · desk: 블록·모형 조립 프로젝트(equion.toml)
+  --template {script,project,desk}
+                        script: 스크립트 예시(기본) · project: 블록·모형 조립 프로젝트(equion.toml — 옛 이름 desk)
   --bare                예시 없이 빈 뼈대만(script)
   --force               비어 있지 않은 폴더에도 쓴다(같은 이름 파일을 덮음)
 사용법: equion convert [-h] [--allow-pickle] [--name NAME] src dst
@@ -217,7 +216,7 @@ helptext("convert", "--help")
 
 ## equion assemble · equion ident
 
-프로젝트 폴더(`equion.toml` — [파일 형식](formats.md#프로젝트equiontoml))에서 씁니다. 예제 프로젝트는 `equion new 폴더 --template desk`.
+프로젝트 폴더(`equion.toml` — [파일 형식](formats.md#프로젝트equiontoml))에서 씁니다. 예제 프로젝트는 `equion new 폴더 --template project`.
 
 ```python
 helptext("assemble", "--help")
@@ -755,33 +754,10 @@ helptext("bundle", "open", "--help")
 | `milestone make 이름 [--note 글]` | 이정표를 만든다 — 정의 파일은 바꾸지 않는다 | 이름이 있으면 3 |
 | `milestone list` · `milestone show 이름 [--diff]` | 이정표 목록 · 그때와 지금 — 바뀐 정의 파일과 차이, 자료 회차 | 없는 이정표 3 |
 | `milestone restore 이름 [--file 경로]…` | 정의를 이정표 때로 되돌린다(바뀜 기록에 남는다 — 그것도 되돌릴 수 있다). `--file`이면 그 파일만 | 없는 이정표 3 |
-| `bundle make [--out 파일] [--raw] [--records keep·all·none]` | 정의 · 노트 · 보고서 · 지금 자료 회차 · 남길 기록(과 그 기록이 쓰는 회차) · 이정표를 zip 하나로. 원자료(`DATA/raw/`)는 `--raw`일 때만, 바뀜 기록·Desk 화면 상태는 넣지 않는다. 기본 `exports/<프로젝트>_<날짜>.zip`(상대 경로는 프로젝트 폴더 기준) | 0 |
+| `bundle make [--out 파일] [--raw] [--records keep·all·none]` | 정의 · 노트 · 보고서 · 지금 자료 회차 · 남길 기록(과 그 기록이 쓰는 회차) · 이정표를 zip 하나로. 원자료(`DATA/raw/`)는 `--raw`일 때만, 바뀜 기록은 넣지 않는다. 기본 `exports/<프로젝트>_<날짜>.zip`(상대 경로는 프로젝트 폴더 기준) | 0 |
 | `bundle open 묶음.zip 폴더` | 묶음을 빈 폴더에 풀어 프로젝트로 — 폴더 밖을 가리키는 경로가 든 묶음은 거절 | 폴더가 비어 있지 않으면 3 |
 
 흐름은 [R65](../howto/model.md#r65-이정표와-묶어-보내기--확정한-때를-남기고-다른-pc로-옮기기).
-
-## Equion Desk에 알리기 — desk
-
-```python
-helptext("desk", "show", "--help")
-```
-<!-- out -->
-```text
-사용법: equion desk show [-h] [--project 폴더] [--json] 이름
-
-인자:
-  이름                기록(est:… · hs:… · sim:… · an:… · run:…) · 제안(prop:…) · 자료 회차(data:…) · 부품(블록:목표) ·
-                    모형(model:이름) · 파일 경로 · home·data·analysis·forecast·reports·records·changes·proposals
-
-옵션:
-  -h, --help        도움말을 보이고 끝낸다
-  --project, -p 폴더  프로젝트 폴더(기본: 지금 폴더)
-  --json            결과를 JSON으로
-```
-
-`equion desk show 이름`은 이름(기록 · 제안 · 자료 회차 · 부품 · 모형 · 파일 · 화면 이름)을 확인하고 `work/desk/requests.jsonl`에 한 줄을 덧붙입니다 — 그 프로젝트를
-열어 둔 Equion Desk가 그 화면을 엽니다. 화면 이동만 하고 계산하거나 바꾸지 않습니다(앱이 떠 있지 않으면 아무 일도 없다). 없는 이름은 3.
-Claude Code가 "결과를 화면에 띄워 줘"를 받았을 때 쓰는 명령입니다([Equion Desk 사용설명서 9장](../desk/09-claude.md)).
 
 ## Claude용 안내 — guide
 
@@ -824,10 +800,10 @@ Equion 프로젝트에서 일하는 Claude가 먼저 읽는 안내(규칙·프�
 |---|---|
 | `EQUION_PARAMS` | 스크립트 매개변수 JSON(`--set`이 그 위에 덮는다). 옛 이름 `MACROMODEL_PARAMS`도 읽는다 |
 | `EQUION_THREADS` | `--threads`가 다시 실행할 때 쓴다(직접 둘 필요 없음) |
-| `EQUION_WHO` | 작업 기록·바뀜 기록의 '누가'(`desk`·`script` …) — 없으면 Claude Code 안(`CLAUDECODE`)은 `claude`, 명령줄은 `terminal`. 스크립트의 단계는 `script` |
+| `EQUION_WHO` | 작업 기록·바뀜 기록의 '누가'(`lectern`·`script` …) — 없으면 Claude Code 안(`CLAUDECODE`)은 `claude`, 명령줄은 `terminal`. 스크립트의 단계는 `script` |
 | `EQUION_RUN` | 스크립트 실행 안에서 만든 기록·바뀜 기록에 그 실행 이름(`run:…`)을 적는다(스크립트가 정한다) |
 | `EQUION_NO_ASK` | `1`이면 묻지 않는다(`data build --inbox ask`가 `auto`처럼 — 재연이 쓴다). `CI`가 있어도 묻지 않는다 |
-| `EQUION_NO_PYTHON` | 있으면 Python을 돌리지 않는다 — 스크립트의 `py` 단계와 노트의 Python 블록을 건너뛰고 터미널에서 돌리라고 알린다(Equion Desk의 작업 프로세스가 쓴다 — D62) |
+| `EQUION_NO_PYTHON` | 있으면 Python을 돌리지 않는다 — 스크립트의 `py` 단계와 노트의 Python 블록을 건너뛰고 터미널에서 돌리라고 알린다(Lectern의 작업 프로세스가 쓴다 — D62·D70) |
 | `EQUION_ALLOW_PICKLE` | `1`이면 레거시 pickle 파일을 연다(열 때 코드가 실행될 수 있다 — 믿을 수 있는 파일만). 함수의 `allow_pickle=True`·`equion convert … --allow-pickle`과 같다 |
 | `PYTHONIOENCODING` | 화면 출력 인코딩. 정하지 않았으면 Windows에서 콘솔이 아닌 곳(파이프·파일)으로 나가는 출력은 UTF-8, 콘솔은 그대로. 정한 인코딩에 없는 글자(영문 Windows의 cp1252 등)는 멈추지 않고 `\uXXXX`로 바꿔 쓴다 |
 

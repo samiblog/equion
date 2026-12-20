@@ -6,7 +6,7 @@
     equion run FLOWS/monthly.eqs [--set 이름=값] [--from 단계] [--dry-run]  ·  equion run --replay run:이름   (스크립트 — D36)
     equion check 방정식.txt [--data 자료.xlsx] [--smpl S:E]    |  equion check 스크립트.py  |  equion check 스크립트.eqs
     equion info [경로]
-    equion new 폴더 [--bare | --template desk]  ·  equion convert 옛파일 새이름 [--allow-pickle]
+    equion new 폴더 [--bare | --template project]  ·  equion convert 옛파일 새이름 [--allow-pickle]
     equion assemble [모형] [-p 프로젝트]  ·  equion ident 블록:목표 [--check]     (프로젝트 — equion.toml, D32)
     equion data list|add 파일|build [--use]|use 회차|diff [A B]|impact [A B]      (자료 회차 — D34)
     equion est · adopt · compare · hs · sim · propose · export · work · history   (작업 명령·기록 — D33)
@@ -128,8 +128,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     n = sub.add_parser("new", help="새 프로젝트 폴더(예시 데이터·방정식·스크립트)")
     n.add_argument("path", help="만들 폴더")
-    n.add_argument("--template", choices=("script", "desk"), default="script",
-                   help="script: 스크립트 예시(기본) · desk: 블록·모형 조립 프로젝트(equion.toml)")
+    n.add_argument("--template", choices=("script", "project", "desk"), default="script",
+                   help="script: 스크립트 예시(기본) · project: 블록·모형 조립 프로젝트(equion.toml — 옛 이름 desk)")
     n.add_argument("--bare", action="store_true", help="예시 없이 빈 뼈대만(script)")
     n.add_argument("--force", action="store_true", help="비어 있지 않은 폴더에도 쓴다(같은 이름 파일을 덮음)")
 
@@ -178,15 +178,6 @@ def build_parser() -> argparse.ArgumentParser:
     for sp in (md, bd):
         sp.add_argument("--project", "-p", default=".", metavar="폴더", help="프로젝트 폴더(기본: 지금 폴더)")
         sp.add_argument("--json", action="store_true", help="결과를 JSON으로")
-
-    dk = sub.add_parser("desk", help="Equion Desk(데스크톱 앱)에 알린다 — 떠 있는 앱이 그 화면을 연다")
-    dksub = dk.add_subparsers(dest="desk_command", metavar="동작")
-    dksub.required = True
-    dks = dksub.add_parser("show", help="앱에서 그 화면을 연다 — 화면 이동만(계산하거나 바꾸지 않는다)")
-    dks.add_argument("name", metavar="이름", help="기록(est:… · hs:… · sim:… · an:… · run:…) · 제안(prop:…) · 자료 회차(data:…) · 부품(블록:목표) · "
-                                                  "모형(model:이름) · 파일 경로 · home·data·analysis·forecast·reports·records·changes·proposals")
-    dks.add_argument("--project", "-p", default=".", metavar="폴더", help="프로젝트 폴더(기본: 지금 폴더)")
-    dks.add_argument("--json", action="store_true", help="결과를 JSON으로")
 
     vw = sub.add_parser("view", help="프로젝트의 보기(VIEWS/*.toml) — 어느 시리즈를 어떤 모양으로 볼지")
     vsub = vw.add_subparsers(dest="view_command", metavar="동작")
@@ -659,7 +650,7 @@ def cmd_new(args) -> int:
     from .new import create_project
     prj = None
     try:
-        if args.template == "desk":
+        if args.template in ("project", "desk"):
             if args.bare:
                 raise ValueError("--bare는 --template script에서만 씁니다")
             from ..projects import Project, ProjectError
@@ -721,21 +712,6 @@ def cmd_assemble(args) -> int:
         return EXIT_INPUT
     print(json.dumps(rep.to_dict(), ensure_ascii=False, indent=2) if args.json else rep.text())
     return EXIT_OK if rep.ok else EXIT_INPUT
-
-
-@_summary_quiet
-def cmd_desk(args) -> int:
-    """equion desk show — Equion Desk에 그 화면을 열어 달라고 알린다(요청 파일에 한 줄)."""
-    from ..projects import ProjectError
-    from ..work.store import detect_who
-    try:
-        res = _open_project(args.project).desk_show(args.name, who=detect_who("terminal"))
-    except (ProjectError, KeyError, ValueError) as e:
-        fail(f"{e.args[0] if isinstance(e, KeyError) else e}")
-        return EXIT_INPUT
-    print(json.dumps(res, ensure_ascii=False, indent=2) if args.json
-          else f"[desk show] {res['show']} — Equion Desk에 알렸습니다(이 프로젝트를 열어 둔 앱이 그 화면을 엽니다)")
-    return EXIT_OK
 
 
 @_summary_quiet
@@ -1214,8 +1190,6 @@ def _main(argv) -> int:
             return cmd_milestone(args)
         if args.command == "bundle":
             return cmd_bundle(args)
-        if args.command == "desk":
-            return cmd_desk(args)
         if args.command == "group":
             return cmd_group(args)
         if args.command == "data":

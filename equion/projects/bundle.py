@@ -10,7 +10,7 @@
     이정표     work/milestones/ — 있으면 늘
     bundle.json  묶음 명세(format "equion-bundle") — 무엇이 들었고 무엇을 뺐나
 
-바뀜 기록(work/history)과 Desk의 화면 상태는 넣지 않는다 — 그 PC의 것이다. 묶음 열기는 빈 폴더(또는 없는 폴더)에 풀고,
+바뀜 기록(work/history)은 넣지 않는다 — 그 PC의 것이다. 묶음 열기는 빈 폴더(또는 없는 폴더)에 풀고,
 zip 안의 경로가 그 폴더 밖을 가리키면 거절한다.
 """
 from __future__ import annotations
@@ -148,7 +148,7 @@ def make(p, out: str = None, raw: bool = False, records: str = "keep", who: str 
         names += list(_walk(root, os.path.join("work", kind, name)))
     if records != "all":
         left_out.append(f"기록 — {'남길 것만' if records == 'keep' else '넣지 않음'}(모두 {len(store.records())}개 가운데 {len(kept)}개)")
-    left_out.append("바뀜 기록 work/history · Desk 화면 상태 — 그 PC의 것")
+    left_out.append("바뀜 기록 work/history — 그 PC의 것")
     seen, total = set(), 0
     names = [n for n in names if not (n in seen or seen.add(n))]
     if len(names) > MAX_FILES:

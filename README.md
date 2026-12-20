@@ -8,7 +8,8 @@
 전망·시나리오**를 수행하는 Python 패키지입니다. **방정식(회귀 체계)은 언제든 바뀌는 입력**이고, 엔진이
 그것을 견고하게 받아 같은 의미로 추정하고 풀도록 설계했습니다. 라이브러리(`import equion as eqn`)와
 명령줄(`equion run`)로 쓰고, 폴더 하나를 **프로젝트**(블록·모형·자료 회차·작업 기록·스크립트)로 두고 명령으로 일할 수 있습니다.
-Windows 데스크톱 앱 **Equion Desk**는 2차판 출시 후보(0.2.0rc3)입니다([`desk/`](desk/README.md) · 사용설명서 [`docs/desk/`](docs/desk/README.md) — 다른 PC 설치 점검이 남았습니다).
+**방향(2026-12-20)**: 인터페이스는 명령줄(주로 Claude 등 AI와의 대화로)과 문서 앱 Lectern의 'Equion' 탭 둘이고, 작업 단위는 `.equion` 파일 하나(JSON —
+EViews 워크파일처럼 자료·식·모형·결과를 한 파일에)입니다. 만드는 중 — [방향 전환 제안](docs/LECTERN.md). 독립 데스크톱 앱 Equion Desk는 그만두었습니다(0.2.0rc3에서 멈춤).
 
 - 버전: Equion **0.9.1** (2026-11-13)
 - 스택: Python 3.12+ · numpy · pandas · scipy · openpyxl · tomlkit (회귀·검정은 자체 구현, 그래프는 내장 plotly.js)
@@ -50,7 +51,7 @@ Windows 데스크톱 앱 **Equion Desk**는 2차판 출시 후보(0.2.0rc3)입�
   분석(`an`) · 노트 · 보고서는 새 기록으로 바꿔 낍니다. 이정표(`milestone`)로 확정한 때를 남기고, 묶어 보내기(`bundle`)로 다른 PC에 옮깁니다.
 - **Equion 스크립트(`.eqs`)**: 한 줄에 `equion` 명령 하나 — 매개변수·`expect` 검사·실행 기록, `equion run --replay run:…`로 그때 그대로 다시 돌려
   숫자를 견줍니다. Claude Code가 먼저 읽는 안내(`equion guide`)와 스킬 초안도 들어 있습니다.
-- **Equion Desk**: 같은 명령과 기록을 화면으로(Windows 11) — 사람과 Claude Code의 터미널이 옆에 있습니다. 사용설명서 [`docs/desk/`](docs/desk/README.md).
+- **Lectern 추가 기능(만드는 중)**: Lectern 사이드바의 'Equion' 탭에서 `.equion` 파일을 고르고 기능을 골라 결과를 Lectern 문서 모양으로 — 오른쪽 터미널의 Claude가 같은 파일로 분석합니다.
 
 ## 설치
 
@@ -155,7 +156,7 @@ equion check EQUATIONS/model.txt --data DATA/data.csv
   ·입력 파일 sha256·기간별 풀이 상태) · `run.log` · `tables/` · `graphs/`.
   주요 옵션: `--set`·`--params`·`--smpl`·`--format`·`--fail-on`·`--threads`·`-q`·`-i`·`--watch`.
 - `check`: 추정·풀이 없이 줄별 문법, 모델 구조(목표변수 중복·미지 변수·블록), 표본 구간의 결측 입력.
-- `info`: 데이터·워크파일·방정식 파일·보고서 폴더 요약. `new`: 바로 실행되는 예시 프로젝트(`--template desk`면 블록·모형·자료 회차가 있는 프로젝트).
+- `info`: 데이터·워크파일·방정식 파일·보고서 폴더 요약. `new`: 바로 실행되는 예시 프로젝트(`--template project`면 블록·모형·자료 회차가 있는 프로젝트).
 - 종료 코드: 0 성공 · 1 스크립트 오류 · 2 풀이 실패(`--fail-on`) · 3 입력 오류 · 130 중단.
 
 스크립트는 평범한 Python이고 매개변수는 `p = eqn.params(g_shock=0.02)`로 받습니다. 자세한 내용은
@@ -164,7 +165,7 @@ equion check EQUATIONS/model.txt --data DATA/data.csv
 프로젝트에서는 작업 명령이 계산마다 기록을 남깁니다.
 
 ```bash
-equion new prj --template desk
+equion new prj --template project
 cd prj
 equion assemble main                   # 조립 검사(계산 없이)
 equion est demand:CN                   # 식 하나 추정 → est:…
@@ -180,11 +181,11 @@ equion run FLOWS/monthly.eqs           # 월간 스크립트(.eqs) → run:…
 | 문서 | 내용 |
 |------|------|
 | [`docs/README.md`](docs/README.md) | 사용자 문서 첫 페이지 — 시작하기 · 튜토리얼 · 레시피 · 해설 · 참조 · 사례 연구 · EViews 사용자 안내 |
-| [`docs/desk/`](docs/desk/README.md) | Equion Desk 사용설명서 — 예제 프로젝트로 따라 하는 9장(그림과 함께) |
+| [`docs/LECTERN.md`](docs/LECTERN.md) | 방향 전환 제안 — 명령줄과 Lectern 추가 기능, `.equion` 파일(D68~D70) |
 | [`docs/reference/api.md`](docs/reference/api.md) | 공개 함수·메서드 참조(docstring에서 자동 생성 — `python docs/make_api.py`) |
 | [`CHANGELOG.md`](CHANGELOG.md) | 판별 바뀐 점 |
 | [`README.en.md`](README.en.md) · [`docs/en/`](docs/en/README.md) | English overview · getting started |
-| [`docs/DECISIONS.md`](docs/DECISIONS.md) · [`docs/ROADMAP.md`](docs/ROADMAP.md) | 설계 결정(세 단계·API·법적 원칙) · 진행 계획(라이브러리 → CLI → 데스크톱) |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) · [`docs/ROADMAP.md`](docs/ROADMAP.md) | 설계 결정(API·법적 원칙·방향) · 진행 계획(라이브러리 → CLI → Lectern 추가 기능) |
 | [`CLAUDE.md`](CLAUDE.md) | 개발 가이드 — 모듈 구조, 검증 절차, 작업 시 주의 |
 
 ## 개발

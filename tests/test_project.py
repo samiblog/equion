@@ -10,7 +10,7 @@ test_project.py — 프로젝트(부품·조립 층, D32 — 개발 계획 E1) �
   C. 조립: 내생·외생·조립 글·연결·풀이 블록, exclude, 블록 하나, 겹친 목표·모르는 변수·외생 자료 끝, 쓰는 곳, 바꿔 끼우기
   D. 모형·HS: 워크파일 API로 직접 만든 모형과 같은 해, 블록 HS, 추정 재사용, 바꿔 끼운 HS
   E. 항등식 검사: 성립·어긋남·구간·추정식 거부
-  F. 명령줄: new --template desk · assemble · ident
+  F. 명령줄: new --template project(옛 이름 desk) · assemble · ident
   G. 자료 정의·회차(D34, E2): 불러오기 틀(엑셀 머리줄·단위줄·시점 꼴·결측 표시·천 단위·괄호 음수·cp949), 정의 문제(모아서),
      만들기(값의 종류·주기 변환·배율·채움·계절조정·파생), 같은 내용, 이 회차로 바꾸기(주석 유지), 차이·영향, 원자료 넣기(틀 검사)
   H. 상대 기간(last·last-N·next:N)과 자료 회차 명령줄(equion data list·add·build·use·diff·impact)
@@ -336,11 +336,11 @@ def _main(tmp, t0):
     print("=" * 80)
     print("F. 명령줄")
     print("=" * 80)
-    code, out, _ = run(["new", os.path.join(tmp, "cli"), "--template", "desk"])
-    check("new --template desk", code == 0 and os.path.isfile(os.path.join(tmp, "cli", "equion.toml"))
+    code, out, _ = run(["new", os.path.join(tmp, "cli"), "--template", "project"])
+    check("new --template project", code == 0 and os.path.isfile(os.path.join(tmp, "cli", "equion.toml"))
           and "equion assemble main" in out)
-    code, _, err = run(["new", os.path.join(tmp, "cli2"), "--template", "desk", "--bare"])
-    check("new --template desk --bare는 입력 오류(3)", code == 3 and "--bare" in err)
+    code, _, err = run(["new", os.path.join(tmp, "cli2"), "--template", "project", "--bare"])
+    check("new --template project --bare는 입력 오류(3)", code == 3 and "--bare" in err)
     cd = os.path.join(tmp, "cli")
     code, out, _ = run(["assemble"], cd)
     check("assemble: 기본 모형·문제 없음(0)", code == 0 and out.startswith("[assemble main]") and "문제   없음" in out
@@ -374,7 +374,6 @@ def _main(tmp, t0):
     _define_tests(tmp)
     _config_define_tests(tmp)
     _view_tests(tmp)
-    _desk_request_tests(tmp)
     _group_part_tests(tmp)
     _scenario_tests(tmp)
     _wide_milestone_tests(tmp)
@@ -391,7 +390,7 @@ def _main(tmp, t0):
 
 def _single_block_tests(tmp):
     print("=" * 80)
-    print("개별 식 블록 single — block add가 처음 쓸 때 만든다(Desk와 같게, 모형에는 넣지 않음)")
+    print("개별 식 블록 single — block add가 처음 쓸 때 만든다(모형에는 넣지 않음)")
     print("=" * 80)
     p, d = new_project(tmp, "single_new")
     cf = os.path.join(d, "equion.toml")
@@ -403,7 +402,7 @@ def _single_block_tests(tmp):
           and {k: v.blocks for k, v in q.config.models.items()} == {k: v.blocks for k, v in models.items()}
           and "새 블록  single" in out, err[-300:] + out[-300:])
     hist = [c.how for c in q.history.list()]
-    check("바뀜 기록 둘 — block define single · block add single(Desk가 남기는 것과 같은 차례)",
+    check("바뀜 기록 둘 — block define single · block add single(같은 차례)",
           hist[-2].endswith("block define single") and "block add single" in hist[-1],
           str(hist[-3:]))
     p2, d2 = new_project(tmp, "single_bad")
@@ -701,7 +700,7 @@ def _span_cli_tests(tmp, p, d, newf, badf):
     shutil.copytree(d, cu)
     v0 = p.vintage
     code, out, _ = run(["new", os.path.join(tmp, "cli3"), "--template", "desk"])
-    check("new --template desk: 첫 회차를 알린다", code == 0 and "자료 회차 d" in out and "지금 회차로" in out)
+    check("new --template desk(옛 이름도 받는다): 첫 회차를 알린다", code == 0 and "자료 회차 d" in out and "지금 회차로" in out)
     code, out, _ = run(["data", "list"], cu)
     check("data list(0)", code == 0 and f"* {v0}" in out)
     code, out, _ = run(["data", "build"], cu)
@@ -963,39 +962,6 @@ def _view_tests(tmp):
     code2, _, _ = run(["view", "define", "cli", "--show", "pct"], d)
     code3, _, _ = run(["view"], d)
     check("view define: 없는 시리즈(3) · 모르는 --show(3) · 동작 없음(3)", code == 3 and "자료에 없는 시리즈" in err and code2 == 3 and code3 == 3, err[:200])
-
-
-def _desk_request_tests(tmp):
-    print("=" * 80)
-    print("L. Desk에 알리기(equion desk show)")
-    print("=" * 80)
-    P, d = new_project(tmp, "deskreq")
-    rf = os.path.join(d, "work", "desk", "requests.jsonl")
-    rec = quiet(P.est, "demand:CN")
-    prop = P.propose(title="소비식 시차", why="근거 " + rec.id, parts={"demand:CN": "CN c Y CN(-1) CN(-2)"})
-    got = [P.desk_show(x, who="claude") for x in (rec.id, prop.id, "demand:CN", "model:main", "equion.toml", "EQUATIONS\\demand.txt", "forecast", f"data:{P.vintage}")]
-    lines = [json.loads(x) for x in read(rf).strip().split("\n")]
-    check("desk show: 이름이 무엇인지 확인하고 요청 파일에 한 줄씩(기록·제안·부품·모형·파일·화면·자료 회차) — 아무것도 계산하거나 바꾸지 않는다",
-          [x["kind"] for x in got] == ["record", "proposal", "part", "model", "file", "file", "place", "data"] and got[5]["show"] == "EQUATIONS/demand.txt"
-          and [x["show"] for x in lines] == [x["show"] for x in got] and all(x["who"] == "claude" and x["at"] for x in lines)
-          and got[0]["file"] == "work/desk/requests.jsonl" and len(P.history.list()) == len(quiet(Project.open, d).history.list()))
-    n = len(lines)
-    check("desk show: 없는 기록·제안·부품·모형·회차·파일, 프로젝트 밖, 빈 이름 — 아무것도 쓰지 않는다",
-          all(raises(lambda x=x: P.desk_show(x), ProjectError, msg) for x, msg in (
-              ("est:nope", "없는 기록"), ("prop:p9", "없는 제안"), ("nope:X", "없는 부품"), ("model:zz", "없는 모형"), ("data:nope", "없는 자료 회차"),
-              ("no/such.txt", "알 수 없습니다"), ("../x.txt", "프로젝트 밖"), ("", "비었습니다")))
-          and len(read(rf).strip().split("\n")) == n)
-    from equion.projects import deskreq
-    with open(rf, "a", encoding="utf-8", newline="\n") as f:
-        f.write("x" * (deskreq.LIMIT + 10) + "\n")
-    P.desk_show("home")
-    check("desk show: 요청 파일이 커지면 지난 줄을 버린다(앱은 새 줄만 읽는다)", read(rf).count("\n") == 1 and json.loads(read(rf))["show"] == "home")
-    code, out, _ = run(["desk", "show", "demand:CN"], d)
-    code2, out2, _ = run(["desk", "show", "model:main", "--json"], d)
-    code3, _, err3 = run(["desk", "show", "est:nope"], d)
-    code4, _, _ = run(["desk"], d)
-    check("desk show(0) · --json · 없는 것(3) · 동작 없음(3)", code == 0 and "Equion Desk에 알렸습니다" in out and code2 == 0 and json.loads(out2) == {"show": "model:main", "kind": "model", "file": "work/desk/requests.jsonl"}
-          and code3 == 3 and "없는 기록" in err3 and code4 == 3 and read(rf).count("\n") == 3, out + err3)
 
 
 def _group_part_tests(tmp):

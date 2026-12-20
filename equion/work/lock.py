@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """프로젝트 잠금과 안전한 쓰기 — 같은 프로젝트를 여러 명령이 한꺼번에 고쳐도 고친 것이 사라지지 않게.
 
-같은 프로젝트에서 명령이 동시에 돈다: Claude Code가 명령 여럿을 나란히, Desk와 터미널, 흐름(.eqs)과 터미널. 정의 파일을
+같은 프로젝트에서 명령이 동시에 돈다: Claude Code가 명령 여럿을 나란히, Lectern의 Equion 탭과 터미널, 흐름(.eqs)과 터미널. 정의 파일을
 읽어 고쳐 쓰는 일(채택·블록 고치기 …), 바뀜 기록의 번호, 기록 이름 정하기, `work/log.jsonl`에 줄 더하기는 잠금
 `work/.lock` 안에서만 한다(한 번에 하나 — 프로세스가 끝나면 운영체제가 저절로 푼다). 다른 명령이 쥐고 있으면 기다리고
 (`EQUION_LOCK_TIMEOUT`초, 기본 30), 그래도 안 되면 `ProjectBusy`(입력 오류 — 종료 코드 3). 읽기만 하는 명령은 잠그지 않는다.
@@ -90,7 +90,7 @@ def _rel(root: Optional[str], path: str) -> str:
 # ---------------------------------------------------------------------------
 class _Held:
     def __init__(self):
-        self.rlock = threading.RLock()     # 같은 프로세스의 다른 스레드(Desk 작업 프로세스 등)
+        self.rlock = threading.RLock()     # 같은 프로세스의 다른 스레드(Lectern의 작업 프로세스 등)
         self.depth = 0
         self.fh = None
 
@@ -134,7 +134,7 @@ def _unlock(fh):
 
 def _busy_project(root: str, waited: float) -> ProjectBusy:
     return ProjectBusy(f"다른 명령이 이 프로젝트를 고치는 중입니다(work/{LOCK_FILE}) — {waited:.0f}초 기다렸지만 끝나지 않았습니다. "
-                       "그 명령(터미널·Desk·흐름·Claude)이 끝난 뒤 다시 하세요. 아무것도 바꾸지 않았습니다. "
+                       "그 명령(터미널·Lectern·흐름·Claude)이 끝난 뒤 다시 하세요. 아무것도 바꾸지 않았습니다. "
                        f"(기다리는 시간: 환경 변수 {TIMEOUT_ENV})")
 
 
@@ -207,7 +207,7 @@ def locked(fn):
 # 안전한 쓰기
 # ---------------------------------------------------------------------------
 def tmp_path(path: str) -> str:
-    """그 파일(또는 폴더) 옆의 임시 이름 — 프로세스마다 다르다(`.tmp-equion`으로 끝나 Desk의 감시·묶음이 건너뛴다)."""
+    """그 파일(또는 폴더) 옆의 임시 이름 — 프로세스마다 다르다(`.tmp-equion`으로 끝나 폴더 감시·묶음이 건너뛴다)."""
     return f"{path}.{os.getpid()}-{uuid.uuid4().hex[:8]}.tmp-equion"
 
 

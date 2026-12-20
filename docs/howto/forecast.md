@@ -214,7 +214,7 @@ value = -0.2
 ```
 
 명령줄로는 `equion scenario define oil_rate --shock POIL=+20% --shock R=+0.5@start:start+3`, 목록은 `equion scenario list`, 지우기는
-`equion scenario remove 이름`(바뀜 기록에서 되돌릴 수 있습니다). Equion Desk의 시나리오 폼이 같은 일을 표로 합니다.
+`equion scenario remove 이름`(바뀜 기록에서 되돌릴 수 있습니다).
 
 관련: [R51](#r51-전망-기록--가정-세트보정항시나리오) · [파일 형식](../reference/formats.md#가정보정항시나리오assumptionsaddfactorsscenarios)
 
@@ -266,6 +266,6 @@ print(p.an("split", "sim:oct sim:nov", vars="Y,CN").text())
 
 위에서 '가정'의 몫이 큰 것은 유가 때문만이 아닙니다 — 예제의 소비 보정항은 마지막 잔차를 그대로 잇는 규칙(`last`)이라, 자료 개정으로 소비의 마지막 잔차가 커지면 보정항이 커지고
 그것이 '가정'의 몫에 듭니다(유가는 이 모형에서 물가만 움직입니다). 차례가 바뀌면 몫이 달라질 수 있습니다(경로 의존) — 차례는 늘 자료 → 가정 → 식이고 카드에 적힙니다. 두 기록을 다시 푼 값이 기록과 다르면 그 차이는
-'나머지'로 따로 보입니다. Equion Desk에서는 전망 화면에서 기록 하나를 고르고 '요인 나누기'를 누릅니다.
+'나머지'로 따로 보입니다.
 
 관련: [R51](#r51-전망-기록--가정-세트보정항시나리오) · [R61](#r61-시나리오를-명령으로-쓰기--충격-표)

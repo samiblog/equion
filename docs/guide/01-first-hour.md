@@ -6,12 +6,12 @@
 ## 1. 예제 프로젝트 만들기
 
 ```console
-$ equion new demo --template desk
+$ equion new demo --template project
 $ cd demo
 ```
 <!-- out -->
 ```text
-$ equion new demo --template desk
+$ equion new demo --template project
 새 프로젝트 demo:
   equion.toml
   DATA/series.toml
@@ -249,7 +249,7 @@ $ equion run --replay run:monthly_0001 -q
 
 ## 확인할 것
 
-- [ ] `equion new … --template desk`가 프로젝트를 만들고 첫 자료 회차를 정한다
+- [ ] `equion new … --template project`가 프로젝트를 만들고 첫 자료 회차를 정한다
 - [ ] `assemble main`의 내생 6 · 외생 3, 문제 없음
 - [ ] `est`·`hs`·`sim`마다 `work list`에 기록이 하나씩 는다
 - [ ] `reports/first.md`가 편집기·Lectern에서 표로 보인다

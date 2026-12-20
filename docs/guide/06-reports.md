@@ -4,12 +4,12 @@
 보고서의 숫자는 기록에서 오므로, 새 기록이 생기면 같은 모양으로 다시 만들어 숫자의 차이를 보이고 바꿉니다.
 
 ```console
-$ equion new rep --template desk
+$ equion new rep --template project
 $ cd rep
 ```
 <!-- out -->
 ```text
-$ equion new rep --template desk
+$ equion new rep --template project
 새 프로젝트 rep:
   equion.toml
   DATA/series.toml

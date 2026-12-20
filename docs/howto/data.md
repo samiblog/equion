@@ -309,7 +309,7 @@ print(b.n_series, p.workfile["KCN"].dropna().round(1).tolist())
 달라 변환(`convert`)이 필요한데 빠졌으면 문제를 모아 알리고 아무것도 쓰지 않습니다. 열 하나를 변환대로 만들어 보려면
 `p.data_preview(파일, series={"column": "IP", "convert": "mean", "seas": "stl"}).series`. 명령줄은
 `equion data preview 파일 [--header-row 2 …]` · `equion data define 출처 --file 파일 --series 이름=열 --set 이름.키=값`
-([명령줄 참조](../reference/cli.md#equion-data)), Equion Desk에서는 자료 작업대의 '불러오기'가 같은 일을 합니다.
+([명령줄 참조](../reference/cli.md#equion-data)).
 
 관련: [튜토리얼 1](../tutorial/01-data.md) · [API: Workfile](../reference/api.md#3-워크파일-workfile) · [API: Project](../reference/api.md#21-프로젝트-eqnproject)
 
@@ -350,7 +350,6 @@ print(p.data_define("kosis", file="DATA/raw/kosis.csv", time_axis="columns", tim
 ```
 
 시점 줄의 앞쪽 글 열(단위 · 비고)은 건너뛰고, 그 줄에 '단위'라고 적힌 열은 단위로 읽습니다. 결측 칸의 위치는 원래 표 기준(`E4`)으로 알립니다.
-명령줄은 `equion data preview 파일 --time-axis columns --time-row 2 --name-col A` · `--header-row 1,2`. Equion Desk의 불러오기 화면은
-'시점 — 열로 감'을 고르거나, 그런 표를 알아보면 '열로 가는 표로 읽기' 단추를 권합니다.
+명령줄은 `equion data preview 파일 --time-axis columns --time-row 2 --name-col A` · `--header-row 1,2`.
 
 관련: [R59](#r59-새-원자료를-정의에--미리-보고-열을-시리즈로)

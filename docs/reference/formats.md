@@ -62,7 +62,7 @@ Y = CN + I + G
 ## 프로젝트(`equion.toml`)
 
 프로젝트는 폴더 하나입니다 — `equion.toml`이 자료와 블록(방정식 파일 하나 = 블록 하나)을 이름으로 묶고, 모형은 블록과 다른 모형을
-이름으로 끼워 조립합니다(D32). 여는 법은 `eqn.project(폴더)`, 검사는 `equion assemble`, 예제는 `equion new 폴더 --template desk`.
+이름으로 끼워 조립합니다(D32). 여는 법은 `eqn.project(폴더)`, 검사는 `equion assemble`, 예제는 `equion new 폴더 --template project`.
 
 ```toml
 [project]
@@ -226,14 +226,14 @@ period
 이정표는 그때의 정의 파일 사본(`defs/`)과 `milestone.json`(이름 · 메모 · 만든 때 · 누가 · 자료 회차 · 정의 파일의 해시 · 고정한 기록)입니다
 (`equion milestone make · list · show · restore`). 묶음은 zip 하나로, 맨 위 폴더(프로젝트 이름) 아래에 정의 · 노트 · 보고서 · 지금 자료 회차(`work/data/<회차>/`)와 넣는 기록 · 이정표가 쓰는 회차 ·
 이정표 · 남길 기록과 그 기록의 `work/log.jsonl` 줄, 그리고 `bundle.json`(`format: equion-bundle`, `format_version` · 프로젝트 · 만든 때 · 회차 · 원자료를 넣었나 ·
-기록 · 회차들 `vintages` · 뺀 것)이 듭니다. 원자료(`DATA/raw/`)는 `--raw`일 때만, 바뀜 기록과 Desk 화면 상태는 넣지 않습니다. 묶음 열기(`equion bundle open 묶음.zip 폴더`)는
+기록 · 회차들 `vintages` · 뺀 것)이 듭니다. 원자료(`DATA/raw/`)는 `--raw`일 때만, 바뀜 기록은 넣지 않습니다. 묶음 열기(`equion bundle open 묶음.zip 폴더`)는
 빈 폴더에만 풀고, 묶음의 명세는 `work/bundle.json`에 남습니다.
 
 ## 작업 기록(`work/`)
 
 계산(`est`·`hs`·`sim`)은 할 때마다 `work/<종류>/<이름>/`에 기록을 하나 남기고 `work/log.jsonl`에 한 줄을 더합니다(D33). 기록은 고치지
 않습니다 — 다시 계산하면 새 기록이고, 같은 이름은 거부합니다. 고정·메모는 `work/marks.json`에만 적습니다. 기록 이름은 `종류:이름`
-(`est:cons_c5` · `hs:hs_0003` · `sim:2026-11_base`)이고 명령줄·Python·Desk가 같은 이름을 씁니다.
+(`est:cons_c5` · `hs:hs_0003` · `sim:2026-11_base`)이고 명령줄·Python·Lectern이 같은 이름을 씁니다.
 
 ```python
 p = eqn.Project.create("rec_prj", force=True)
@@ -269,9 +269,9 @@ print(sorted(json.loads(Path(p.root, "work", "log.jsonl").read_text(encoding="ut
 | `run` | 스크립트 실행 — 아래 '스크립트와 실행 기록' |
 | `an` | `table_1.csv` …(카드의 표마다) · `chart_1.csv` …(차트 자료 — 기간 열 + 시리즈 열). `record.json`에 분석·대상·옵션·표본·짧은 글·결과 값·만드는 것(`makes` — `an keep`이 쓴다)·입력(낡음 판정) |
 | 조립 명세 | `format: equion-assembly` — 모형·구간·방식·선택지, 자료(회차와 내용 해시 또는 자료 파일 해시), 식마다 글자·출처(`adopted:est:…` · `estimated` · `swap:est:…`)·계수, 정의 파일 해시, equion 판. `hs --replay`는 이것만으로 그때 그대로 푼다(자료 해시가 다르면 거부) |
-| `log.jsonl` | 한 줄에 기록 하나 — id · created · who(`terminal`·`claude`·`desk`·`python`·`script`) · command · kind · target · path · 핵심 수치 |
+| `log.jsonl` | 한 줄에 기록 하나 — id · created · who(`terminal`·`claude`·`lectern`·`python`·`script` — 옛 기록의 `desk`도 읽는다) · command · kind · target · path · 핵심 수치 |
 
-'누가'는 환경 변수 `EQUION_WHO`(Desk·스크립트가 정한다), Claude Code 안(`CLAUDECODE`)이면 `claude`, 그 밖은 명령줄 `terminal`·라이브러리 `python`입니다.
+'누가'는 환경 변수 `EQUION_WHO`(Lectern 작업 프로세스·스크립트가 정한다), Claude Code 안(`CLAUDECODE`)이면 `claude`, 그 밖은 명령줄 `terminal`·라이브러리 `python`입니다.
 
 ## 채택표(`EQUATIONS/adopted.toml`)
 
@@ -313,7 +313,7 @@ pct = 20
 ## 보기(`VIEWS/*.toml`)
 
 어느 시리즈를 어떤 모양으로 볼지를 이름으로 적어 둔 정의입니다. 보기는 결과를 만들지 않습니다 — 과거 재현·전망·시나리오 어느 결과에나 같은 시리즈와
-같은 모양을 다시 적용하는 데 씁니다(Equion Desk의 표·차트, 보고서로 보낼 때의 행). `equion view define 이름 --series Y,CN --show yoy`가 쓰고
+같은 모양을 다시 적용하는 데 씁니다(화면의 표·차트, 보고서로 보낼 때의 행). `equion view define 이름 --series Y,CN --show yoy`가 쓰고
 (`p.view_define`), `equion view list`(`p.views()`)가 읽습니다. 정의 파일이라 바뀜 기록에 남습니다.
 
 ```toml
@@ -378,9 +378,6 @@ Lectern·GitHub·편집기에서 표와 차트째 읽힙니다.
 뒤의 바뀜이 같은 줄(TOML이면 같은 키)을 고쳤으면 아무것도 쓰지 않고 멈춥니다(종료 코드 3 — 겹친 파일과 뒤의 바뀜). `--force`면 그 파일을 그 바뀜
 앞 내용으로 통째로 씁니다(뒤의 바뀜도 그 파일에서 함께 물린다). 되돌리기도 기록에 남습니다. `--file 경로`를 주면 그 바뀜이 고친 파일 가운데 그것만 되돌립니다.
 
-`work/desk/requests.jsonl`은 Equion Desk(데스크톱 앱)에 알리는 줄입니다 — `equion desk show <이름>`이 `{"at", "who", "show", "kind"}` 한 줄을 덧붙이고,
-그 프로젝트를 열어 둔 앱이 새 줄을 보고 그 화면을 엽니다(`kind`는 record·proposal·data·part·model·file·place). 기록이 아니라 신호라서 커지면 지난 줄을 버립니다.
-
 ## 스크립트(`FLOWS/*.eqs`)와 실행 기록(`work/run/`)
 
 Equion 스크립트는 원자료에서 보고서까지 한 번에 다시 하는 단위입니다(D36). **한 줄이 `equion` 명령 하나**이고(앞의 `equion`은 빼도 된다),
@@ -426,13 +423,13 @@ export {hs} {sim} --xlsx exports/forecast_{vintage}.xlsx
 | 줄 | 뜻 |
 |---|---|
 | `# …` | 주석(줄 끝에도 — 앞이 빈칸인 `#`부터. 따옴표 안·`an:x#2`의 `#`는 글자). 첫 주석 줄이 제목 |
-| `## 제목` | 단계 묶음 — `--from 제목`으로 그 묶음부터, Desk 흐름 화면의 칸 |
+| `## 제목` | 단계 묶음 — `--from 제목`으로 그 묶음부터 |
 | `param 이름 = 값 …` | 매개변수와 기본값(띄어 쓴 값은 목록). 실행할 때 `--set 이름=값`으로 바꾼다 — 모르는 이름은 실행하지 않는다 |
 | `<명령> …` | 등록부의 명령 — 노트의 명령에 더해 `data build·use·add·inbox` · `adopt` · `note run·check` · `report new·add·check·update` · `export` · `work pin·memo` · `check`. 정리(`work clean`)·되돌리기(`history`)·제안·새 프로젝트는 안 된다 |
 | `{이름}` | 값 바꿔 넣기 — 매개변수 · 내장 값 `{vintage}`(그 단계 때의 지금 회차) · `{last}`(자료 끝) · `{today}` · `{model}` · `{run}`(이 실행 이름) · 앞 단계의 기록 `{hs}` · `{sim}`(그 단계의 기록 모두) · `{sim:base}`(거르기 — 시나리오·부품·분석·모형 이름) · `{est}` · `{an}`. `{{`·`}}`는 글자 그대로 |
 | `expect 대상 조건 [--stop·--flag]` | 확인 — 대상은 `hs`·`sim`·`est`(이 실행의 가장 뒤 그 단계의 기록) 또는 기록 이름. 조건은 `지표 비교 값`(`<`·`<=`·`>`·`>=`·`==`·`!=`, 값 끝의 `%`는 무시). 지표: HS `Y.rmspe`·`Y.mae_pct`·`Y.mae`·`Y.me`·`failed`·`fallback` · 전망 `Y.growth[2021]`(연간 증가율)·`Y.level[2021Q4]`·`failed` · 추정 `r2`·`adj_r2`·`dw`·`se`·`failed`(기준 미달 식 수)·`passed`·`n`. 어긋나면 `--stop`(기본)은 멈추고 종료 코드 2, `--flag`는 표시(!)하고 계속 |
 | `run 다른.eqs` | 다른 스크립트를 그 자리에 펼친다(레고) — 매개변수는 한 이름 공간(먼저 적은 기본값이 이긴다), 돌고 도는 포함은 오류 |
-| `py 스크립트.py [--set …]` | Python 단계 — `equion run 스크립트.py`(보고서 폴더 없이)를 프로젝트 폴더에서. 명령줄에서만(Desk 앱은 돌리지 않고 터미널에 붙여 넣게 한다) |
+| `py 스크립트.py [--set …]` | Python 단계 — `equion run 스크립트.py`(보고서 폴더 없이)를 프로젝트 폴더에서. 명령줄에서만(Lectern 작업 프로세스는 돌리지 않고 터미널에 붙여 넣게 한다) |
 
 경로는 모두 프로젝트 폴더 기준입니다. 단계 안의 명령은 같은 프로세스에서 명령줄 그대로 돌고, 그 기록·바뀜 기록에는 누가 `script`, `run` =
 이 실행 이름이 남습니다. 명령이 실패하면(종료 코드 ≠ 0) 거기서 멈추고 **그 종료 코드**로 끝납니다. 명령은 성공했지만 사람이 볼 것 — 판단 기준을

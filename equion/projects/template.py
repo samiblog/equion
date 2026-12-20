@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""예제 프로젝트(`equion new 폴더 --template desk`) — 가상 분기 모형, 원자료는 예제 자료 toy_q·toy_m.
+"""예제 프로젝트(`equion new 폴더 --template project` — 옛 이름 `desk`) — 가상 분기 모형, 원자료는 예제 자료 toy_q·toy_m.
 
     폴더/
       equion.toml            자료 정의·블록·모형 조립·HS 기본값
@@ -298,7 +298,7 @@ __pycache__/
 """
 
 
-def create_desk_project(path: str, force: bool = False) -> list:
+def create_project_files(path: str, force: bool = False) -> list:
     """예제 프로젝트의 파일을 쓰고 만든 파일 목록(상대 경로)을 돌려준다. 자료 회차는 만들지 않는다(Project.create가 만든다)."""
     from ..datasets import path as dataset_path
     if os.path.exists(path) and os.listdir(path) and not force:
@@ -346,3 +346,6 @@ def _assumptions(src: str) -> str:
     for k in range(1, 13):
         lines.append(f"{format_period(last + k, 'Q')},{g * 1.005 ** k:.3f},{oil * 1.01 ** k:.3f}")
     return "\n".join(lines) + "\n"
+
+
+create_desk_project = create_project_files      # 옛 이름(0.9까지)

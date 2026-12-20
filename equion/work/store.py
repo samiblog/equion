@@ -38,7 +38,7 @@ WORK_DIR = "work"
 KINDS = ("est", "hs", "sim", "an", "run")
 KIND_KO = {"est": "추정", "hs": "과거 재현", "sim": "전망", "an": "분석", "run": "스크립트 실행", "data": "자료 회차"}
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_\-]*$")     # 기록 이름(sim:2026-11_base처럼 숫자로 시작해도 된다)
-WHO_KO = {"terminal": "터미널", "claude": "Claude", "desk": "Desk", "python": "Python", "script": "스크립트"}
+WHO_KO = {"terminal": "터미널", "claude": "Claude", "lectern": "Lectern", "desk": "Desk", "python": "Python", "script": "스크립트"}
 
 
 def move_into_place(tmp: str, final: str) -> None:
@@ -87,7 +87,7 @@ def _renamed(kind: str, old: str, new: str, meta: dict, summary: str):
 
 
 def detect_who(default: str = "python") -> str:
-    """누가 계산했나 — EQUION_WHO(Desk·스크립트가 정한다) · Claude Code 안(CLAUDECODE) · 그 밖은 default."""
+    """누가 계산했나 — EQUION_WHO(Lectern 작업 프로세스·스크립트가 정한다) · Claude Code 안(CLAUDECODE) · 그 밖은 default."""
     w = os.environ.get("EQUION_WHO", "").strip().lower()
     if w:
         return w

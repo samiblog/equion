@@ -4,12 +4,12 @@
 나머지 순서는 스크립트(`FLOWS/monthly.eqs`)가 정합니다. 예제 프로젝트로 두 달을 돌려 봅니다.
 
 ```console
-$ equion new monthly --template desk
+$ equion new monthly --template project
 $ cd monthly
 ```
 <!-- out -->
 ```text
-$ equion new monthly --template desk
+$ equion new monthly --template project
 새 프로젝트 monthly:
   equion.toml
   DATA/series.toml
@@ -238,17 +238,17 @@ $ equion bundle make
 ```text
 $ equion milestone make fc_2026_11 --note "11월 전망 확정"
 [milestone] fc_2026_11 — 11월 전망 확정
-  만든 때 2026-11-13T05:16:24 · terminal
-  자료 회차 d2026-11c · 정의 파일 11 · 고정한 기록 0
+  만든 때 2026-12-20T18:18:19 · terminal
+  자료 회차 d2026-12c · 정의 파일 11 · 고정한 기록 0
   폴더   work/milestones/fc_2026_11
 
 $ equion bundle make
-[bundle make] exports/monthly_2026-11-13.zip — 파일 138 · 242KB
-  자료 회차 d2026-11c · 기록 18 · 원자료 넣지 않음
-  기록이 쓰는 회차  d2026-11b
+[bundle make] exports/monthly_2026-12-20.zip — 파일 138 · 242KB
+  자료 회차 d2026-12c · 기록 18 · 원자료 넣지 않음
+  기록이 쓰는 회차  d2026-12b
   뺀 것   원자료 DATA/raw/ — 받은 쪽은 지금 자료 회차로 이어 한다(자료를 다시 만들려면 원자료를 따로 넣는다)
   뺀 것   기록 — 남길 것만(모두 21개 가운데 18개)
-  뺀 것   바뀜 기록 work/history · Desk 화면 상태 — 그 PC의 것
+  뺀 것   바뀜 기록 work/history — 그 PC의 것
   받은 쪽  equion bundle open 묶음.zip 폴더
 ```
 

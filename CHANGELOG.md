@@ -3,6 +3,19 @@
 Equion의 판별 변경 기록. 새것이 위에 있습니다. 설계 결정은 [`docs/DECISIONS.md`](docs/DECISIONS.md)(D-번호), 검증은
 [`docs/explain/validation.md`](docs/explain/validation.md), 계획은 [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## 미공개
+
+방향을 바꿨다(D68~D70, 2026-12-20): 인터페이스는 명령줄(주로 AI와의 대화로)과 Lectern 추가 기능(Equion 탭) 둘, 작업 단위는 `.equion` 파일 하나.
+계획은 [`docs/LECTERN.md`](docs/LECTERN.md).
+
+### 바뀜
+- **Equion Desk를 그만둔다**(D68): `0.2.0rc3`에서 멈추고 정식판은 내지 않는다. 저장소에서 `desk/` 패키지(uv workspace)·Desk 사용설명서(`docs/desk/`)·
+  CI의 Desk 작업 셋을 걷었다 — 코드와 설명서는 태그 `desk-v0.2.0rc3`에 있고, 기획 자료는 `docs/archive/`로 옮겼다.
+- **`equion desk show`와 `Project.desk_show`를 없앴다** — 알릴 앱이 없다. 요청 파일 `work/desk/requests.jsonl`도 쓰지 않는다(옛 파일은 그대로 둬도 된다).
+- 예제 프로젝트의 template 이름 `desk` → **`project`**(`equion new 폴더 --template project` · `eqn.Project.create(폴더, template="project")`). 옛 이름 `desk`도 받는다.
+- 작업 기록·바뀜 기록의 '누가'에 `lectern`(Lectern의 작업 프로세스)이 더해졌다. 명령 한 줄 실행기(`equion.cli.line.run_line`)의 기본 '누가'는 `lectern`(전: `desk`).
+  옛 기록의 `desk`는 그대로 읽는다.
+
 ## 0.9.1 — 2026-11-13
 
 전체 기능을 짜지 않은 눈으로 다시 시험하고(엔진 · 프로젝트 명령 · Desk 화면 · Claude용 안내 · 사용자 문서 — D66), 이어 예측하기 어려운 상황의 시나리오(낯선 자료와 모형 · 여러 달 운영과 끊김 · 여럿이 동시에 · 거친 파일 환경 · 실제 Claude Code 왕복 — D67)로 한 번 더 시험해 찾은 것을 고친 판. Equion Desk 사용설명서(따라하기 — [`docs/desk/`](docs/desk/README.md))를 새로 썼습니다.

@@ -633,7 +633,7 @@ def _write_vintage_now(defs, df, fl, meta, implicit, equion_version, now) -> Bui
             f.write(text)
     final = os.path.join(base, vid)
     from ..work.store import move_into_place
-    move_into_place(tmp, final)      # 폴더 감시(Desk·백신·색인)가 잠깐 쥐고 있어도 기다렸다 옮긴다
+    move_into_place(tmp, final)      # 폴더 감시(Lectern·백신·색인)가 잠깐 쥐고 있어도 기다렸다 옮긴다
     with open(os.path.join(base, IDS_FILE), "a", encoding="utf-8", newline="\n") as f:
         f.write(vid + "\n")          # 만든 회차 이름 장부 — 폴더를 지워도 이 이름은 다시 쓰지 않는다
     return BuildResult(vid, final, True, len(df.columns), span, implicit)

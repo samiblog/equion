@@ -23,7 +23,7 @@ def equion(*args, cwd="prj"):
     return r.returncode
 
 
-equion("new", "prj", "--template", "desk", "--force", cwd=".")
+equion("new", "prj", "--template", "project", "--force", cwd=".")
 
 # %% 9.1 블록과 모형 — 조립
 print(Path("prj/EQUATIONS/demand.txt").read_text(encoding="utf-8"))

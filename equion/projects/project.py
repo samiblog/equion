@@ -110,8 +110,8 @@ class Project:
         return cls(load_config(path))
 
     @classmethod
-    def create(cls, path: str, template: str = "desk", force: bool = False) -> "Project":
-        """예제 프로젝트를 만들고 연다 — 명령줄 `equion new 폴더 --template desk`와 같다.
+    def create(cls, path: str, template: str = "project", force: bool = False) -> "Project":
+        """예제 프로젝트를 만들고 연다 — 명령줄 `equion new 폴더 --template project`와 같다.
 
         예제는 가상 분기 모형이다: 원자료 toy_q·toy_m(DATA/raw/), 자료 정의(DATA/series.toml·derived.txt — 주기 변환·계절조정 예 포함),
         블록 demand(소비·투자·국민소득 항등식)·price(물가)·finance(장기금리·통화), 모형 core·main·main_fixrl.
@@ -119,7 +119,7 @@ class Project:
 
         매개변수
             path: 만들 폴더(비어 있어야 한다)
-            template: 'desk'
+            template: 'project'(옛 이름 'desk'도 받는다)
             force: 비어 있지 않은 폴더에도 쓴다(같은 이름 파일을 덮음)
 
         오류
@@ -131,10 +131,10 @@ class Project:
             >>> p.assemble("main").ok, p.vintage is not None
             (True, True)
         """
-        from .template import create_desk_project
-        if template != "desk":
-            raise ValueError(f"모르는 template: {template!r} (가능: 'desk')")
-        files = create_desk_project(path, force=force)
+        from .template import create_project_files
+        if template not in ("project", "desk"):
+            raise ValueError(f"모르는 template: {template!r} (가능: 'project')")
+        files = create_project_files(path, force=force)
         p = cls.open(path)
         p.data_build(use=True)
         p.created_files = files
@@ -215,7 +215,7 @@ class Project:
         return tuple(out)
 
     def _fresh(self):
-        """프로젝트 잠금을 잡은 뒤(@locked) — 이 객체가 읽어 둔 정의를 그사이 다른 명령(터미널·Desk·Claude)이 고쳤으면 다시 읽는다.
+        """프로젝트 잠금을 잡은 뒤(@locked) — 이 객체가 읽어 둔 정의를 그사이 다른 명령(터미널·Lectern·Claude)이 고쳤으면 다시 읽는다.
         기다리는 사이 바뀐 블록 파일·채택표 위에 고치도록(낡은 내용으로 덮어 다른 명령의 고침이 사라지지 않게)."""
         if self._stamp() != self._stamp0:
             self._reset()
@@ -707,7 +707,7 @@ class Project:
         from .records import history_of
         from .partedit import ADOPTED, SINGLE, PartChange, add_text, adopted_without, remove_text
         made = None
-        if block == SINGLE and block not in self.config.blocks:   # 개별 식 블록은 처음 쓸 때 만든다(모형에는 넣지 않는다 — Desk와 같게)
+        if block == SINGLE and block not in self.config.blocks:   # 개별 식 블록은 처음 쓸 때 만든다(모형에는 넣지 않는다)
             add_text(self, block, text, desc, check_block=False)  # 식을 먼저 검사한다 — 틀린 식이면 블록도 만들지 않는다
             made = self.block_define(SINGLE, desc="개별 식", who=who,
                                      command=("equion " if str(command or "").startswith("equion ") else "") + f"block define {SINGLE}")
@@ -759,34 +759,6 @@ class Project:
         ch = history_of(self).write_files(files, who or detect_who("python"), command or f"block remove {pid}", note=f"{pid} 뺌")
         self._reset()
         return PartChange("remove", pid, sorted(files), ch.id if ch else None)
-
-    def desk_show(self, name: str, who: str = None) -> dict:
-        """Equion Desk(데스크톱 앱)에 "이 화면을 열어 달라"고 알린다 — 화면 이동만 하고 아무것도 계산하거나 바꾸지 않는다.
-
-        이름을 확인한 뒤 `work/desk/requests.jsonl`에 한 줄을 덧붙인다. 이 프로젝트를 열어 둔 앱이 그 줄을 보고 화면을 연다(앱이 떠 있지 않으면
-        아무 일도 일어나지 않는다). Claude가 방금 만든 기록·제안을 사람 앞에 띄울 때 쓴다.
-
-        매개변수
-            name: 기록(`est:…`·`hs:…`·`sim:…`·`an:…`·`run:…`) · 제안(`prop:p1`) · 자료 회차(`data:d2026-11a`) · 부품(`demand:CN`) ·
-                  모형(`model:main`) · 프로젝트 안의 파일 경로 · 화면 이름(home·data·analysis·forecast·reports·records·changes·proposals)
-
-        돌려주는 것
-            사전 — show(이름) · kind(record·proposal·data·part·model·file·place) · file(요청 파일)
-
-        오류
-            ProjectError: 없는 기록·제안·부품·모형·파일(아무것도 쓰지 않음)
-
-        예
-            >>> import tempfile, os
-            >>> p = eqn.Project.create(os.path.join(tempfile.mkdtemp(), "demo"))
-            >>> p.desk_show("demand:CN")["kind"], p.desk_show("model:main")["kind"], p.desk_show("forecast")["kind"]
-            ('part', 'model', 'place')
-
-        관련
-            propose · history
-        """
-        from .deskreq import request_show
-        return request_show(self, name, who=who)
 
     def milestones(self) -> List[dict]:
         """이정표 목록(만든 때 순) — 이름·메모·만든 때·누가·자료 회차·정의 파일 수·고정한 기록.
@@ -2003,7 +1975,7 @@ def open_project(path: str = ".") -> Project:
     """프로젝트 열기 — 폴더(또는 그 안의 equion.toml)를 읽어 블록·모형·자료를 이름으로 다룬다.
 
     프로젝트는 폴더 하나다: `equion.toml`(자료 파일·블록·모형 조립) + 자료 파일 + 블록 파일(방정식 파일). 예제 프로젝트는
-    `eqn.Project.create(폴더)` 또는 명령줄 `equion new 폴더 --template desk`.
+    `eqn.Project.create(폴더)` 또는 명령줄 `equion new 폴더 --template project`.
 
     매개변수
         path: 프로젝트 폴더 또는 equion.toml 경로(기본: 지금 폴더)

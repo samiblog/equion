@@ -12,16 +12,17 @@ Simulation(HS)·전망·시나리오를 수행한다. **방정식(회귀 체계)
 - **저장소 분리(D30, 2026-11-08)**: 이 저장소는 `macro_model`에서 패키지만 떼어 **새 기록**으로 시작했다. 한국 거시모델
   (자료·방정식·HS 기준선·드라이버·한국 모델 시험·`IMPROVEMENTS.md`)은 비공개 저장소 `macro_model`에 남고, 그쪽이 `equion`을
   판 번호로 가져다 쓴다. **이 저장소에는 실제 자료를 넣지 않는다** — 시험·문서·예제는 예제 자료 `eqn.datasets`만 쓴다.
-- **이름(D16)**: 패키지·import·명령 `equion`(별칭 `import equion as eqn`), 데스크톱 앱 **Equion Desk**
-  (설치 파일 `EquionDesk-<버전>-setup.exe`, Windows 전용 — D29). 0.5.0에서 `macromodel` → `equion`으로 바꿨다 —
+- **이름(D16)**: 패키지·import·명령 `equion`(별칭 `import equion as eqn`), 파일 `.equion`(D69). 데스크톱 앱 Equion Desk는
+  그만뒀다(D68 — 코드는 태그 `desk-v0.2.0rc3`). 0.5.0에서 `macromodel` → `equion`으로 바꿨다 —
   옛 `.mmw` 워크파일·`macromodel-run` 보고서·레거시 pickle(`macromodel.*` 경로)·`MACROMODEL_PARAMS`는 계속 읽는다.
-- Equion **0.9.1** (2026-11-13, 공개 버전 하나 — 엔진 형식 표시 `ENGINE_VERSION`은 내부 값). 결정 D1~D67(`docs/DECISIONS.md`),
+- Equion **0.9.1** (2026-11-13, 공개 버전 하나 — 엔진 형식 표시 `ENGINE_VERSION`은 내부 값). 결정 D1~D70(`docs/DECISIONS.md`),
   진행 `docs/ROADMAP.md`, 바뀐 점 `CHANGELOG.md`. 사용자 문서 첫 페이지 `docs/README.md`(D27), 문서 검사 `docs/build_docs.py`.
-- **세 단계(D1)**: ① 라이브러리 — 워크파일 API `import equion as eqn` (완료) ② CLI `equion run` (완료)
-  ③ 데스크톱 앱 Equion Desk(lectern 스타일, **Windows 전용**(D29) — 패키지는 3 OS 그대로) — **개발 계획 확정(D31)**:
-  `docs/DESK_DEVPLAN.md`(기준) · 기획 자료 `docs/DESK*.md`(근거 — 다르면 개발 계획을 따른다). 패키지 0.8(단계 E: 프로젝트·자료 회차·
-  작업 명령·기록·스크립트 — D32~D38)을 먼저, 그 위에 Desk 1차판(단계 D). 앱은 이 저장소 `desk/`의 별도 패키지 `equion-desk`
-  (uv workspace, 의존은 `equion-desk → equion` 한쪽만, D28).
+- **방향(D68, 2026-12-20 — 제안서 `docs/LECTERN.md`)**: 인터페이스는 둘 — ① **명령줄**: 사람도 쓰지만 주로 AI(Claude Code)가 안내
+  문서(`equion guide`·스킬)를 받고 사람과 대화하며 친다 ② **Lectern 추가 기능**: Lectern 사이드바의 'Equion' 탭과 메인 화면(D70 —
+  Lectern은 등록된 equion을 작업 프로세스 `equion serve --stdio`로 띄워 JSON 한 줄씩 주고받고, 돌려받은 md를 그린다). 라이브러리(워크파일 API)는
+  그 아래 층. 작업 단위는 **`.equion` 파일 하나**(D69 — JSON, EViews 워크파일처럼 자료·식·모형·결과·한 일을 한 파일에). 프로젝트 폴더
+  (`equion.toml`, D32~D38)는 큰 모형의 정기 운영 층으로 남기고 새 기능은 넣지 않는다. 단계 F0~F6은 `docs/ROADMAP.md` '새 방향'.
+  독립 데스크톱 앱(Equion Desk)은 그만뒀다 — 기획 자료는 `docs/archive/`.
 
 ## 실행 환경
 
@@ -36,10 +37,9 @@ scipy 1.17.1). pyarrow·plotly는 선택 기능(`equion[parquet]`·`[plot]`, dev
 uv sync                 # 노트북 커널 포함 + equion 편집 가능 설치(명령 .venv/bin/equion). 코어만: --no-dev
 
 uv run equion new demo                        # 바로 도는 예시 프로젝트(자료·방정식·스크립트)
-uv run equion new prj --template desk         # 블록·모형 조립 프로젝트(equion.toml·자료 정의·첫 회차) → cd prj; equion assemble main · model define 이름 --blocks a,b · block define 이름
+uv run equion new prj --template project      # 블록·모형 조립 프로젝트(equion.toml·자료 정의·첫 회차) → cd prj; equion assemble main · model define 이름 --blocks a,b · block define 이름
 uv run equion data list -p prj               # 자료 회차 — add 파일 [--source 출처] · build [--use] · use 회차 · diff · impact · preview 파일 · define 출처 --series 이름=열
 uv run equion est demand:CN -p prj --sim      # 작업 명령(기록 work/) — est · adopt · compare · hs [--swap·--vs·--replay] · sim · propose · export · work · history
-uv run equion desk show est:cn_0001 -p prj    # Equion Desk에 그 화면을 열어 달라고 알린다(work/desk/requests.jsonl에 한 줄 — 화면 이동만)
 uv run equion view list -p prj                # 보기(VIEWS/*.toml) — view define 이름 --series Y,CN --show yoy (어느 시리즈를 어떤 모양으로 볼지)
 uv run equion an list -p prj                  # 분석(등록부) — an <분석> <대상> · an keep · note run·check · report new·add·check·update
 uv run equion run prj/FLOWS/monthly.eqs       # 스크립트(.eqs) — --dry-run · --set · --from · run --replay run:… · check x.eqs · script new·export --py · data inbox
@@ -61,16 +61,13 @@ uv run python tests/test_guide.py             # Claude용 안내·스킬 27/27 (
 uv run python tests/test_script.py            # 스크립트·재연 87/87 (문법·값 바꿔 넣기·허용 목록·받은 원자료·실행 기록·expect·Python 단계·미리보기·검사·재연·초안·Python으로·명령줄·완료 기준)
 uv run python tests/test_analysis.py          # 분석·노트·보고서 139/139 (등록부·보는 분석 = 엔진·남기기(정의·후보)·노트(블록 더하기)·보고서·명령줄·분석 시나리오 A1~A5·기초 통계 분석·요인 나누기)
 uv run python tests/test_work.py              # 작업 명령·기록 228/228 (저장소·바뀜 기록·md·est·기준·adopt·compare·HS 기록·replay·sim·est --adopted·propose·export·명령줄·장면 2·4·5)
-uv run python tests/test_project.py           # 프로젝트 286/286 (equion.toml·부품·조립 검사·블록 HS·항등식 검사·자료 정의·회차·상대 기간·assemble/ident/data 명령·원자료 미리보기·정의 쓰기·모형과 블록 정의·보기·Desk에 알리기·묶음과 식 한 줄·시나리오 쓰기·시점이 열로 가는 표·이정표·묶어 보내기)
+uv run python tests/test_project.py           # 프로젝트 282/282 (equion.toml·부품·조립 검사·블록 HS·항등식 검사·자료 정의·회차·상대 기간·assemble/ident/data 명령·원자료 미리보기·정의 쓰기·모형과 블록 정의·보기·묶음과 식 한 줄·시나리오 쓰기·시점이 열로 가는 표·이정표·묶어 보내기)
 uv run python tests/test_docs.py              # 문서 검사(build_docs --check: 예제·출력·링크·API 설명과 예제·doctest)
 
 uv run pytest                                 # 위 묶음을 한 번에(파일마다 test_suite())
-uv run --package equion-desk pytest desk      # 앱 Equion Desk(desk/ — 별도 패키지 equion-desk, D28·D40·D41) 시험. 앱 의존성까지 설치: uv sync --all-packages
-uv run --package equion-desk --group ui python desk/tests/ui_check.py   # 앱 화면 점검(playwright — PC의 Edge를 몬다, --shots 폴더: 화면 그림)
-uv run --package equion-desk --group ui python desk/tests/guide_shots.py   # 사용설명서(docs/desk/) 그림 다시 찍기 — 설명서대로 따라 하며 찍는다
 
 # 의존성 추가/제거: uv add <pkg> / uv remove <pkg>  (pyproject.toml·uv.lock 자동 갱신)
-# CI(.github/workflows/ci.yml): locked(3 OS × py3.12~3.14)·minimal(선택 의존성 없이)·lowest·latest·desk(앱 시험)·desk-ui(화면 점검)·desk-installer(설치본 빌드·기동 시험)·audit
+# CI(.github/workflows/ci.yml): locked(3 OS × py3.12~3.14)·minimal(선택 의존성 없이)·lowest·latest·audit — 2026-11-12부터 꺼 둠(사용자 지시, 로컬 시험으로 확인)
 ```
 
 > ⚠ uv는 **0.13.7 이상**(`pyproject.toml`의 `[tool.uv] required-version` — CI의 setup-uv도 이 값을 따른다).
@@ -103,12 +100,12 @@ uv run --package equion-desk --group ui python desk/tests/guide_shots.py   # 사
 | `scenario/scenario.py` | `Scenario`(override·exclude·add-factor·충격·control)·전망 보조·확률적 모의·control·승수 |
 | `reporting/results.py` · `charts.py` · `markdown.py` | 결과 CSV(상태 열 포함) / 표시·차트 / md 렌더러(기록 카드·출력 객체 `.md()` — 파이프 표·vega-lite 선·막대·색 격자·산점도) |
 | `workfile/` | **워크파일 API(라이브러리 1단계)**: `workfile.py`(`Workfile`·`wfopen`·`wfcreate`·smpl·genr·read/write·`.eqw` 저장·`ecm`·`forecast_eval`·`meta`·`page`·`convert`·`seas`) · `objects.py`(방정식·모델·시나리오·그래프·표 객체, `SolveResult`, `ECMResult`) · `sysobj.py`(시스템 객체 — 계수에 비선형인 식도, D64) · `varobj.py`(VAR·VECM 객체) · `output.py`(출력 객체·스풀·`eqn.show`·`eqn.verbose`) · `runtime.py`(`eqn.params`). 엔진 API 위의 얇은 층 |
-| `projects/` | **프로젝트 — 부품·조립 층(D32, 0.8 E1)**: `config.py`(`equion.toml` 읽기·검사 — 문제를 모아 `ProjectError`, 모형·블록 정의를 고친 새 내용 `model_text`·`block_text`) · `parts.py`(블록 파일 → 부품 `블록:목표`, 추정 없이 목표·변수) · `assembly.py`(조립 — include·exclude, 겹친 목표·모르는 변수·외생 자료 끝·블록 사이 연결·풀이 블록 → `AssemblyReport`) · `identity.py`(항등식 실측 검사) · `project.py`(`Project` — `assemble`·`model`·`hs`(블록 HS)·`ident`·`used_by`·바꿔 끼우기·`model_define`·`block_define`·`group_define`·`group_remove`·`part_add`·`part_remove`·`views`·`view_define`, `eqn.project`) · `vintage.py`(**자료 정의·회차(D34, E2)** — `series.toml`·`derived.txt` 검사, 회차 만들기 `work/data/<회차>/`(series·flags·meta·build·summary, 내용 해시로 같은 회차), 목록·차이·원자료 넣기, 원자료 미리보기 `preview_source`·정의 쓰기 `define_text`, tomlkit으로 주석 지키며 고치기) · `records.py`(**작업 명령(E3)** — `est`(판단 기준 `[criteria]`)·`adopt`(채택표 `EQUATIONS/adopted.toml` — 모형은 채택 계수로)·`compare`·`hs` 기록(조립 명세 `assembly.json`·`--swap`·`--vs`·`--replay`)·`reestimate`(`est --adopted --adopt if_pass`)) · `sim.py`(전망 기록 — 가정 `ASSUMPTIONS/`·보정항 `ADDFACTORS/`·시나리오 `SCENARIOS/`, `[forecast]`) · `scenarios.py`(시나리오 쓰기 — `scenario define·remove`, 충격 글 `POIL=+20%@start:end`, D55) · `inbox.py`(받은 원자료 `DATA/raw/inbox/` — 출처 짝짓기·틀 검사·넣기) · `analyses.py`(**분석(E4)** — 등록부의 분석 23개 구현(기초 통계 D50)·`an keep`(정의·식 후보)) · `split.py`(요인 나누기 `an split` — 두 전망 기록을 자료 → 가정 → 식으로 다시 풀어 나눔, D59) · `milestones.py`(이정표 `work/milestones/` — 정의 사본·회차·고정한 기록, 지금과·되돌리기, D61) · `bundle.py`(묶어 보내기·묶음 열기 — zip 하나, `bundle.json`, 폴더 밖 경로 거절, D61) · `partedit.py`(블록 파일의 식 한 줄 더하기·빼기 — `block add·remove`, D51) · `notes.py`(노트 `notes/*.md` — ```` ```equion ```` 블록·결과 구역·낡음·손으로 고친 구역·블록 더하기 `note add`) · `reports.py`(보고서 `reports/*.md` — 결과만 보내기·검사·새 기록으로 바꾸기) · `proposals.py`(제안 `work/proposals/` — 낡음·적용·버림) · `export.py`(`export --xlsx`) · `deskreq.py`(Desk에 알리기 — `equion desk show`: 이름을 확인하고 `work/desk/requests.jsonl`에 한 줄, 패키지는 앱을 불러오지 않는다) · `views.py`(보기 `VIEWS/*.toml` — 어느 시리즈를 어떤 모양으로 볼지: `load_views`·`view_text`, 계산의 입력이 아니다) · `template.py`(`equion new --template desk` — 원자료 toy_q·toy_m과 자료 정의). `Project.data_build·data_use·data_list·data_diff·data_impact·data_add·data_preview·data_define`·`span`(상대 기간 `last-N`·`next:N`). 워크파일 API 위의 얇은 층 — 추정·풀이는 엔진. `eqn.project`는 함수라 하위 패키지 이름은 `projects` |
+| `projects/` | **프로젝트 — 부품·조립 층(D32, 0.8 E1)**: `config.py`(`equion.toml` 읽기·검사 — 문제를 모아 `ProjectError`, 모형·블록 정의를 고친 새 내용 `model_text`·`block_text`) · `parts.py`(블록 파일 → 부품 `블록:목표`, 추정 없이 목표·변수) · `assembly.py`(조립 — include·exclude, 겹친 목표·모르는 변수·외생 자료 끝·블록 사이 연결·풀이 블록 → `AssemblyReport`) · `identity.py`(항등식 실측 검사) · `project.py`(`Project` — `assemble`·`model`·`hs`(블록 HS)·`ident`·`used_by`·바꿔 끼우기·`model_define`·`block_define`·`group_define`·`group_remove`·`part_add`·`part_remove`·`views`·`view_define`, `eqn.project`) · `vintage.py`(**자료 정의·회차(D34, E2)** — `series.toml`·`derived.txt` 검사, 회차 만들기 `work/data/<회차>/`(series·flags·meta·build·summary, 내용 해시로 같은 회차), 목록·차이·원자료 넣기, 원자료 미리보기 `preview_source`·정의 쓰기 `define_text`, tomlkit으로 주석 지키며 고치기) · `records.py`(**작업 명령(E3)** — `est`(판단 기준 `[criteria]`)·`adopt`(채택표 `EQUATIONS/adopted.toml` — 모형은 채택 계수로)·`compare`·`hs` 기록(조립 명세 `assembly.json`·`--swap`·`--vs`·`--replay`)·`reestimate`(`est --adopted --adopt if_pass`)) · `sim.py`(전망 기록 — 가정 `ASSUMPTIONS/`·보정항 `ADDFACTORS/`·시나리오 `SCENARIOS/`, `[forecast]`) · `scenarios.py`(시나리오 쓰기 — `scenario define·remove`, 충격 글 `POIL=+20%@start:end`, D55) · `inbox.py`(받은 원자료 `DATA/raw/inbox/` — 출처 짝짓기·틀 검사·넣기) · `analyses.py`(**분석(E4)** — 등록부의 분석 23개 구현(기초 통계 D50)·`an keep`(정의·식 후보)) · `split.py`(요인 나누기 `an split` — 두 전망 기록을 자료 → 가정 → 식으로 다시 풀어 나눔, D59) · `milestones.py`(이정표 `work/milestones/` — 정의 사본·회차·고정한 기록, 지금과·되돌리기, D61) · `bundle.py`(묶어 보내기·묶음 열기 — zip 하나, `bundle.json`, 폴더 밖 경로 거절, D61) · `partedit.py`(블록 파일의 식 한 줄 더하기·빼기 — `block add·remove`, D51) · `notes.py`(노트 `notes/*.md` — ```` ```equion ```` 블록·결과 구역·낡음·손으로 고친 구역·블록 더하기 `note add`) · `reports.py`(보고서 `reports/*.md` — 결과만 보내기·검사·새 기록으로 바꾸기) · `proposals.py`(제안 `work/proposals/` — 낡음·적용·버림) · `export.py`(`export --xlsx`) · `views.py`(보기 `VIEWS/*.toml` — 어느 시리즈를 어떤 모양으로 볼지: `load_views`·`view_text`, 계산의 입력이 아니다) · `template.py`(`equion new --template project` — 옛 이름 `desk`도 받는다, 원자료 toy_q·toy_m과 자료 정의). `Project.data_build·data_use·data_list·data_diff·data_impact·data_add·data_preview·data_define`·`span`(상대 기간 `last-N`·`next:N`). 워크파일 API 위의 얇은 층 — 추정·풀이는 엔진. `eqn.project`는 함수라 하위 패키지 이름은 `projects` |
 | `work/` | **작업 기록(D33)**: `store.py`(`WorkStore` — `work/<종류>/<이름>/`·`log.jsonl`·고정·메모, 쓰기는 임시 폴더 → 옮기기) · `history.py`(바뀜 기록 `work/history/` — 전후·차이·'바깥' 고침·되돌리기) |
 | `script/` | **Equion 스크립트(D36, E5)**: `language.py`(`.eqs` 문법 — 주석·`##`·`param`·`{이름}`·`expect`·`run` 포함·`py`, 허용 목록 검사) · `session.py`(`Session` — 단계를 같은 프로세스에서 명령줄 그대로, 단계 기록·`expect` 지표·`--fail-on`, 내보낸 Python도 이것) · `record.py`(실행 기록 `work/run/<이름>/` — `script.eqs`·`src/`·`defs/`·`steps/`·카드) · `runner.py`(실행·미리보기·검사·재연 — 프로젝트 사본에서 다시 돌려 숫자 비교) · `export.py`(작업 기록 → 초안, `.eqs` → Python). `eqn.script` |
 | `help/` | **Claude용 안내(E6)**: `guide.md`(모형 작업 안내 — `claude.md`라 하지 않는다: 대소문자를 가리지 않는 OS에서 CLAUDE.md로 읽힌다) · `skill/SKILL.md`(Claude Code 스킬 초안) · `__init__.py`(`guide_text`·`skill_text`·`install_skill`, `<!-- equion:auto … -->` 표를 명령줄·등록부에서 — `make_api.py`가 맞춘다). `equion guide`, `eqn.help` |
 | `registry.py` | **등록부(D37)** — 분석(이름·대상 종류·받는 수 `count`·옵션·결과·만드는 것)과 노트·스크립트가 부를 수 있는 명령의 허용 목록. 명령줄 옵션·도움말이 여기서 나온다(`eqn.registry`) |
-| `cli/` | **명령줄(2단계)**: `commands.py`(argparse·`run`/`check`/`info`/`new`/`assemble`/`ident`/`data`/`model`/`milestone`/`bundle`/`block`(`define`·`add`·`remove`)/`group`·`--threads` 재실행·`--watch`) · `runner.py`(스크립트 실행기·로그·종료 코드·`--fail-on`) · `report.py`(보고서 폴더·`manifest.json`·`report.html`) · `workcmds.py`(`est`·`adopt`·`compare`·`hs`·`sim`·`propose`·`export`·`work`·`history`) · `ancmds.py`(`an`·`note`·`report` — 등록부에서 옵션) · `scriptcmds.py`(`run x.eqs`·`--replay`·`check x.eqs`·`script new·export`) · `errors.py`(오류 알리기 — `--json`이면 `{"error": …}` JSON 하나) · `line.py`(명령 한 줄 실행기 `run_line`·명령 목록 `catalog` — Desk의 명령 창, D52) · `check.py` · `info.py` · `new.py`. `python -m equion` = `equion/__main__.py`. 실행 기록은 `workfile/runtime.py`의 `RunRecord` |
+| `cli/` | **명령줄(2단계)**: `commands.py`(argparse·`run`/`check`/`info`/`new`/`assemble`/`ident`/`data`/`model`/`milestone`/`bundle`/`block`(`define`·`add`·`remove`)/`group`·`--threads` 재실행·`--watch`) · `runner.py`(스크립트 실행기·로그·종료 코드·`--fail-on`) · `report.py`(보고서 폴더·`manifest.json`·`report.html`) · `workcmds.py`(`est`·`adopt`·`compare`·`hs`·`sim`·`propose`·`export`·`work`·`history`) · `ancmds.py`(`an`·`note`·`report` — 등록부에서 옵션) · `scriptcmds.py`(`run x.eqs`·`--replay`·`check x.eqs`·`script new·export`) · `errors.py`(오류 알리기 — `--json`이면 `{"error": …}` JSON 하나) · `line.py`(명령 한 줄 실행기 `run_line`·명령 목록 `catalog` — D52, Lectern 작업 프로세스(D70)가 쓴다) · `check.py` · `info.py` · `new.py`. `python -m equion` = `equion/__main__.py`. 실행 기록은 `workfile/runtime.py`의 `RunRecord` |
 | `worktable/worktable.py` | (엔진 수준) `WorkTable`/`Workspace` 세션: 주기·표본, `hs(start='auto')`, `forecast`·`extend`·`simulate`·`blocks`, 번들 v3 저장/복원(v2 읽기) |
 | `worktable/freq.py` · `_serial.py` | 주기 유틸·방정식 파일 파서(분류는 parser) / 번들 JSON 헬퍼 |
 | `datasets/` | **예제 자료(D27)**: `toy_q`·`toy_a`·`toy_m`·`klein_like`(참 모형을 아는 가상 자료, 만드는 코드 `_make.py`·고정 시드) · `load`·`describe`·`path`·`klein(path)`(사용자가 구한 실제 Klein 자료). 문서·docstring·시험 예제는 이것만 쓴다 |
@@ -119,10 +116,9 @@ uv run --package equion-desk --group ui python desk/tests/guide_shots.py   # 사
 | 위치 | 내용 |
 |------|------|
 | `tests/` | `test_engine.py` · `test_workfile.py` · `test_cli.py` · `test_stats.py` · `test_scenarios.py`(상황별 시나리오) · `test_project.py`(프로젝트) · `test_work.py`(작업 명령·기록) · `test_analysis.py`(분석·노트·보고서) · `test_script.py`(스크립트·재연) · `test_guide.py`(Claude용 안내) · `test_journeys.py`(사용자 관점 시나리오 — `docs/TEST_SCENARIOS.md`) · `test_ast_formula.py` · `test_100_equations.py` · `test_error_equations.py` · `test_docs.py`. 모두 예제 자료·합성 자료로 돈다. 기준값 `fixtures/{stats,estimation,data}_reference.json` — 만드는 `fixtures/make_*_reference.py`는 statsmodels·linearmodels·mpmath가 있는 **별도 환경**에서만(`PYTHONPATH=.`). `uv run pytest`가 파일마다 `test_suite()`를 부른다 |
-| `docs/` | **사용자 문서(D27, Markdown 원본)**: `README.md`(첫 페이지) · `start/`(설치·첫 모델·치트시트) · `desk/`(**Equion Desk 사용설명서** — 예제 프로젝트로 따라 하는 9장과 그림 `img/`, D66 · 실행하는 블록이 없어 링크만 검사) · `guide/`(가이드 1~9 — 사람과 상황별, `console` 블록을 실제로 실행) · `tutorial/`(1~9) · `howto/`(레시피) · `explain/`(방정식 문법 `equations.md`·추정·풀이·시나리오·동태·검증·엔진 API) · `reference/`(`api.md` **자동 생성** — `make_api.py` · 명령줄·함수·출력·오류·파일 형식·예제 자료) · `cases/`(Klein형) · `eviews.md` · `en/`. 도구 `build_docs.py`·`make_api.py`. 프로젝트 문서 `DECISIONS.md`(D-번호) · `ROADMAP.md` · 사용자 관점 시험 시나리오 `TEST_SCENARIOS.md` · Desk 개발 계획 `DESK_DEVPLAN.md`(시험판 점검표 `DESK_D0_CHECK.md`)와 기획 자료 `DESK*.md`. `USER_GUIDE.md`·`EQUATION_GUIDE.md`·`API.md`는 새 위치 안내만 |
+| `docs/` | **사용자 문서(D27, Markdown 원본)**: `README.md`(첫 페이지) · `start/`(설치·첫 모델·치트시트) · `guide/`(가이드 1~9 — 사람과 상황별, `console` 블록을 실제로 실행) · `tutorial/`(1~9) · `howto/`(레시피) · `explain/`(방정식 문법 `equations.md`·추정·풀이·시나리오·동태·검증·엔진 API) · `reference/`(`api.md` **자동 생성** — `make_api.py` · 명령줄·함수·출력·오류·파일 형식·예제 자료) · `cases/`(Klein형) · `eviews.md` · `en/`. 도구 `build_docs.py`·`make_api.py`. 프로젝트 문서 `DECISIONS.md`(D-번호) · `ROADMAP.md` · 사용자 관점 시험 시나리오 `TEST_SCENARIOS.md` · 방향 전환 제안 `LECTERN.md`(D68~D70) · 그만둔 Desk의 기획 자료 `archive/`. `USER_GUIDE.md`·`EQUATION_GUIDE.md`·`API.md`는 새 위치 안내만 |
 | `examples/` | `start/`·`tutorial/` 스크립트와 `notebooks/` — **문서에서 자동 생성**(`build_docs.py`), 손으로 고치지 않는다 |
-| `desk/` | **Equion Desk**(별도 패키지 `equion-desk` — uv workspace, 의존은 `equion-desk → equion` 한쪽만, D28·D40): `equion_desk/`(`__main__` 창·`server` 로컬 서버·`projects` 프로젝트 탭과 파일 읽기·`worker` 작업 프로세스·`dataops` 자료와 분석·`modelops` 모형과 흐름·`simops` 전망과 보고서·`reviewops` 제안·되돌리기·고정·`sideops` 변수·분석 목록·묶음·식 더하기·명령 한 줄·`formops` 후보 묶음·시나리오 폼·노트·두 기록(여섯 다 작업 프로세스 안)·`watch` 알림 줄과 감시·`records` 기록 읽기·`config` 설정과 지난 화면·`instance` 창은 하나·`jobs` 작업 개체·`terminal`·`conpty`·`runtime` 격리 환경 · `web/` 화면 — `css/tokens.css` 색과 치수(다른 스타일시트에 색을 직접 적지 않는다 — 터미널의 색 `--term-*`도 여기: 창의 바탕을 따르고 설정으로 늘 어둡게, D48), `js/main.js`·`project.js`·`side.js`(왼쪽 열 — 작업대 줄·탭 다섯·변수 목록과 여럿 고르기, D53)·`varmenu.js`(변수 메뉴 — 등록부의 count로)·`command.js`(명령 창, D54)·`terminal.js`(터미널 여러 개 — 긴 폴링 하나)·`partops.js`(개별 식·모형에 넣기)·`noteops.js`(노트에 담기)·`views/`(`variable` 변수 창·그룹 창 · `batch` 후보 묶음 · `scenario` 시나리오 폼 · `note` 노트 화면 · `ancompare` 두 기록 · `bench` 식 작업대·`candidates` 후보 목록·`result` 결과와 겹쳐 보기·`data` 자료 작업대·`importer` 불러오기·`analysis` 분석 탭·`model` 모형 작업대·`flow` 흐름·`forecast` 전망 작업대·`reports` 보고서·`send` 보고서로 보내기와 엑셀로·`proposals` 제안·`help` 도움말(`web/help/ko.md`)·`card`·`file`(정의 파일 고치기)·`home`·`lists`)·`claude.js`(Claude ▾ — 맡기기·제안 받기)·`md.js`·`chart.js`·`dialog.js`) · `build/`(런타임 묶기·설치 파일·`icon.py` 아이콘·`smoke.py` 설치본 기동 시험) · `tests/`(`test_desk` 경계 · `test_app` 서버·작업 프로세스·터미널·탭·읽기·감시·식 작업대·자료와 분석 · `ui_check.py` 화면 점검 · `guide_shots.py` 사용설명서 그림 — `docs/desk/img/`, 설명서의 순서와 PowerShell 줄을 그대로 실행 · `bench_s1.py` 시간 재기). 띄우기 `uv run --package equion-desk equion-desk 폴더`(`--browser` 개발용) · 고지 `THIRD-PARTY-NOTICES.md`. `requires-python`은 패키지와 같게(잠금 파일을 함께 쓴다). **앱 프로세스는 `equion`을 불러오지 않는다**(계산은 작업 프로세스, 기록·파일은 그대로 읽는다 — D41), 설정은 사용자 폴더에(시험은 `EQUION_DESK_CONFIG_DIR`). 화면을 고치면 `ui_check.py`를 돌리고, 사용설명서(`docs/desk/`)에 보이는 화면이면 `guide_shots.py`로 그림을 다시 찍는다 |
-| `.github/` | `workflows/ci.yml`(locked 3 OS × py3.12~3.14 · minimal · lowest · latest · desk · desk-ui · desk-installer · audit) · `release.yml`(태그 → 휠·설치 시험, PyPI는 `PYPI_PUBLISH` 변수로만) · `dependabot.yml` |
+| `.github/` | `workflows/ci.yml`(locked 3 OS × py3.12~3.14 · minimal · lowest · latest · audit — 지금은 꺼 둠) · `release.yml`(태그 → 휠·설치 시험, PyPI는 `PYPI_PUBLISH` 변수로만) · `dependabot.yml` |
 | `out/` · `WT/` | CLI 보고서 `out/<실행ID>/` · 워크파일 `.eqw/`·Work Table `.wt/` 번들(자동 생성·git 제외) |
 | 루트 파일 | `README.md`(저장소 소개) · `README.en.md`(English) · `LICENSE`(MIT) · `THIRD-PARTY-NOTICES.md`(포함한 외부 자료 고지 — 수치표·plotly.js) · `CHANGELOG.md` · `CLAUDE.md` · `VERSION` · `pyproject.toml` · `uv.lock` · `.python-version` · `.gitignore` · `.gitattributes`(줄바꿈 LF) |
 
@@ -194,13 +190,11 @@ uv run --package equion-desk --group ui python desk/tests/guide_shots.py   # 사
   E5 Equion 스크립트(`.eqs`)·재연 · E6 안내·문서. 0.9: 비선형 추정(D64 — 만듦). scikit-learn 확장은 이번에 넣지 않는다(사용자 지시).
   외부 DB 연동(ECOS·KOSIS 받기)은 하지 않는다(D63 — 원자료는 사람이 받아 넣는다). Windows 10·WebView2 없는 PC는 대상이 아니다(D63).
 - **공개 전 확인(D30)**: 이름 상표(D16 — KIPRIS·USPTO). 공개 뒤 `macro_model`은 이 저장소의 태그를 가져다 쓰고 패키지 코드를 지운다.
-- **Desk 2차판 화면(2026-11-12, D50~D54 — `docs/DESK_V2.md`)**: 대상에서 출발 — 세 열 1/3 · 왼쪽 작업대 줄과 탭 다섯(변수·분석·모형·파일·기록) · 변수 여럿 고르기·우클릭 메뉴 ·
-  묶음 · 변수 창·그룹 창 · 분석 탭(개별 식 = 모형 밖 블록의 식, 새 것은 블록 `single`) · 터미널 다섯 · 명령 창. Desk는 `0.2.0rc3`(2차판 출시 후보 — D62·D65~D67, 사전 릴리스 `desk-v0.2.0rc3`). 사용설명서 `docs/desk/`(D66).
-  이어서 혼자 하는 폼과 노트(D55~D58): 후보 묶음 · 시나리오 폼(`equion scenario`) · 노트 화면(`equion note add`) · 같은 분석의 두 기록.
-  자료 쪽 셋(D59~D61): 요인 나누기(`equion an split`) · 시점이 열로 가는 표·여러 줄 머리 · 이정표(`equion milestone`)·묶어 보내기(`equion bundle`). 남은 2차판: Lectern 수정 · 영문 화면.
-- P3 데스크톱 앱(lectern 스택, Windows 전용 pywebview(WebView2), 설치 폴더 안 Python 런타임 하나 — D39, 명령 창은 앱 안의 터미널 —
-  D9 변경)은 단계 D — D0 시험판(다른 PC 점검이 남음) → **D1 뼈대(D41) · D2 식·자료(D42~D44) · D3 조립·과거 재현·흐름(D45) · D4 전망·보고서(D46) · D5 Claude·되돌리기·설치본(D47) — 2026-11-12**. 판은 `0.1.0rc1`(출시 후보) —
-  남은 것은 다른 PC 설치 점검(`docs/DESK_D0_CHECK.md`)이고 지나면 `0.1.0`. 릴리스는 태그 `desk-v<판>` + GitHub 릴리스(설치 파일 첨부 — D49, 출시 후보는 사전 릴리스),
-  패키지 `0.8.1`은 Desk `0.1.0`과 함께. CI는 2026-11-12부터 꺼 두었다(사용자 지시 — 다시 켜라고 할 때까지 로컬 시험으로 확인). 그 뒤는 2차판(`docs/DESK_DEVPLAN.md`).
+- **새 방향(2026-12-20, D68~D70 — `docs/LECTERN.md`)**: 명령줄(AI 우선) + Lectern 추가 기능(Equion 탭), 작업 단위 `.equion`.
+  단계: F0 결정·정리(Desk 걷기) → F1 `.equion` 판 1 → F2 파일 중심 명령줄 → F3 작업 프로세스 규약(`equion serve --stdio`) →
+  F4 Lectern Equion 탭(Lectern 저장소 `D:\Works\lectern` — 그쪽 CLAUDE.md의 원칙·시험을 따르고 결정 기록에 원칙 1·5의 예외를 적는다) →
+  F5 설치·등록(`equion lectern install`) → F6 문서·출시. CI는 2026-11-12부터 꺼 두었다(사용자 지시 — 로컬 시험으로 확인).
+- **그만둔 것**: 데스크톱 앱 Equion Desk(D28~D67의 화면 부분) — `0.2.0rc3`(사전 릴리스)에서 멈춤, 코드는 태그 `desk-v0.2.0rc3`.
+  Desk에서 옮겨 쓸 것: 작업 프로세스·등록부 폼·md 렌더러·'Claude에게 맡기기' 요청 글·설치본 만들기(런타임 묶기 — D39).
 - **엔진 후속(선택)**: Model의 `.wt` 역참조 → 주기 값객체, `compare_and_plot`/`show_hs_summary` 본문의 reporting 완전 이관,
   시나리오 결과 번들 저장.

@@ -119,7 +119,7 @@ def find_config(path: str = ".") -> str:
         p = os.path.join(p, CONFIG_NAME)
     if not os.path.isfile(p):
         raise ProjectError(f"프로젝트 설정 파일이 없습니다: {p} — 프로젝트 폴더에서 실행하거나 경로를 주세요"
-                           f"(새 프로젝트: equion new 폴더 --template desk)")
+                           f"(새 프로젝트: equion new 폴더 --template project)")
     return p
 
 

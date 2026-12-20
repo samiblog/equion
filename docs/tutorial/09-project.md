@@ -32,7 +32,7 @@ def equion(*args, cwd="prj"):
     return r.returncode
 
 
-equion("new", "prj", "--template", "desk", "--force", cwd=".")
+equion("new", "prj", "--template", "project", "--force", cwd=".")
 ```
 <!-- out -->
 ```text
@@ -310,7 +310,7 @@ print("\n".join(eqn.help.guide_text().splitlines()[4:19]))
 ## 1. 꼭 지킬 것
 
 1. **계산은 명령으로.** 추정·과거 재현(HS)·전망·분석은 `equion est`·`hs`·`sim`·`an`으로 한다 — 할 때마다 `work/<종류>/<이름>/`에 기록이 남고
-   사람이 Desk에서 그 기록을 연다. 같은 계산을 Python으로 따로 하지 않는다. 꼭 Python이면 `eqn.project(".")`의 메서드 — `p.est`·`p.sim`·`p.an`은
+   사람이 Lectern에서 그 기록을 연다. 같은 계산을 Python으로 따로 하지 않는다. 꼭 Python이면 `eqn.project(".")`의 메서드 — `p.est`·`p.sim`·`p.an`은
    명령과 같은 기록을 남기지만 `p.hs("main")`은 풀기만 한다(기록 `hs:`는 `p.hs("main", record=True)`).
 2. **결론에는 근거 기록의 이름을 붙인다.** "c5가 가장 낫다(근거 `est:cons_c5` · `hs:hs_0009`)". 이름 없는 수치를 말하지 않는다.
 3. **결과는 고치지 않는다.** `work/` 아래의 기록·`DATA/raw/`의 원자료·보고서와 노트의 결과 구역(`<!-- equion:… -->` 사이)은 손대지 않는다.

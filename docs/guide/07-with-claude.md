@@ -4,12 +4,12 @@ Claude Code에게 모형 작업을 맡기는 사람의 길입니다. Claude는 �
 `work list`·`history list`에 그대로 보이고, 결론에는 근거 기록의 이름이 붙고, 마음에 들지 않으면 되돌립니다.
 
 ```console
-$ equion new withclaude --template desk
+$ equion new withclaude --template project
 $ cd withclaude
 ```
 <!-- out -->
 ```text
-$ equion new withclaude --template desk
+$ equion new withclaude --template project
 새 프로젝트 withclaude:
   equion.toml
   DATA/series.toml
@@ -185,7 +185,7 @@ $ equion history list
 ## 4. Claude의 보고 읽기
 
 안내가 정한 꼴은 이렇습니다 — 무엇을 했나(실행 기록 이름·자료 회차), 결과마다 근거 기록, **알아서 한 것**, **볼 것**(사람의 판단이 필요한 곳과
-다음 명령). 근거 기록은 `equion work show 기록`(짧은 글)·`--md`(카드)·Desk·Lectern에서 엽니다.
+다음 명령). 근거 기록은 `equion work show 기록`(짧은 글)·`--md`(카드)·Lectern에서 엽니다.
 
 ## 확인할 것
 

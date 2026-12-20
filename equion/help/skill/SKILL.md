@@ -14,7 +14,7 @@ Equion 프로젝트에서 일할 때의 요약입니다. **처음 한 번은 전
 - `work/`·`DATA/raw/`·보고서와 노트의 결과 구역(`<!-- equion:… -->`)은 고치지 않는다.
 - 정의 파일은 명령으로 먼저(`adopt`·`data use`·`data define`·`an keep`·`block add`·`block remove`·`model define`·`scenario define`·`note add`·`propose`)
   — 바뀜 기록에 Claude로 남는다. "제안만"이면 `equion propose new`로 남기고 파일은 그대로.
-- 정의를 한꺼번에 되돌리는 `milestone restore`·`history revert`는 사람에게 먼저 묻는다 — 시켰어도 무엇이 물려지는지(특히 사람·Desk가 한 바뀜)를 먼저 보인다.
+- 정의를 한꺼번에 되돌리는 `milestone restore`·`history revert`는 사람에게 먼저 묻는다 — 시켰어도 무엇이 물려지는지(특히 사람이 한 바뀜)를 먼저 보인다.
 - 판단 기준에 걸린 기록(걸러짐·판단 못 함)의 채택은 사람이 이름을 대고 시켜도 까닭을 보이고 한 번 확인받는다. `work clean --yes`는 미리보기를 보이고 묻는다.
 - 후보는 3~5개부터. '무슨 일이 있었나' 같은 물음은 기록을 읽어 답하고 다시 계산하지 않는다. 채택 기록의 표본(`--smpl`)은 `est --adopted`가 그대로 쓴다(블록 줄에 `@smpl` 불필요).
 - 거른 후보도 `equion est "식" --for 부품`으로 기록하고 `equion compare`로 견준다.

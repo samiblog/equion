@@ -74,7 +74,7 @@
 | 실패를 종료 코드로 | `--fail-on fallback`(종료 코드 2) |
 | 실행 없이 검사 | `equion check model.txt --data data.csv` |
 | 요약 | `equion info data.csv` · `equion info out/<실행ID>` |
-| 새 프로젝트 | `equion new 폴더` · 블록·모형·자료 회차가 있는 프로젝트 `equion new 폴더 --template desk` |
+| 새 프로젝트 | `equion new 폴더` · 블록·모형·자료 회차가 있는 프로젝트 `equion new 폴더 --template project` |
 
 종료 코드: 0 성공 · 1 스크립트 오류 · 2 풀이 실패(`--fail-on`) · 3 입력 오류 · 130 중단.
 
@@ -93,4 +93,4 @@
 | 이정표·옮기기 | `equion milestone make 이름` · `bundle make` · `bundle open 묶음.zip 폴더` |
 | Claude용 안내 | `equion guide` · `guide skill --install project` |
 
-흐름은 [튜토리얼 9](../tutorial/09-project.md)와 [가이드](../guide/README.md), 화면으로는 [Equion Desk 사용설명서](../desk/README.md).
+흐름은 [튜토리얼 9](../tutorial/09-project.md)와 [가이드](../guide/README.md).

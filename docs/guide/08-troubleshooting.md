@@ -10,12 +10,12 @@
 | 3 | 입력 오류 — 없는 파일·부품·모형, 문법, 식이 쓴 변수가 자료에 없음, `--set` 값의 형, 틀이 맞지 않음, 손으로 고친 구역, 허용 안 된 명령, 프로젝트 밖 경로 |
 
 ```console
-$ equion new trouble --template desk
+$ equion new trouble --template project
 $ cd trouble
 ```
 <!-- out -->
 ```text
-$ equion new trouble --template desk
+$ equion new trouble --template project
 새 프로젝트 trouble:
   equion.toml
   DATA/series.toml

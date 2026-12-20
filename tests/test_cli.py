@@ -432,7 +432,7 @@ def main():
     check("convert: 워크파일 → 워크파일", code == 0 and os.path.isdir(os.path.join(tmp, "conv2.eqw")))
 
     print("=" * 80)
-    print("G. 명령 한 줄 실행기(Desk의 명령 창 — D52)")
+    print("G. 명령 한 줄 실행기(작업 프로세스 — D52·D70)")
     print("=" * 80)
     from equion.cli.line import catalog, run_line
     lp = quiet(eqn.Project.create, os.path.join(tmp, "line_demo"))
@@ -440,10 +440,10 @@ def main():
     r1 = run_line(lp.root, "est demand:CN")
     r2 = run_line(lp.root, "equion an unitroot Y --trend ct")
     r3 = run_line(lp.root, f"adopt {r1.records[0]}" if r1.records else "adopt est:nope")
-    check("한 줄: 명령줄 그대로(앞의 equion은 빼도 된다) — 새 기록·새 바뀜 기록을 돌려주고 '누가'는 desk, 지금 폴더는 그대로",
+    check("한 줄: 명령줄 그대로(앞의 equion은 빼도 된다) — 새 기록·새 바뀜 기록을 돌려주고 '누가'는 lectern(작업 프로세스), 지금 폴더는 그대로",
           r1.code == 0 and r1.records == ["est:cn_0001"] and r2.code == 0 and r2.records == ["an:unitroot_0001"] and r2.line == "an unitroot Y --trend ct"
           and r3.code == 0 and r3.changes == ["h0002"] and r3.records == [] and os.getcwd() == here
-          and load(os.path.join(lp.root, "work", "est", "cn_0001", "record.json"))["who"] == "desk", f"{r1.to_dict()}"[:300])
+          and load(os.path.join(lp.root, "work", "est", "cn_0001", "record.json"))["who"] == "lectern", f"{r1.to_dict()}"[:300])
     r4 = run_line(lp.root, "an nope Y")
     r5 = run_line(lp.root, "run x.py")
     r6 = run_line(lp.root, "new other")
@@ -514,7 +514,7 @@ def _encoding_json_paths(tmp):
             ["block", "define", "extra"], ["block", "add", "extra", "G c Y"], ["block", "add", "extra", "G c Y"],
             ["block", "remove", "extra:G"], ["block", "remove", "demand:NOPE"], ["model", "define", "m2", "--blocks", "demand"],
             ["model", "define", "m3", "--blocks", "nope"], ["group", "list"], ["group", "define", "g2", "--series", "Y,CN"],
-            ["group", "remove", "g2"], ["view", "list"], ["view", "define", "v1", "--series", "Y"], ["desk", "show", "model:main"],
+            ["group", "remove", "g2"], ["view", "list"], ["view", "define", "v1", "--series", "Y"],
             ["milestone", "make", "m1"], ["milestone", "list"], ["milestone", "show", "m1"], ["milestone", "restore", "m1"],
             ["milestone", "show", "nope"], ["bundle", "make", "--out", "exports/j.zip"],
             ["bundle", "open", os.path.join(tmp, "none.zip"), os.path.join(tmp, "enc_open")],

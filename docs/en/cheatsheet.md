@@ -75,7 +75,7 @@ The commands used most often. `wf` is a workfile, `eq` an equation object, `m` a
 | Failures as exit codes | `--fail-on fallback` (exit code 2) |
 | Check without running | `equion check model.txt --data data.csv` |
 | Summaries | `equion info data.csv` · `equion info out/<run id>` |
-| New project | `equion new folder` · a project with blocks, models and data vintages: `equion new folder --template desk` |
+| New project | `equion new folder` · a project with blocks, models and data vintages: `equion new folder --template project` |
 
 Exit codes: 0 success · 1 script error · 2 solve failure (`--fail-on`) · 3 input error · 130 interrupted.
 
@@ -94,4 +94,4 @@ Exit codes: 0 success · 1 script error · 2 solve failure (`--fail-on`) · 3 in
 | Milestones, moving a project | `equion milestone make name` · `bundle make` · `bundle open bundle.zip folder` |
 | Guide for Claude | `equion guide` · `guide skill --install project` |
 
-The project workflow is described (in Korean) in [tutorial 9](../tutorial/09-project.md) and the [guides](../guide/README.md); the desktop app Equion Desk has its own manual in [`docs/desk/`](../desk/README.md).
+The project workflow is described (in Korean) in [tutorial 9](../tutorial/09-project.md) and the [guides](../guide/README.md).

@@ -389,10 +389,10 @@ ValueError: 쓸 수 있는 형식은 .xlsx·.csv입니다(받은 것: .json)
 
 프로젝트 폴더에서 치는 명령(`equion est`·`hs`·`sim`·`data`·`scenario`·`note`·`history` …)의 오류는 표준오류에 `equion: 오류: …`로 나오고(`--json`이면
 표준출력에 `{"error": …}` 하나), 종료 코드는 대개 3(입력 오류)입니다. 3이면 아무것도 쓰지 않았거나 그 단계만 건너뛴 것입니다. 아래는 예제 프로젝트
-(`equion new errs --template desk`)에서 실제로 낸 것입니다.
+(`equion new errs --template project`)에서 실제로 낸 것입니다.
 
 ```console
-$ equion new errs --template desk
+$ equion new errs --template project
 $ cd errs
 ```
 

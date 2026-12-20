@@ -114,8 +114,8 @@ def _main(tmp, t0):
         "근거 기록의 이름", "결과는 고치지 않는다", "제안만", "거른 후보도 기록", "알아서 한 것")))
 
     lead = g.split("## 3. 명령")[0]
-    check("A8 지금 동작과 맞다 — p.hs는 record=True일 때만 기록 · desk show의 모형은 model:이름 · 없는 메시지를 인용하지 않는다",
-          'record=True' in lead and "기록이 같다" not in g and "`model:main`" in lead and "견줄 지난 기록 없음" not in g)
+    check("A8 지금 동작과 맞다 — p.hs는 record=True일 때만 기록 · 없는 메시지를 인용하지 않는다 · 그만둔 Desk·desk show를 말하지 않는다(D68)",
+          'record=True' in lead and "기록이 같다" not in g and "견줄 지난 기록 없음" not in g and "desk show" not in g and "Desk" not in g)
     check("A9 정의를 고치는 명령이 규칙에 — block add·remove · data define · scenario define · note add · model/block/group define, "
           "되돌리는 milestone restore·history revert는 먼저 묻는다",
           all(f"`{x}" in lead for x in ("block add", "block remove", "data define", "scenario define", "note add", "model define",

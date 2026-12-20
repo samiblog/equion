@@ -232,7 +232,7 @@ eqn.verbose(old) == old
 프로젝트 열기 — 폴더(또는 그 안의 equion.toml)를 읽어 블록·모형·자료를 이름으로 다룬다.
 
 프로젝트는 폴더 하나다: `equion.toml`(자료 파일·블록·모형 조립) + 자료 파일 + 블록 파일(방정식 파일). 예제 프로젝트는  
-`eqn.Project.create(폴더)` 또는 명령줄 `equion new 폴더 --template desk`.  
+`eqn.Project.create(폴더)` 또는 명령줄 `equion new 폴더 --template project`.  
 
 **매개변수**
 
@@ -4039,7 +4039,7 @@ s[:4].round(6).tolist()
 | 이름 | 서명 | 설명 |
 |---|---|---|
 | [`open`](#projectopen) | `(path='.')` | 프로젝트 폴더(또는 그 안의 equion.toml)를 연다 — `eqn.project(path)`와 같다. |
-| [`create`](#projectcreate) | `(path, template='desk', force=False)` | 예제 프로젝트를 만들고 연다 — 명령줄 `equion new 폴더 --template desk`와 같다. |
+| [`create`](#projectcreate) | `(path, template='project', force=False)` | 예제 프로젝트를 만들고 연다 — 명령줄 `equion new 폴더 --template project`와 같다. |
 | `name` | `속성` | 프로젝트 이름([project] name, 없으면 폴더 이름). |
 | `root` | `속성` | 프로젝트 폴더의 절대 경로. |
 | `blocks` | `속성` | 블록 이름 목록(설정 파일 순서). |
@@ -4061,7 +4061,6 @@ s[:4].round(6).tolist()
 | [`group_remove`](#projectgroup_remove) | `(name, who=None, command=None)` | 묶음 지우기 — equion.toml의 `[group]`에서 그 묶음을 뺀다(시리즈·기록은 그대로). 바뀜 기록에 남긴다. |
 | [`part_add`](#projectpart_add) | `(block, text, desc=None, from_part=None, who=None, command=None)` | 블록에 식 한 줄을 더한다 — 블록 파일 끝에 적는다(다른 줄·주석은 그대로). 쓰기 전에 식 문법과 '한 블록에 목표 하나'를 본다. from_part를 주면 그 식을 옮긴다: 원래 블록의 그 줄을 빼고(채택표의 줄도) 이 블록에 더한다 — 모형에 안 든 블록의 개별 식을 모형의 블록으로 넣을 때. 두 파일이 바뀜 기록 하나에 남는다. |
 | [`part_remove`](#projectpart_remove) | `(part, who=None, command=None)` | 블록에서 식 한 줄을 뺀다 — 그 줄만 지우고(다른 줄·주석은 그대로) 채택표의 그 부품 줄도 함께 지운다. 바뀜 기록에 남긴다. |
-| [`desk_show`](#projectdesk_show) | `(name, who=None)` | Equion Desk(데스크톱 앱)에 "이 화면을 열어 달라"고 알린다 — 화면 이동만 하고 아무것도 계산하거나 바꾸지 않는다. |
 | [`milestones`](#projectmilestones) | `()` | 이정표 목록(만든 때 순) — 이름·메모·만든 때·누가·자료 회차·정의 파일 수·고정한 기록. |
 | [`milestone_make`](#projectmilestone_make) | `(name, note=None, who=None)` | 이정표를 만든다(명령줄 `equion milestone make`) — 지금의 정의 파일 사본·자료 회차·고정한 기록을 `work/milestones/이름/`에. 정의 파일은 바꾸지 않는다. 이정표가 적은 기록은 정리(`work clean`)에서 빠진다. |
 | [`milestone_diff`](#projectmilestone_diff) | `(name)` | 이정표와 지금 — 정의 파일마다 같음·고침·새로·지움과 차이, 자료 회차(명령줄 `equion milestone show`). |
@@ -4133,9 +4132,9 @@ eqn.Project.open(d).name
 
 ### Project.create
 
-`create(path, template='desk', force=False)`
+`create(path, template='project', force=False)`
 
-예제 프로젝트를 만들고 연다 — 명령줄 `equion new 폴더 --template desk`와 같다.
+예제 프로젝트를 만들고 연다 — 명령줄 `equion new 폴더 --template project`와 같다.
 
 예제는 가상 분기 모형이다: 원자료 toy_q·toy_m(DATA/raw/), 자료 정의(DATA/series.toml·derived.txt — 주기 변환·계절조정 예 포함),  
 블록 demand(소비·투자·국민소득 항등식)·price(물가)·finance(장기금리·통화), 모형 core·main·main_fixrl.  
@@ -4144,7 +4143,7 @@ eqn.Project.open(d).name
 **매개변수**
 
 - `path`: 만들 폴더(비어 있어야 한다)
-- `template`: 'desk'
+- `template`: 'project'(옛 이름 'desk'도 받는다)
 - `force`: 비어 있지 않은 폴더에도 쓴다(같은 이름 파일을 덮음)
 
 **오류**
@@ -4606,42 +4605,6 @@ r.part, [x.id for x in p.parts("finance")]
 관련  
 ```text
 part_add
-```
-
-### Project.desk_show
-
-`desk_show(name, who=None)`
-
-Equion Desk(데스크톱 앱)에 "이 화면을 열어 달라"고 알린다 — 화면 이동만 하고 아무것도 계산하거나 바꾸지 않는다.
-
-이름을 확인한 뒤 `work/desk/requests.jsonl`에 한 줄을 덧붙인다. 이 프로젝트를 열어 둔 앱이 그 줄을 보고 화면을 연다(앱이 떠 있지 않으면  
-아무 일도 일어나지 않는다). Claude가 방금 만든 기록·제안을 사람 앞에 띄울 때 쓴다.  
-
-**매개변수**
-
-- `name`: 기록(`est:…`·`hs:…`·`sim:…`·`an:…`·`run:…`) · 제안(`prop:p1`) · 자료 회차(`data:d2026-11a`) · 부품(`demand:CN`) · 모형(`model:main`) · 프로젝트 안의 파일 경로 · 화면 이름(home·data·analysis·forecast·reports·records·changes·proposals)
-
-**돌려주는 것**
-
-사전 — show(이름) · kind(record·proposal·data·part·model·file·place) · file(요청 파일)  
-
-**오류**
-
-- `ProjectError`: 없는 기록·제안·부품·모형·파일(아무것도 쓰지 않음)
-
-**예**
-
-<!-- skip -->
-```python
-import tempfile, os
-p = eqn.Project.create(os.path.join(tempfile.mkdtemp(), "demo"))
-p.desk_show("demand:CN")["kind"], p.desk_show("model:main")["kind"], p.desk_show("forecast")["kind"]
-# ('part', 'model', 'place')
-```
-
-관련  
-```text
-propose · history
 ```
 
 ### Project.milestones
@@ -6189,7 +6152,6 @@ type(eng).__name__, sorted(eng.get_endogenous_variables())
 | `model` | --help | 프로젝트의 모형 정의 — equion.toml의 [model.이름]을 더하거나 고친다 |
 | `block` | --help | 프로젝트의 블록 — equion.toml의 [block]에 블록(방정식 파일 하나)을 더하거나 고친다 |
 | `group` | --help | 프로젝트의 묶음 — equion.toml의 [group](이름 붙인 시리즈 묶음 — 분석의 대상) |
-| `desk` | --help | Equion Desk(데스크톱 앱)에 알린다 — 떠 있는 앱이 그 화면을 연다 |
 | `view` | --help | 프로젝트의 보기(VIEWS/*.toml) — 어느 시리즈를 어떤 모양으로 볼지 |
 | `milestone` | --help | 이정표 — 중요한 때의 정의·자료 회차·고정한 기록을 이름으로 묶어 두고, 지금과 견주고, 되돌린다 |
 | `bundle` | --help | 프로젝트 묶어 보내기(zip) · 묶음 열기 — 다른 PC로 옮길 때 |

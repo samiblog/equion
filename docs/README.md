@@ -4,7 +4,6 @@ Equion은 방정식 하나의 추정부터 비선형 연립방정식 모델의 �
 이 문서는 다섯 부분으로 나뉩니다 — **일하는 사람의 하루를 따라가는** 가이드, **따라 하며 배우는** 튜토리얼, **할 일을 찾아 쓰는** 레시피,
 **원리를 설명하는** 해설, **빠짐없이 찾아보는** 참조. 모든 예제는 패키지에 든 예제 자료로 바로 돌고, 문서에 보이는 출력은 실제 실행 결과입니다
 (문서 검사 `python docs/build_docs.py --check`가 다시 돌려 확인합니다 — 출시 전마다, 그리고 `uv run pytest`의 문서 시험에서).
-화면 앱 Equion Desk의 사용설명서는 [따로](desk/README.md) 있습니다.
 
 ## 처음이라면
 
@@ -27,10 +26,11 @@ Equion은 방정식 하나의 추정부터 비선형 연립방정식 모델의 �
 | [7. Claude와 함께](guide/07-with-claude.md) | Claude에게 맡기는 사람 — 부탁·확인·제안·되돌리기 |
 | [8. 막혔을 때](guide/08-troubleshooting.md) · [9. 자동으로 돌리기](guide/09-automation.md) | 누구나 · 운영·자동화 |
 
-## Equion Desk — 화면으로
+## Lectern에서 — Equion 탭 (만드는 중)
 
-같은 프로젝트를 Windows 앱 Equion Desk의 화면에서 다룹니다(단추가 같은 명령을 부르고 같은 기록을 남긴다). 예제 프로젝트로 처음부터 끝까지
-그림과 함께 따라 하는 9장 — [Equion Desk 사용설명서](desk/README.md)(설치 · 자료 · 분석 · 식 · 모형 · 전망 · 보고서 · 기록 · Claude Code).
+화면으로 쓰는 길은 문서 앱 Lectern의 'Equion' 탭입니다(2026-12-20 방향 전환 — D68). Lectern 사이드바에서 `.equion` 파일을 고르고, 메인 화면에서
+기능을 골라 결과를 Lectern 문서 모양(표·차트)으로 봅니다. 오른쪽 터미널의 Claude가 같은 파일로 분석합니다. 계획은 [방향 전환 제안](LECTERN.md).
+독립 앱 Equion Desk는 그만두었습니다(0.2.0rc3에서 멈춤).
 
 ## 튜토리얼 — 차례로 배우기
 
@@ -77,7 +77,7 @@ Equion은 방정식 하나의 추정부터 비선형 연립방정식 모델의 �
 
 - [EViews 사용자를 위한 안내](eviews.md) — 개념·명령 대응
 - [바뀐 점](../CHANGELOG.md) · [English](en/README.md)
-- 프로젝트 문서: [설계 결정](DECISIONS.md) · [로드맵](ROADMAP.md) · [Equion Desk 개발 계획](DESK_DEVPLAN.md) · [사용자 관점 시험 시나리오](TEST_SCENARIOS.md) · 예전 통합 안내 [USER_GUIDE](USER_GUIDE.md)(새 위치 안내)
+- 프로젝트 문서: [설계 결정](DECISIONS.md) · [로드맵](ROADMAP.md) · [Equion Desk 개발 계획(그만둠 — 보관)](archive/DESK_DEVPLAN.md) · [사용자 관점 시험 시나리오](TEST_SCENARIOS.md) · 예전 통합 안내 [USER_GUIDE](USER_GUIDE.md)(새 위치 안내)
 
 ## 문서를 쓰는 사람에게
 

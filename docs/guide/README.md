@@ -18,8 +18,7 @@
 
 ## 시작하기 전에
 
-설치는 [설치](../start/install.md)를 따릅니다. 이 가이드의 명령은 모두 터미널에서 칩니다(Windows는 PowerShell·명령 프롬프트·Lectern 터미널·
-Equion Desk의 터미널). 같은 일을 Desk의 화면으로 하려면 [Equion Desk 사용설명서](../desk/README.md).
+설치는 [설치](../start/install.md)를 따릅니다. 이 가이드의 명령은 모두 터미널에서 칩니다(Windows는 PowerShell·명령 프롬프트·Lectern 터미널).
 판을 확인합니다.
 
 ```console

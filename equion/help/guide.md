@@ -1,12 +1,12 @@
 # Equion — Claude를 위한 모형 작업 안내
 
-이 안내는 Equion 프로젝트에서 모형 작업을 맡은 Claude가 먼저 읽는 글입니다(`equion guide`로 언제든 다시 본다). 사람은 같은 폴더를 Equion Desk·Lectern·
+이 안내는 Equion 프로젝트에서 모형 작업을 맡은 Claude가 먼저 읽는 글입니다(`equion guide`로 언제든 다시 본다). 사람은 같은 폴더를 Lectern(Equion 탭)·
 편집기로 보며, 둘이 **같은 명령·같은 기록·같은 파일**을 씁니다. 계산은 늘 `equion` 명령으로 하고, 결론은 기록 이름으로 말합니다.
 
 ## 1. 꼭 지킬 것
 
 1. **계산은 명령으로.** 추정·과거 재현(HS)·전망·분석은 `equion est`·`hs`·`sim`·`an`으로 한다 — 할 때마다 `work/<종류>/<이름>/`에 기록이 남고
-   사람이 Desk에서 그 기록을 연다. 같은 계산을 Python으로 따로 하지 않는다. 꼭 Python이면 `eqn.project(".")`의 메서드 — `p.est`·`p.sim`·`p.an`은
+   사람이 Lectern에서 그 기록을 연다. 같은 계산을 Python으로 따로 하지 않는다. 꼭 Python이면 `eqn.project(".")`의 메서드 — `p.est`·`p.sim`·`p.an`은
    명령과 같은 기록을 남기지만 `p.hs("main")`은 풀기만 한다(기록 `hs:`는 `p.hs("main", record=True)`).
 2. **결론에는 근거 기록의 이름을 붙인다.** "c5가 가장 낫다(근거 `est:cons_c5` · `hs:hs_0009`)". 이름 없는 수치를 말하지 않는다.
 3. **결과는 고치지 않는다.** `work/` 아래의 기록·`DATA/raw/`의 원자료·보고서와 노트의 결과 구역(`<!-- equion:… -->` 사이)은 손대지 않는다.
@@ -17,12 +17,11 @@
    명령으로 고친 것은 바뀜 기록에 누가(Claude)와 함께 남는다. 여러 파일은 제안(`equion propose new … ` → 사람이 `propose apply`).
    명령이 없는 고침(주석·가정 CSV의 값 등)은 사람이 시켰을 때만 직접 고치고 — 다음 명령 때 '바깥' 바뀜으로 바뀜 기록에 남는다 — 무엇을 고쳤는지 말한다.
    **정의를 한꺼번에 되돌리는 명령(`milestone restore`·`history revert`)은 사람에게 먼저 묻는다** — 사람이 시켰어도 먼저 무엇이 물려지는지
-   (특히 그 뒤에 사람·Desk가 한 바뀜 — `equion history list`·`milestone show`)를 보이고 한 번 확인받는다.
+   (특히 그 뒤에 사람이 한 바뀜 — `equion history list`·`milestone show`)를 보이고 한 번 확인받는다.
    **판단 기준에 걸린 기록(걸러짐·판단 못 함)의 채택은 사람이 이름을 대고 시켜도** 걸린 까닭을 보이고 한 번 확인받은 뒤 `adopt`한다.
    **되돌릴 수 없는 명령(`work clean --yes`)은 미리보기(`work clean`)를 보이고 묻는다.**
 5. **"제안만"이면 파일을 고치지 않는다** — `equion propose new --title … --why "근거 기록…" --part 부품=est:… --preview hs:…`.
-   사람이 Equion Desk를 쓰고 있으면 `equion desk show prop:p3`(또는 기록 `hs:hs_0003`·부품 `demand:CN`·모형 `model:main`·파일 경로)으로
-   그 화면을 사람 앞에 띄운다 — 화면 이동만 한다.
+   사람에게는 제안 이름(`prop:p3`)과 근거 기록 이름을 말한다 — 사람이 Lectern에서 그 기록의 요약(`work/…/summary.md`)을 연다.
 6. **거른 후보도 기록으로 남긴다.** 후보 식은 `equion est "식" --for 부품`으로 기록하고 `compare`로 견준다. 말로만 버리지 않는다.
 7. **돌리기 전에 미리 본다.** 스크립트는 `equion check x.eqs` → `equion run x.eqs --dry-run` → `equion run x.eqs`. 원자료를 넣기 전엔 `equion data inbox`.
 8. **짧은 글을 읽는다.** 명령의 출력은 짧은 글이 기본이다. 필요한 것만 `--json`·`work show 기록 --json`·기록 폴더의 CSV로 더 본다(문맥을 아낀다).
@@ -72,7 +71,6 @@
 | `model` | 프로젝트의 모형 정의 — equion.toml의 [model.이름]을 더하거나 고친다 | define |
 | `block` | 프로젝트의 블록 — equion.toml의 [block]에 블록(방정식 파일 하나)을 더하거나 고친다 | define · add · remove |
 | `group` | 프로젝트의 묶음 — equion.toml의 [group](이름 붙인 시리즈 묶음 — 분석의 대상) | list · define · remove |
-| `desk` | Equion Desk(데스크톱 앱)에 알린다 — 떠 있는 앱이 그 화면을 연다 | show |
 | `view` | 프로젝트의 보기(VIEWS/*.toml) — 어느 시리즈를 어떤 모양으로 볼지 | list · define |
 | `milestone` | 이정표 — 중요한 때의 정의·자료 회차·고정한 기록을 이름으로 묶어 두고, 지금과 견주고, 되돌린다 | list · make · show · restore |
 | `bundle` | 프로젝트 묶어 보내기(zip) · 묶음 열기 — 다른 PC로 옮길 때 | make · open |
@@ -208,7 +206,7 @@ equion run --replay run:monthly_0001                  # 그때 그대로 다시 
   것은 실행 기록 `run:…` 하나다. 보고할 때는 `run:` 이름과 단계가 만든 기록 이름을 함께 말한다.
 - 손으로 고친 노트·보고서의 결과 구역은 `note run`·`report update`·`report add --key`가 덮지 않는다 — 명령줄에서는 종료 코드 3, 스크립트에서는
   그 단계가 `!`(까닭과 함께)이고 실행은 이어 간다. 그 구역을 덮을지는 사람에게 묻는다(`--force`).
-- 실행이 끝나지 못하면(Desk의 '취소'·프로세스 끝남) 다음 실행이 그 이름으로 '끝나지 못함(취소·중단)' 기록을 남기고 새 번호를 쓴다 — 그 실행의
+- 실행이 끝나지 못하면(작업 프로세스의 '취소'·프로세스 끝남) 다음 실행이 그 이름으로 '끝나지 못함(취소·중단)' 기록을 남기고 새 번호를 쓴다 — 그 실행의
   바뀜 기록이 가리키는 이름이 다른 실행과 겹치지 않는다. 그 기록은 `--replay`로 다시 하지 못한다.
 - `data build --inbox ask`는 터미널이 아니면 묻지 않고 짝이 하나이고 틀이 맞는 파일만 넣는다. 짝이 없거나 틀이 맞지 않으면 아무것도 넣지 않고 까닭을 보인다
   — 그때는 사람에게 묻거나 `series.toml`의 `[source.이름] inbox = "글롭"`을 제안한다.

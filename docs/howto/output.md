@@ -221,6 +221,5 @@ print(p.note_check("notes/invest.md").text())
    2 equion 정상     an:unitroot_0001
 ```
 
-Equion Desk에서는 식 작업대의 '후보 묶음'(고를 칸의 조합으로 식 여러 개)이 '노트로 저장'으로, 분석 결과와 카드의 '노트에'가 기록 담기로 같은 일을 합니다.
 
 관련: [R54](#r54-노트--명령-블록과-결과-구역)

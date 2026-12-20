@@ -55,7 +55,7 @@ class PartChange:
                 "text": self.text, "new_block": self.new_block}
 
 
-SINGLE = "single"                         # 모형 밖의 개별 식을 두는 표준 블록 — 없으면 block add가 만든다(Desk와 같게)
+SINGLE = "single"                         # 모형 밖의 개별 식을 두는 표준 블록 — 없으면 block add가 만든다
 
 
 def _rel(p, path: str) -> str:

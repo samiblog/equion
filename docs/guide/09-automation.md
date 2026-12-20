@@ -4,12 +4,12 @@
 (0 성공 · 1 스크립트 오류 · 2 풀이·확인 실패 · 3 입력 오류 · 130 중단)는 바뀌지 않고, **`--json`**이면 결과든 오류든 표준출력에 JSON 하나가 나옵니다.
 
 ```console
-$ equion new auto --template desk
+$ equion new auto --template project
 $ cd auto
 ```
 <!-- out -->
 ```text
-$ equion new auto --template desk
+$ equion new auto --template project
 새 프로젝트 auto:
   equion.toml
   DATA/series.toml

@@ -4,12 +4,12 @@
 식마다 전망 구간의 조정 규칙), **시나리오**(`SCENARIOS/` — 가정에 얹는 충격). 계산한 값은 실측 자리에 쓰지 않고 기록(`sim:…`)에만 남습니다.
 
 ```console
-$ equion new fc --template desk
+$ equion new fc --template project
 $ cd fc
 ```
 <!-- out -->
 ```text
-$ equion new fc --template desk
+$ equion new fc --template project
 새 프로젝트 fc:
   equion.toml
   DATA/series.toml

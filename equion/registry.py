@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """등록부 (D37) — 분석과 명령을 한 곳에 적는다: 이름·대상 종류·옵션(종류·기본값·설명)·결과·만드는 것.
 
-명령줄 옵션(`equion an <분석> --help`), Desk의 옵션 폼, 도움말, Claude용 안내가 모두 여기서 나온다. 노트의 ```` ```equion ```` 블록과
+명령줄 옵션(`equion an <분석> --help`), Lectern Equion 탭의 폼(D70), 도움말, Claude용 안내가 모두 여기서 나온다. 노트의 ```` ```equion ```` 블록과
 스크립트가 부를 수 있는 명령의 **허용 목록**이기도 하다 — 방정식 파서의 허용 목록과 같은 생각이다(임의의 코드는 돌지 않는다).
 
 분석의 계산은 `equion.projects.analyses`가 엔진(워크파일 API·`equion.stats`)으로 한다 — 여기에는 이름과 모양만 둔다.
@@ -19,7 +19,7 @@ MAKES_KO = {None: "—", "definition": "시리즈 정의(series.toml)", "derived
 
 @dataclass
 class Opt:
-    """분석의 옵션 하나 — 명령줄 `--이름`과 Desk 폼의 칸."""
+    """분석의 옵션 하나 — 명령줄 `--이름`과 화면 폼의 칸."""
 
     name: str
     type: str = "str"                 # str · int · float · bool · choice · list
@@ -58,7 +58,7 @@ class Analysis:
     help: str = ""
     example: str = ""
     run: Optional[Callable] = None     # run(project, target, **opts) → AnOut
-    count: str = "any"                 # 대상이 시리즈·식 몇 개인가 — one · two · many(둘 이상) · any (Desk의 우클릭 메뉴가 고른 수로 거른다)
+    count: str = "any"                 # 대상이 시리즈·식 몇 개인가 — one · two · many(둘 이상) · any (화면이 고른 수로 거른다)
     smpl: bool = True                  # 표본(--smpl)을 받나 — 두 기록을 나누는 요인 나누기처럼 기록의 구간을 그대로 쓰는 분석은 받지 않는다
 
     def defaults(self) -> dict:
