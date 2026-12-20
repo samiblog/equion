@@ -16,7 +16,7 @@ Simulation(HS)·전망·시나리오를 수행한다. **방정식(회귀 체계)
 - **이름(D16)**: 패키지·import·명령 `equion`(별칭 `import equion as eqn`), 파일 `.equion`(D69). 데스크톱 앱 Equion Desk는
   그만뒀다(D68 — 코드는 태그 `desk-v0.2.0rc3`). 0.5.0에서 `macromodel` → `equion`으로 바꿨다 —
   옛 `.mmw` 워크파일·`macromodel-run` 보고서·레거시 pickle(`macromodel.*` 경로)·`MACROMODEL_PARAMS`는 계속 읽는다.
-- Equion **0.10.0** (2026-12-20, 공개 버전 하나 — 엔진 형식 표시 `ENGINE_VERSION`은 내부 값). 결정 D1~D71(`docs/DECISIONS.md`),
+- Equion **0.10.0** (2026-12-20, 공개 버전 하나 — 엔진 형식 표시 `ENGINE_VERSION`은 내부 값). 결정 D1~D72(`docs/DECISIONS.md`),
   진행 `docs/ROADMAP.md`, 바뀐 점 `CHANGELOG.md`. 사용자 문서 첫 페이지 `docs/README.md`(D27), 문서 검사 `docs/build_docs.py`.
 - **방향(D68, 2026-12-20 — 제안서 `docs/LECTERN.md`)**: 인터페이스는 둘 — ① **명령줄**: 사람도 쓰지만 주로 AI(Claude Code)가 안내
   문서(`equion guide`·스킬)를 받고 사람과 대화하며 친다 ② **Lectern 추가 기능**: Lectern 사이드바의 'Equion' 탭과 메인 화면(D70 —
@@ -125,7 +125,7 @@ uv run pytest                                 # 위 묶음을 한 번에(파일�
 | `docs/` | **사용자 문서(D27, Markdown 원본)**: `README.md`(첫 페이지) · `start/`(설치·첫 모델·치트시트) · `follow/`(따라하기 1~4 — `.equion` 파일, 가상 나라 자료) · `manual/`(사용설명서 — 파일 명령) · `guide/`(가이드 1~9 — 사람과 상황별, `console` 블록을 실제로 실행) · `tutorial/`(1~9) · `howto/`(레시피) · `explain/`(방정식 문법 `equations.md`·추정·풀이·시나리오·동태·검증·엔진 API) · `reference/`(`api.md` **자동 생성** — `make_api.py` · 명령줄·함수·출력·오류·파일 형식·예제 자료) · `cases/`(Klein형) · `eviews.md` · `en/`. 도구 `build_docs.py`·`make_api.py`. 프로젝트 문서 `DECISIONS.md`(D-번호) · `ROADMAP.md` · 사용자 관점 시험 시나리오 `TEST_SCENARIOS.md` · 방향 전환 제안 `LECTERN.md`(D68~D70) · 그만둔 Desk의 기획 자료 `archive/`. `USER_GUIDE.md`·`EQUATION_GUIDE.md`·`API.md`는 새 위치 안내만 |
 | `examples/` | `start/`·`tutorial/` 스크립트와 `notebooks/` — **문서에서 자동 생성**(`build_docs.py`), 손으로 고치지 않는다 |
 | `installer/` | **Windows 설치 파일(D70 F5)**: `build.py`(python-build-standalone 런타임 + `uv.lock` 필수 의존성 + equion 휠 → `bin\equion.exe`(distlib 실행기·상대 shebang) → Inno Setup `equion.iss`) · `smoke.py`(임시 폴더에 조용히 설치 → 쓰기 → 제거, PATH는 처음 값과 견줌). 결과 `installer/dist/`는 git 제외 |
-| `.github/` | `workflows/ci.yml`(locked 3 OS × py3.12~3.14 · minimal · lowest · latest · audit — 지금은 꺼 둠) · `release.yml`(태그 → 휠·설치 시험, PyPI는 `PYPI_PUBLISH` 변수로만) · `dependabot.yml` |
+| `.github/` | `workflows/ci.yml`(locked 3 OS × py3.12~3.14 · minimal · lowest · latest · audit — 지금은 꺼 둠) · `release.yml`(태그 → 휠·설치 시험, PyPI는 `PYPI_PUBLISH` 변수로만) · `pages.yml` + `pages/`(릴리스 발행 → samiblog.cloud/equion/ 소개·내려받기 페이지 — D72, 블로그 메뉴를 바꾸면 틀의 메뉴도) · `dependabot.yml` |
 | `out/` · `WT/` | CLI 보고서 `out/<실행ID>/` · 워크파일 `.eqw/`·Work Table `.wt/` 번들(자동 생성·git 제외) |
 | 루트 파일 | `README.md`(저장소 소개) · `README.en.md`(English) · `LICENSE`(MIT) · `THIRD-PARTY-NOTICES.md`(포함한 외부 자료 고지 — 수치표·plotly.js) · `CHANGELOG.md` · `CLAUDE.md` · `VERSION` · `pyproject.toml` · `uv.lock` · `.python-version` · `.gitignore` · `.gitattributes`(줄바꿈 LF) |
 

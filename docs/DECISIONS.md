@@ -1266,3 +1266,17 @@ D41에서 "터미널은 어느 바탕에서나 어둡다"고 정했던 것을 �
 - **쓰는 곳**: 따라하기(`docs/follow/`) · 사용설명서(`docs/manual/`) · 파일 시나리오 시험. 기존 문서 · 시험의 toy 자료(참 모형을 아는 자료)는 그대로 둔다 —
   참값과 견주는 시험에는 toy가 맞다.
 - `equion new 파일.equion --example 이름` — 예제 자료(설명 · 단위 메타데이터 포함)로 새 파일.
+
+## D72. samiblog.cloud/equion/ — 릴리스마다 저절로 올리는 소개·내려받기 페이지 (2026-12-21, 사용자 지시 "Equion도 새 버전에 나오면 자동으로 samiblog.cloud 에 lectern과 동일하게 올라가게")
+
+- **짜임 (Lectern 과 같게)**: 페이지 틀 `.github/pages/index.html`과 만드는 스크립트 `.github/pages/build.py`, 워크플로 `.github/workflows/pages.yml`
+  (릴리스 발행 · 손으로 돌리기 → 최신 패키지 릴리스(`v…`)의 `*-setup.exe`와 `*.whl`을 받아 → 페이지를 짓고 → 이 저장소의 GitHub Pages(프로젝트 사이트,
+  사용자 사이트의 사용자 도메인을 따라 `samiblog.cloud/equion/`)로). 파일은 저장소에 넣지 않고 배포할 때만 릴리스에서 받는다. 늘 최신 판을 받는 주소
+  `…/download/equion-setup.exe`, 기계가 읽는 `latest.json`(판 · 파일 · SHA-256 · 휠).
+- **글**: 블로그 세션(samiblog.github.io)이 Lectern 페이지를 본떠 쓴 것을 옮겼다 — 네 가지(추정에서 전망까지 · 파일 하나 · AI와 대화 · Lectern 탭),
+  처음 쓰는 길, 배우기, 이 판의 릴리스 노트와 지난 판(데스크톱 앱 `desk-v…`·사전 릴리스는 뺀다), EViews 상표 한 줄. 그림은 `docs/images/lectern-equion-tab.png`
+  (Lectern의 실제 창 점검 real131이 찍은 화면 — 가상 나라 자료, 개인 정보 없음).
+- **블로그와 나눔**: 블로그 저장소에는 메뉴 링크(`/equion/`, Lectern과 소개 사이)만 두고 `equion/` 폴더를 두지 않는다(같은 경로를 둘이 가지면 헷갈린다).
+  메뉴는 블로그 · lectern · equion 세 곳에 따로 적혀 있다 — 블로그 메뉴를 바꾸면 lectern · equion의 `.github/pages/index.html`도 함께 고친다.
+- **CI와 다름**: CI(`ci.yml`)는 여전히 꺼 둔다. 이 워크플로는 릴리스를 발행할 때만 돈다.
+

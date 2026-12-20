@@ -1,0 +1,69 @@
+# 릴리스를 발행하면 samiblog.cloud/equion/ 소개·내려받기 페이지에 최신 설치 파일과 휠을 올린다 (lectern 저장소의 pages.yml 과 같은 짜임).
+# 파일은 저장소에 넣지 않고, 배포할 때 릴리스에서 받아 Pages 로만 보낸다.
+# 페이지 틀과 만드는 스크립트는 .github/pages/ 에 있다. 블로그 메뉴를 바꾸면 틀의 메뉴도 함께 고친다.
+name: Download page
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/pages
+            docs/images/lectern-equion-tab.png
+          sparse-checkout-cone-mode: false
+
+      - name: Fetch latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # GitHub API 가 가끔 504 를 낸다 — 다섯 번까지 다시 해 본다. 출력은 시도마다 새로 쓴다.
+          retry() { for i in 1 2 3 4 5; do "$@" && return 0; echo "::warning::retry $i: $*"; sleep $((i * 10)); done; return 1; }
+          to() { out=$1; shift; "$@" > "$out"; }
+          mkdir -p _work _site/download
+          retry to _work/release.json gh release view --repo "$REPO" --json tagName,name,publishedAt,body,url,assets
+          retry to _work/releases.json gh release list --repo "$REPO" --limit 30 --json tagName,name,publishedAt,isDraft,isPrerelease
+          tag=$(jq -r .tagName _work/release.json)
+          case "$tag" in v*) ;; *) echo "::error::latest release $tag is not a package release (v…)"; exit 1 ;; esac
+          setup=$(jq -r '[.assets[].name | select(endswith("-setup.exe"))][0] // empty' _work/release.json)
+          wheel=$(jq -r '[.assets[].name | select(endswith(".whl"))][0] // empty' _work/release.json)
+          if [ -z "$setup" ] || [ -z "$wheel" ]; then echo "::error::$tag needs a *-setup.exe and a *.whl asset"; exit 1; fi
+          retry gh release download "$tag" --repo "$REPO" --pattern "$setup" --dir _site/download --clobber
+          retry gh release download "$tag" --repo "$REPO" --pattern "$wheel" --dir _site/download --clobber
+          cp "_site/download/$setup" _site/download/equion-setup.exe
+          jq '{text: .body, mode: "markdown"}' _work/release.json > _work/md.json
+          retry to _work/notes.html gh api markdown --input _work/md.json
+
+      - name: Build page
+        run: python3 .github/pages/build.py _work _site
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

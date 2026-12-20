@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko-KR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Equion — 거시 계량 모형 패키지 | samiblog</title>
+  <meta name="description" content="개별 방정식 추정과 비선형 연립방정식 풀이·시뮬레이션 패키지. 추정·모형·과거 재현·시나리오·전망을 Python 으로 — 명령줄에서 AI 와 대화하며, 또는 Lectern 의 Equion 탭에서. 최신 판 $version.">
+  <link rel="canonical" href="$site/">
+  <meta property="og:title" content="Equion — 거시 계량 모형 패키지">
+  <meta property="og:description" content="식을 추정하고, 모형으로 묶어 풀고, 시나리오와 전망까지 한 파일에서. 최신 판 $version">
+  <meta property="og:url" content="$site/">
+  <meta property="og:image" content="$site/img/equion-tab.png">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ko_KR">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <style>
+    .kicker { color: var(--accent); font-size: 14px; font-weight: 600; letter-spacing: 0.02em; margin: 0 0 6px; }
+    .page-title { margin-bottom: 14px; }
+    .lead { font-size: 22px; line-height: 1.55; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 14px; }
+    .intro { color: var(--muted); margin: 0 0 28px; }
+
+    .download-card { border: 1px solid var(--border); border-radius: 12px; padding: 24px; background: var(--surface); margin: 0 0 40px; }
+    .download-card .ver { font-size: 14px; font-weight: 400; color: var(--muted); margin: 0 0 4px; }
+    .download-card .ver strong { color: var(--text); font-size: 22px; font-weight: 700; margin: 0 4px; }
+    .download-card .what { margin: 0 0 18px; }
+    .btn-download { display: inline-block; background: var(--accent); color: var(--bg); padding: 12px 22px; border-radius: 8px; font-weight: 600; font-size: 17px; }
+    .btn-download:hover { text-decoration: none; filter: brightness(1.08); }
+    .btn-download small { font-weight: 400; opacity: 0.85; margin-left: 8px; white-space: nowrap; }
+    .fine { font-size: 13px; color: var(--muted); margin: 16px 0 0; line-height: 1.8; }
+    .fine code { font-size: 12px; overflow-wrap: anywhere; }
+
+    .pillars { list-style: none; padding: 0; margin: 0 0 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .pillars a { display: block; height: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; color: var(--text); }
+    .pillars a:hover { text-decoration: none; border-color: var(--accent); }
+    .pillars .no { color: var(--accent); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .pillars strong { display: block; font-size: 17px; margin: 2px 0 4px; }
+    .pillars span.d { display: block; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+    .pillar { margin: 64px 0 0; scroll-margin-top: 24px; }
+    .pillar .kicker { margin-bottom: 4px; }
+    .pillar h2 { font-size: 26px; line-height: 1.4; letter-spacing: -0.015em; margin: 0 0 14px; }
+    .pillar h3 { font-size: 17px; margin: 28px 0 8px; }
+    .pillar p { margin: 0 0 16px; }
+    .pillar pre { font-size: 14px; margin: 0 0 16px; }
+    .points { padding-left: 1.2em; margin: 0 0 20px; }
+    .points li + li { margin-top: 8px; }
+    .points b { font-weight: 600; }
+
+    /* 모형 작업의 단계 — 세로 줄 */
+    .steps { list-style: none; padding: 0; margin: 20px 0 24px 6px; border-left: 2px solid var(--border); }
+    .steps li { position: relative; padding: 7px 0 7px 20px; line-height: 1.6; }
+    .steps li::before { content: ""; position: absolute; left: -7px; top: 15px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+    .steps b { font-weight: 600; margin-right: 10px; }
+    .steps span { color: var(--muted); font-size: 15px; }
+
+    .feat { width: 100%; border-collapse: collapse; font-size: 15px; margin: 8px 0 20px; }
+    .feat th, .feat td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .feat th { font-size: 13px; color: var(--muted); font-weight: 600; }
+    .feat td:first-child { white-space: nowrap; color: var(--muted); width: 1%; }
+
+    .fig { margin: 24px 0; }
+    .fig img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 10px; }
+    .fig figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; line-height: 1.6; }
+
+    /* 주고받기 — 대화처럼 */
+    .talk { list-style: none; padding: 0; margin: 24px 0; display: flex; flex-direction: column; gap: 10px; }
+    .talk li { max-width: 86%; padding: 10px 14px; border-radius: 12px; font-size: 15px; line-height: 1.6; }
+    .talk .who { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; margin-bottom: 2px; }
+    .talk .me { align-self: flex-end; background: var(--accent); color: var(--bg); border-bottom-right-radius: 4px; }
+    .talk .me .who { opacity: 0.8; }
+    .talk .me code { background: color-mix(in srgb, var(--bg) 22%, transparent); color: inherit; }
+    .talk .ai { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .talk .ai .who { color: var(--muted); }
+    .talk .ai code { word-break: break-all; }
+    .talk .again { align-self: center; max-width: none; padding: 0; color: var(--muted); font-size: 13px; }
+
+    .principle { border-left: 3px solid var(--accent); padding: 4px 0 4px 18px; margin: 56px 0 0; }
+    .principle h2 { font-size: 20px; margin: 0 0 8px; }
+    .principle p { margin: 0; color: var(--muted); }
+
+    .section-title { font-size: 22px; margin: 56px 0 6px; }
+    .release-title { color: var(--muted); margin: 0 0 20px; font-size: 15px; }
+    .start { padding-left: 1.4em; margin: 12px 0 0; }
+    .start li + li { margin-top: 6px; }
+    .history { list-style: none; padding: 0; margin: 0; }
+    .history li { display: flex; gap: 14px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 15px; }
+    .history time { margin-left: auto; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .hist-ver { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 72px; flex-shrink: 0; }
+    .trademark { font-size: 13px; color: var(--muted); margin: 40px 0 0; }
+
+    @media (max-width: 560px) {
+      .lead { font-size: 19px; }
+      .pillars { grid-template-columns: 1fr; }
+      .pillar h2 { font-size: 22px; }
+      .talk li { max-width: 94%; }
+      .feat thead { display: none; }
+      .feat tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--border); }
+      .feat td { display: block; border: 0; padding: 2px 0; }
+      .feat td:first-child { white-space: normal; width: auto; }
+      .history li { flex-wrap: wrap; gap: 2px 12px; }
+      .history time { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">본문으로 건너뛰기</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="site-title" href="/">samiblog</a>
+      <nav class="site-nav" aria-label="주 메뉴">
+        <a href="/">홈</a>
+        <a href="/economy/">경제분석</a>
+        <a href="/thought/">경제이론역사</a>
+        <a href="/research/">AI 증강 리서치</a>
+        <a href="/lectern/">Lectern</a>
+        <a href="/equion/" aria-current="page">Equion</a>
+        <a href="/about/">소개</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" id="main">
+    <article class="page">
+      <p class="kicker">거시 계량 모형 · Estimation &amp; Simulation</p>
+      <h1 class="page-title">Equion</h1>
+      <p class="lead">식을 추정하고, 모형으로 묶어 풀고,<br>시나리오와 전망까지 한 파일에서.</p>
+      <p class="intro">Equion 은 개별 방정식 추정과 비선형 연립방정식 풀이·시뮬레이션 패키지입니다. 거시 계량 모형 작업 — 추정, 모형, 과거 재현, 시나리오, 전망 — 을 Python 으로 합니다. 명령줄에서 AI 와 대화하며 쓰거나, <a href="/lectern/">Lectern</a> 의 추가 기능으로 폼을 채워 씁니다. 누구나 무료로 씁니다.</p>
+
+      <section class="download-card" aria-labelledby="dl-title">
+        <h2 id="dl-title" class="ver">최신 판<strong>$version</strong>$published</h2>
+        $summary_html
+        <a class="btn-download" href="download/$file">Windows 설치 파일 내려받기<small>$size_mb MB</small></a>
+        <p class="fine">
+          Python 런타임까지 묶어 Python 이 없는 PC 에서도 됩니다. 관리자 권한 없이 지금 사용자에게만 설치되고, 설치하면서 <code>equion</code> 명령을 쓸 수 있게 하고 Lectern 에 Equion 탭을 등록합니다. 누구나 무료로 씁니다 (MIT 라이선스).<br>
+          늘 최신 판을 받는 주소: <a href="download/$latest_name">$site/download/$latest_name</a><br>
+          SHA-256: <code>$sha256</code><br>
+          Python 패키지: Python 3.12 이상에서 <a href="download/$wheel">$wheel</a> 을 받아 <code>pip install $wheel</code> (PyPI 에는 아직 없습니다). 모든 파일은 <a href="$release_url">릴리스 페이지</a>에.
+        </p>
+      </section>
+
+      <ul class="pillars" aria-label="Equion 의 네 가지">
+        <li><a href="#model"><span class="no">01</span><strong>추정에서 전망까지</strong><span class="d">식 하나의 추정부터 연립 모형의 시나리오와 전망까지 한 흐름으로</span></a></li>
+        <li><a href="#file"><span class="no">02</span><strong>분석 하나, 파일 하나</strong><span class="d">자료·식·모형·결과·한 일을 누구나 읽는 파일 하나에</span></a></li>
+        <li><a href="#ai"><span class="no">03</span><strong>AI 와 대화하며</strong><span class="d">AI 에게 쓰는 법을 건네고, 말로 맡기고, 사람은 결과를 읽기</span></a></li>
+        <li><a href="#lectern"><span class="no">04</span><strong>Lectern 에서 폼으로</strong><span class="d">Equion 탭에서 기능을 골라 폼을 채우면 결과가 문서로</span></a></li>
+      </ul>
+
+      <section class="pillar" id="model" aria-labelledby="model-title">
+        <p class="kicker">01 · 추정에서 전망까지</p>
+        <h2 id="model-title">식 하나에서 모형 전체까지,<br>한 흐름으로</h2>
+        <p>거시 계량 모형 작업은 식을 하나씩 추정하고, 추정한 식과 항등식을 모형으로 묶어 풀고, 그 모형이 과거를 얼마나 따라가는지 본 뒤, 가정을 바꿔 시나리오와 전망을 내는 일입니다. Equion 은 이 다섯 단계를 한 도구에서 잇습니다.</p>
+
+        <ol class="steps" aria-label="모형 작업의 다섯 단계">
+          <li><b>추정</b><span>식을 하나씩, 또는 여러 식을 한꺼번에</span></li>
+          <li><b>모형</b><span>추정한 식과 항등식을 묶어 연립으로 풂</span></li>
+          <li><b>과거 재현</b><span>모형이 지난 실적을 얼마나 따라가는지</span></li>
+          <li><b>시나리오</b><span>충격과 보정항으로 가정을 바꿔 기준선과 견줌</span></li>
+          <li><b>전망</b><span>기간을 늘려 앞으로</span></li>
+        </ol>
+
+        <table class="feat">
+          <thead><tr><th>하는 일</th><th>Equion 에서</th></tr></thead>
+          <tbody>
+            <tr><td>식 추정</td><td>OLS · 2SLS · 비선형 최소제곱 · GMM · LIML</td></tr>
+            <tr><td>시스템 추정</td><td>SUR · 3SLS · FIML — 추정 결과가 그대로 모형의 식이 됨</td></tr>
+            <tr><td>다변량 시계열</td><td>VAR · VECM</td></tr>
+            <tr><td>검정</td><td>단위근 · 공적분, 진단 검정</td></tr>
+            <tr><td>연립 풀이</td><td>블록 분해와 Newton 법</td></tr>
+            <tr><td>모형 쓰기</td><td>과거 재현 · 시나리오(충격 · 보정항) · 전망</td></tr>
+          </tbody>
+        </table>
+        <p>식은 시계열 계량에 익숙한 표기로 씁니다 — <code>log(CN) c log(Y) log(CN(-1))</code>. 회귀와 검정은 외부 회귀 패키지에 기대지 않고 직접 구현했습니다.</p>
+
+        <h3>예제 자료 '가상 나라'</h3>
+        <p>설치하면 바로 연습할 수 있는 가상 나라 자료가 들어 있습니다 — 분기(1980Q1~2024Q4), 월(1995M1~2024M12), 연(1960~2024). 미국 연방 기관의 공개 통계를 단위를 바꾸고 작은 잡음을 더해 만든 자료라, 흐름은 실제 경제와 닮았지만 숫자는 실제 통계가 아닙니다. 인용하거나 경제를 해석하는 데는 쓰지 마세요.</p>
+        <pre><code>equion new 연습.equion --example macro_q</code></pre>
+      </section>
+
+      <section class="pillar" id="file" aria-labelledby="file-title">
+        <p class="kicker">02 · 분석 하나, 파일 하나</p>
+        <h2 id="file-title">한 분석이 .equion 파일 하나에</h2>
+        <p>Equion 의 작업 단위는 <code>.equion</code> 파일 하나입니다. 한 분석의 자료, 식과 추정 결과, 모형, 시나리오, 풀이 결과, 그래프, 메모, 그리고 한 일까지 모두 이 파일에 담깁니다. EViews 의 워크파일처럼 한 파일에 모이지만, 누구나 읽을 수 있는 JSON 글 파일이라 사람도 AI 도 그대로 엽니다.</p>
+        <ul class="points">
+          <li><b>열어도 같은 계산</b> — 저장했다 다시 열어도 계산이 같습니다.</li>
+          <li><b>낡은 결과를 알린다</b> — 손으로 고치거나 자료가 바뀌면, 그 입력으로 낸 결과에 '낡음' 을 붙입니다.</li>
+          <li><b>한 일은 다시 돌릴 명령으로</b> — 한 일이 그대로 다시 돌릴 명령 줄로 남아, 같은 분석을 처음부터 다시 돌려 숫자를 견줍니다.</li>
+          <li><b>같은 파일을 함께</b> — Lectern 화면, 터미널의 AI, 사람이 치는 명령이 같은 파일로 일하고, 서로의 고침을 덮지 않습니다.</li>
+        </ul>
+      </section>
+
+      <section class="pillar" id="ai" aria-labelledby="ai-title">
+        <p class="kicker">03 · AI 와 대화하며</p>
+        <h2 id="ai-title">명령줄은 사람도 쓰지만,<br>주로 AI 에게 맡깁니다</h2>
+        <p>Equion 의 명령은 사람이 직접 쳐도 되지만, 주로 Claude Code 같은 AI 도구에게 맡깁니다. <code>equion guide</code> 가 AI 에게 Equion 을 쓰는 법과 지킬 것을 건네고, 사람은 무엇을 분석할지 말로 맡긴 뒤 결과를 읽고 판단합니다.</p>
+
+        <ol class="talk" aria-label="주고받는 예">
+          <li class="me"><span class="who">사람 → 터미널</span>소비.equion 으로 소비함수를 추정해 줘</li>
+          <li class="ai"><span class="who">AI 도구</span><code>equion 소비.equion est cons 'dlog(CP) c dlog(Y) dlog(CP(-1))'</code> 로 추정하고, 결과표를 읽어 알려 줌</li>
+          <li class="me"><span class="who">사람</span>결과표를 읽고 — "진단 검정도 해 줘"</li>
+          <li class="again">… 한 일은 모두 파일에 다시 돌릴 명령 줄로 남습니다</li>
+        </ol>
+
+        <p>따라하기 4장 <a href="https://github.com/samiblog/equion/blob/main/docs/follow/04-with-claude.md">Claude 와 대화하며 분석하기</a>에서 작업 안내, 대화와 명령, JSON 으로 숫자 읽기, Claude 가 지키는 것을 차례로 해 봅니다.</p>
+      </section>
+
+      <section class="pillar" id="lectern" aria-labelledby="lec-title">
+        <p class="kicker">04 · Lectern 에서 폼으로</p>
+        <h2 id="lec-title">Equion 탭에서 폼을 채우면,<br>결과가 Lectern 문서로</h2>
+        <p><a href="/lectern/">Lectern</a>(0.131.0 이상)에 Equion 을 등록하면 사이드바 끝에 Equion 탭이 생깁니다. 메인 화면에서 기능을 골라 폼을 채우면 결과가 Lectern 문서 모양 — 표와 차트 — 으로 나옵니다. 폼 아래에는 같은 일을 할 명령 한 줄이 보여, 폼으로 익히고 명령으로 넘어갈 수 있습니다.</p>
+        <p>오른쪽 터미널의 Claude 도 같은 파일로 일합니다. Claude 가 파일을 고치면 화면이 그 고침을 알아챕니다. Lectern 원격 모드에서는 0.132.0 부터, 원격 설정에서 터미널을 켠 경우에 씁니다 — 계산은 집 PC 의 Equion 이 합니다.</p>
+
+        <figure class="fig">
+          <a href="img/equion-tab.png"><img src="img/equion-tab.png" width="1899" height="1235" alt="Lectern 의 Equion 탭 — 예제 자료로 만든 소비.equion 에서 식 추정 폼에 이름 cons 와 식을 넣고 실행하자, 폼 아래에 같은 일을 할 명령 한 줄과 추정 결과 문서가 나온 화면" loading="lazy"></a>
+          <figcaption>Lectern 의 Equion 탭. 예제 자료로 만든 파일에서 '식 추정' 폼을 채워 실행하면 결과가 아래에 문서로 나오고, 폼 아래에 같은 일을 할 명령 한 줄이 보입니다. 누르면 크게 봅니다.</figcaption>
+        </figure>
+      </section>
+
+      <aside class="principle" aria-labelledby="pr-title">
+        <h2 id="pr-title">숫자와 그 숫자를 만든 계산을 함께</h2>
+        <p>보고서의 숫자는 어느 자료, 어느 식에서 나왔는지 따라갈 수 있어야 합니다. Equion 은 한 일을 다시 돌릴 명령 줄로 남기고, 입력이 바뀐 결과에는 '낡음' 을 붙여, 숫자와 그 숫자를 만든 계산이 떨어지지 않게 합니다.</p>
+      </aside>
+
+      <h2 class="section-title">처음 쓰는 길 — Lectern 과 함께</h2>
+      <ol class="start">
+        <li>위의 설치 파일을 실행합니다. 설치하면서 <code>equion</code> 명령을 PATH 에 넣을지(PowerShell · cmd · Git Bash)와 Lectern 에 등록할지를 고릅니다. 제거하면 둘 다 되돌립니다.</li>
+        <li>코드 서명이 없어 처음 실행할 때 'Windows의 PC 보호' 창이 뜰 수 있습니다 — <b>추가 정보 → 실행</b>.</li>
+        <li>Lectern 을 다시 켭니다.</li>
+        <li>프로젝트 폴더를 열고 사이드바 끝의 <b>Equion</b> 탭을 누릅니다.</li>
+        <li><b>+ 새 파일</b> 에서 예제 자료 '가상 나라' 로 파일을 만듭니다.</li>
+        <li>추정 · 모형 · 전망을 폼으로 해 보거나, 터미널의 Claude 에게 "이 파일로 소비함수를 추정해 줘" 처럼 맡깁니다.</li>
+      </ol>
+      <p class="fine">Lectern 없이 명령줄로만 써도 됩니다 — 위 '가상 나라' 의 명령 한 줄로 시작합니다. 설치는 지금까지 Windows 11 에서 확인했습니다.</p>
+
+      <h2 class="section-title">배우기</h2>
+      <ul class="start">
+        <li><a href="https://github.com/samiblog/equion/tree/main/docs/follow">따라하기</a> — 명령을 차례로 치며 분석 한 바퀴를 해 보는 네 장: 분기 자료로 작은 거시 모형 · 월 자료로 물가와 실업 · 연 자료로 긴 흐름과 전망 · Claude 와 대화하며 분석하기</li>
+        <li><a href="https://github.com/samiblog/equion/tree/main/docs/manual">사용설명서</a> — 명령과 선택지 전부</li>
+        <li><a href="https://github.com/samiblog/equion/blob/main/CHANGELOG.md">바뀐 점</a> — 판마다 바뀐 것</li>
+        <li>소스: <a href="https://github.com/samiblog/equion">github.com/samiblog/equion</a></li>
+      </ul>
+
+      <h2 class="section-title">이 판에서 바뀐 것</h2>
+      <p class="release-title">$title</p>
+      <div class="post-content release-notes">
+$notes_html
+      </div>
+
+      $history_html
+
+      <p class="trademark">EViews 는 S&amp;P Global Inc. 의 등록 상표입니다. Equion 은 이와 관계없는 독립 프로젝트입니다.</p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>© $year samiblog</span>
+      <span class="footer-links">
+        <a href="/lectern/">Lectern</a>
+        <a href="/feed.xml">RSS</a>
+        <a href="https://github.com/samiblog/equion">GitHub</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>
