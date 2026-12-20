@@ -1,6 +1,6 @@
 # Equion API 참조
 
-Equion 0.9.1의 공개 API — `docs/make_api.py`가 코드의 서명과 docstring에서 만든다(손으로 고치지 말 것). 배우는 순서는 [시작하기](../start/first-model.md)와 [튜토리얼](../tutorial/README.md), 방정식 문법은 [방정식 문법](../explain/equations.md). 예제의 `eqn`·`np`·`pd`는 `import equion as eqn`·`numpy`·`pandas`다.
+Equion 0.10.0의 공개 API — `docs/make_api.py`가 코드의 서명과 docstring에서 만든다(손으로 고치지 말 것). 배우는 순서는 [시작하기](../start/first-model.md)와 [튜토리얼](../tutorial/README.md), 방정식 문법은 [방정식 문법](../explain/equations.md). 예제의 `eqn`·`np`·`pd`는 `import equion as eqn`·`numpy`·`pandas`다.
 
 *English: generated reference of the public API (signatures and docstrings, in Korean). See [README.en.md](../../README.en.md) and [docs/en](../en/README.md).*
 
@@ -6202,3 +6202,5 @@ type(eng).__name__, sorted(eng.get_endogenous_variables())
 | `report` | --help | 보고서 — 결과만 보내기(명령 블록 없이) · 검사 · 새 기록으로 바꾸기 |
 | `script` | --help | 스크립트(.eqs) — 작업 기록으로 초안 · 같은 일을 하는 Python으로 |
 | `guide` | --force --help --install --path --project | Claude(AI)용 모형 작업 안내 · Claude Code 스킬 초안 |
+| `serve` | --help --stdio --who | 작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1) |
+| `lectern` | --help | Lectern에 등록 — 사이드바에 Equion 탭(install · uninstall · status) |

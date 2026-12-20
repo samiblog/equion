@@ -163,10 +163,13 @@ Equion Desk 개발 계획(`DESK_DEVPLAN.md`)의 단계 E. 끝나면 Desk 없이�
 - [x] F2 파일 중심 명령줄 (2026-12-20) — `equion 파일.equion 동작`(보기·자료·추정·모형·메모·분석 18가지, 동작 등록 `equion.workfile.actions`),
       `--json`·`--charts`, `show` 개요, 한 일 기록과 `log --script`, 등록부의 분석을 파일에(`an`·`--keep`), Claude용 안내·스킬, Lectern 작성 규칙의 md,
       `equion new 파일.equion`, `snapshot`
-- [ ] F3 작업 프로세스 규약 — `equion serve --stdio`, 요청 여덟 가지(hello·list·outline·catalog·view·run·new·check), Lectern 없이 규약 시험
-- [ ] F4 Lectern Equion 탭(Lectern 저장소) — 등록 읽기, 사이드바 탭·파일과 객체 목록, 메인 화면(개요·기능·폼·결과), 파일 감시, Claude에게 맡기기, 문서로 보내기
-- [ ] F5 설치와 등록 — `equion lectern install·uninstall`, 설치 파일(런타임 + equion + 등록), 다른 PC 점검
-- [ ] F6 문서와 출시 — 사용자 문서 개편(Lectern에서 Equion 쓰기 따라 하기), equion 0.10.0과 Lectern 판
+- [x] F3 작업 프로세스 규약 (2026-12-20) — `equion serve --stdio`, 요청 여덟 가지(hello·list·outline·catalog·view·run·new·check), 폴더 안 경로만,
+      본 판이 낡으면 conflict, Lectern 없이 규약 시험(`tests/test_serve.py`), 규약 문서 `reference/protocol.md`
+- [x] F4 Lectern Equion 탭 (2026-12-20, Lectern 0.131.0 — 그 저장소의 D249) — 등록 읽기, 사이드바 탭·파일과 객체 목록, 메인 화면(개요·기능·폼·결과),
+      파일 감시, Claude에게 맡기기, 문서로 보내기, 영어 화면, Lectern 사용설명서 7.9
+- [x] F5 설치와 등록 (2026-12-20) — `equion lectern install·status·uninstall`, 설치 파일 `installer/`(런타임 + equion + PATH + 등록, `smoke.py`).
+      다른 PC 점검은 출시 전에 사람이
+- [x] F6 문서와 출시 준비 (2026-12-20) — 사용설명서·따라하기·설치·명령줄 참조를 Equion 탭 기준으로, equion 0.10.0. 태그·릴리스는 사람이 정할 때
 
 ## 하지 않기로 한 것
 

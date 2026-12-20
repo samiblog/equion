@@ -38,11 +38,11 @@ Equion은 방정식 하나의 추정부터 비선형 연립방정식 모델의 �
 | [7. Claude와 함께](guide/07-with-claude.md) | Claude에게 맡기는 사람 — 부탁·확인·제안·되돌리기 |
 | [8. 막혔을 때](guide/08-troubleshooting.md) · [9. 자동으로 돌리기](guide/09-automation.md) | 누구나 · 운영·자동화 |
 
-## Lectern에서 — Equion 탭 (만드는 중)
+## Lectern에서 — Equion 탭
 
-화면으로 쓰는 길은 문서 앱 Lectern의 'Equion' 탭입니다(2026-12-20 방향 전환 — D68). Lectern 사이드바에서 `.equion` 파일을 고르고, 메인 화면에서
-기능을 골라 결과를 Lectern 문서 모양(표·차트)으로 봅니다. 오른쪽 터미널의 Claude가 같은 파일로 분석합니다. 계획은 [방향 전환 제안](LECTERN.md).
-독립 앱 Equion Desk는 그만두었습니다(0.2.0rc3에서 멈춤).
+화면으로 쓰는 길은 문서 앱 Lectern(0.131 이상)의 'Equion' 탭입니다(2026-12-20 방향 전환 — D68). `equion lectern install`로 한 번 등록하면 Lectern 사이드바에서
+`.equion` 파일을 고르고, 메인 화면에서 기능을 골라 결과를 Lectern 문서 모양(표·차트)으로 봅니다. 오른쪽 터미널의 Claude가 같은 파일로 분석합니다.
+사용법은 [사용설명서 7장](manual/README.md#7-lectern에서), 주고받는 규약은 [작업 프로세스 규약](reference/protocol.md). 독립 앱 Equion Desk는 그만두었습니다(0.2.0rc3에서 멈춤).
 
 ## 튜토리얼 — 차례로 배우기
 

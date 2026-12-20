@@ -110,7 +110,7 @@ $ equion run FLOWS/monthly.eqs -q --set scenarios=base --fail-on fallback --log 
 Equion은 아직 PyPI에 없으므로 저장소의 태그(또는 릴리스의 휠 파일)에서 설치합니다.
 
     # .github/workflows/equion.yml (줄임)
-    - run: pip install "equion @ git+https://github.com/samiblog/equion@v0.9.1"
+    - run: pip install "equion @ git+https://github.com/samiblog/equion@v0.10.0"
     - run: equion check FLOWS/monthly.eqs
     - run: equion check EQUATIONS/demand.txt
 

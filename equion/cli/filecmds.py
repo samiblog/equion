@@ -12,6 +12,7 @@ import json
 import os
 import sys
 
+from .ancmds import _esc                  # 도움말의 % 를 argparse 가 서식으로 읽지 않게 (충격 '+10%@…')
 from .errors import fail
 from .runner import EXIT_INPUT, EXIT_OK
 
@@ -27,26 +28,26 @@ def _parser(fname: str) -> argparse.ArgumentParser:
         if a.name == "an":
             _an_parser(sub, a, _Parser)
             continue
-        sp = sub.add_parser(a.name, help=f"{a.label} — {a.help}" + (" (파일을 고친다)" if a.changes else ""),
+        sp = sub.add_parser(a.name, help=_esc(f"{a.label} — {a.help}" + (" (파일을 고친다)" if a.changes else "")),
                             description=a.help + (f"\n\n예: {a.example}" if a.example else ""),
                             formatter_class=argparse.RawDescriptionHelpFormatter)
         for g in a.args:
-            kw = {"help": g.help, "metavar": g.metavar or g.name}
+            kw = {"help": _esc(g.help), "metavar": g.metavar or g.name}
             if g.nargs:
                 kw["nargs"] = g.nargs
             sp.add_argument(g.name, **kw)
         for o in a.options:
             flag = "--" + o.name.replace("_", "-")
             if o.type == "bool":
-                sp.add_argument(flag, dest=o.name, action="store_true", help=o.help)
+                sp.add_argument(flag, dest=o.name, action="store_true", help=_esc(o.help))
             elif o.type == "list":
-                sp.add_argument(flag, dest=o.name, action="append", default=[], metavar=o.metavar or "값", help=o.help)
+                sp.add_argument(flag, dest=o.name, action="append", default=[], metavar=o.metavar or "값", help=_esc(o.help))
             elif o.type == "choice":
-                sp.add_argument(flag, dest=o.name, choices=o.choices, default=o.default, help=o.help)
+                sp.add_argument(flag, dest=o.name, choices=o.choices, default=o.default, help=_esc(o.help))
             elif o.type == "int":
-                sp.add_argument(flag, dest=o.name, type=int, default=o.default, metavar=o.metavar or "N", help=o.help)
+                sp.add_argument(flag, dest=o.name, type=int, default=o.default, metavar=o.metavar or "N", help=_esc(o.help))
             else:
-                sp.add_argument(flag, dest=o.name, default=o.default, metavar=o.metavar or "값", help=o.help)
+                sp.add_argument(flag, dest=o.name, default=o.default, metavar=o.metavar or "값", help=_esc(o.help))
         sp.add_argument("--json", action="store_true", help="결과를 JSON으로")
         sp.add_argument("--charts", action="store_true", help="md에 차트(vega-lite) 블록을 넣는다(기본: 한 줄로 — Lectern에서 보인다)")
     return p
@@ -57,7 +58,7 @@ def _an_parser(sub, a, parser_class):
     from .. import registry as reg
     from ..workfile import actions as A
     from .ancmds import _add_option, _esc
-    sp = sub.add_parser("an", help=f"{a.label} — {a.help}", description=a.help + f"\n\n예: {a.example}",
+    sp = sub.add_parser("an", help=_esc(f"{a.label} — {a.help}"), description=a.help + f"\n\n예: {a.example}",
                         formatter_class=argparse.RawDescriptionHelpFormatter)
     asub = sp.add_subparsers(dest="analysis", metavar="분석", parser_class=parser_class)
     for name in A.file_analyses():

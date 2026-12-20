@@ -1227,6 +1227,31 @@ D41에서 "터미널은 어느 바탕에서나 어둡다"고 정했던 것을 �
   새 파일은 사람이 경로를 고를 때만. 원칙 5(코드를 실행하지 않음) — 등록된 실행 파일 하나를 정한 규약으로만 띄우는 예외(스킬 실행기 D99와 같은 종류).
 - **설치 파일**: Desk의 설치본 만들기(Python 런타임 + 잠긴 패키지 — D39)를 다시 써서 'Equion' 설치 파일 하나(런타임·equion·등록). Lectern이 없으면
   명령줄만 깔았다고 알린다.
+- **F3에서 정한 것(2026-12-20, 규약 판 1 — `equion/cli/serve.py`, `docs/reference/protocol.md`)**:
+  - 응답 `{"id", "ok", "result" | "error"·"kind", "seconds", "said"}` — Desk의 작업 프로세스(D41)와 같은 꼴. 오류 종류는 input · denied · conflict ·
+    busy · internal 다섯. 뜰 때 `ready` 한 줄(규약 판·equion 판), 끝은 입력 닫힘이나 `bye`. 진행 알림은 판 1에 넣지 않는다(파일 동작은 몇 초 안).
+  - 경로 검사는 Lectern의 `resolve_inside`와 같은 차례 — 글자로 먼저(드라이브 · `\\서버` · `..` · 점으로 시작하는 이름) 거른 뒤 실제 경로로
+    폴더 안인지, 그다음 Windows 숨김 · 시스템 속성. 동작의 경로 인자(`import`의 자료 파일)와 `new`의 자료 파일도 같다. 한 일에는 폴더 기준 상대 경로.
+  - `run`의 인자 · 선택지는 등록의 이름만 받고(모르는 이름은 input), 요청의 args도 함수 서명으로 먼저 거른다 — 계산 안에서 난 TypeError를
+    '모르는 인자'로 잘못 알리지 않게.
+  - `run`의 `revision`(폼을 채운 때 본 고친 차례): 다르면 conflict — 사람이 낡은 화면을 보고 고른 일을 터미널의 Claude가 고친 파일에 하지 않게.
+    주지 않으면 지금 파일에(명령줄과 같다).
+  - 규약 판은 요청 · 응답의 꼴이 바뀔 때만 올린다. 동작 · 분석이 늘어나는 것은 `catalog`로 전해진다 — equion을 올려도 대개 Lectern은 그대로.
+  - 고친 응답에는 새 `outline`을 함께 — 화면이 한 번 더 묻지 않고 목록을 다시 그린다.
+- **F4에서 정한 것(2026-12-20, Lectern 0.131.0 — 그 저장소의 D249)**: 탭은 사이드바 탭 줄의 **끝**(파일 · 최근 변경 · 검색 · 리서치 다음 — 처음 제안의
+  '폴더 위'는 Lectern의 탭 줄 모양에 맞췄다). 파일이나 객체를 누르면 문서 탭 하나에 Equion 화면(개요 · 묶음 단추 · 폼 · 결과와 같은 일을 할 명령 한 줄).
+  폼은 `catalog`의 인자 · 선택지에서 만들고 칸의 이름은 명령줄의 metavar(`label`), 새 파일 화면의 예제 목록도 `catalog`(`examples`)에서.
+  원격 모드의 Lectern에서는 탭을 보이지 않는다. 시험은 Lectern 저장소의 가짜 작업 프로세스 단위 시험과 실제 equion을 띄우는 화면 시험 둘.
+- **F5에서 정한 것(2026-12-20)**: `equion lectern install · status · uninstall`(`equion/cli/lectern.py`). 등록하는 실행 파일은 지금 도는 equion의 것을
+  먼저(같은 가상환경 — PATH의 다른 equion이 아니라), 쓰기 전에 `--version`으로 equion인지 본다. equion.exe가 없는 곳에서 `python -m equion`으로 돌면
+  `python.exe`와 정해진 인자 `-I -m equion`을 등록한다(Lectern이 받는 인자 꼴은 이 하나). **설치 파일**(`installer/` — Windows, Inno Setup):
+  python-build-standalone CPython 3.13 + `uv.lock`의 필수 의존성(해시 검사) + equion 휠, 사용자별 설치(관리자 권한 없음). 실행 파일은
+  `bin\equion.exe` 하나 — 런타임 pip의 distlib 실행기에 상대 경로 shebang(`<launcher_dir>\..\runtime\python.exe -I`)을 붙여 설치 폴더를 옮겨도
+  돌고, PowerShell · cmd · Git Bash(Claude Code)에서 모두 찾힌다(.cmd는 Git Bash가 찾지 못하고 공백 있는 경로에서 따옴표가 깨졌다). 설치하며 PATH에
+  bin 넣기와 Lectern 등록(둘 다 고르는 칸), 제거하면 PATH에서 빼고 그 설치의 등록만 지운다(`uninstall --if-under`). Lectern이 없으면 등록 파일만 미리
+  써 둔다(나중에 Lectern을 깔면 탭이 보인다 — 처음 계획의 '명령줄만 깔았다고 알림'보다 단순하다). 시험 `installer/smoke.py`(임시 폴더에 조용히 설치 →
+  예제 · 추정 · 작업 프로세스 → 제거, PATH는 처음 값과 견준다). 다른 PC 점검은 출시 전 사람이 한다.
+- **F6(2026-12-20)**: 사용설명서 7장(Lectern에서) · 따라하기 4장 · 설치 · 명령줄 참조(`lectern`) · README를 Equion 탭 기준으로 고치고 equion 0.10.0.
 
 ## D71. 예제 자료 '가상 나라' — 공개 통계를 조금씩 바꾼 분기·월·연 자료 (2026-12-20, 사용자 지시 "실제 경제 데이터를 아주 약간씩 변형해서 월별 분기별 연별 예제")
 

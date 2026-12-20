@@ -1166,9 +1166,9 @@ def catalog() -> List[dict]:
     """동작 목록(Lectern 폼·Claude용 안내) — 이름·이름표·묶음·고치는가·인자·선택지·도움말·예."""
     out = []
     for a in ACTIONS.values():
-        out.append({"name": a.name, "label": a.label, "group": a.group, "changes": a.changes, "help": a.help,
-                    "example": a.example,
-                    "args": [{"name": g.name, "help": g.help, "nargs": g.nargs, "kind": g.kind} for g in a.args],
+        out.append({"name": a.name, "label": a.label, "group": a.group, "changes": a.changes, "changes_if": a.changes_if,
+                    "help": a.help, "example": a.example,
+                    "args": [{"name": g.name, "label": g.metavar or g.name, "help": g.help, "nargs": g.nargs, "kind": g.kind} for g in a.args],
                     "options": [{"name": o.name, "type": o.type, "default": o.default, "choices": list(o.choices),
                                  "help": o.help} for o in a.options]})
     return out

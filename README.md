@@ -11,7 +11,7 @@
 **방향(2026-12-20)**: 인터페이스는 명령줄(주로 Claude 등 AI와의 대화로)과 문서 앱 Lectern의 'Equion' 탭 둘이고, 작업 단위는 `.equion` 파일 하나(JSON —
 EViews 워크파일처럼 자료·식·모형·결과를 한 파일에)입니다. 만드는 중 — [방향 전환 제안](docs/LECTERN.md). 독립 데스크톱 앱 Equion Desk는 그만두었습니다(0.2.0rc3에서 멈춤).
 
-- 버전: Equion **0.9.1** (2026-11-13)
+- 버전: Equion **0.10.0** (2026-12-20)
 - 스택: Python 3.12+ · numpy · pandas · scipy · openpyxl · tomlkit (회귀·검정은 자체 구현, 그래프는 내장 plotly.js)
 - 라이선스: [MIT](LICENSE)
 - **문서: [docs/README.md](docs/README.md)** — 설치 · [30분 첫 모델](docs/start/first-model.md) · 튜토리얼 9편 · 레시피 · 해설 · 참조 ·
@@ -51,7 +51,7 @@ EViews 워크파일처럼 자료·식·모형·결과를 한 파일에)입니다
   분석(`an`) · 노트 · 보고서는 새 기록으로 바꿔 낍니다. 이정표(`milestone`)로 확정한 때를 남기고, 묶어 보내기(`bundle`)로 다른 PC에 옮깁니다.
 - **Equion 스크립트(`.eqs`)**: 한 줄에 `equion` 명령 하나 — 매개변수·`expect` 검사·실행 기록, `equion run --replay run:…`로 그때 그대로 다시 돌려
   숫자를 견줍니다. Claude Code가 먼저 읽는 안내(`equion guide`)와 스킬 초안도 들어 있습니다.
-- **Lectern 추가 기능(만드는 중)**: Lectern 사이드바의 'Equion' 탭에서 `.equion` 파일을 고르고 기능을 골라 결과를 Lectern 문서 모양으로 — 오른쪽 터미널의 Claude가 같은 파일로 분석합니다.
+- **Lectern 추가 기능**: `equion lectern install`로 등록하면 Lectern(0.131 이상) 사이드바의 'Equion' 탭에서 `.equion` 파일을 고르고 기능을 골라 결과를 Lectern 문서 모양으로 — 오른쪽 터미널의 Claude가 같은 파일로 분석합니다.
 
 ## 설치
 

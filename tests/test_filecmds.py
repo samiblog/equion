@@ -166,6 +166,15 @@ def _main(tmp):
     check("C4 동작 없이 부르면 개요(show)", code == 0 and out.startswith("# toy.equion"))
     code, out, _ = run([f, "--help"])
     check("C5 --help — 동작과 예시", code == 0 and "est" in out and "예:" in out)
+    bad = []
+    for a in A.actions():   # 도움말의 % (충격 '+10%@…')를 argparse 가 서식으로 읽다 죽은 적이 있다
+        try:
+            hc, hout, herr = run([f, a.name, "--help"])
+        except Exception as e:   # noqa: BLE001
+            hc, hout, herr = -1, "", repr(e)
+        if hc != 0 or a.name not in hout:
+            bad.append(f"{a.name}: {hc} {herr[-120:]}")
+    check(f"C5b 동작마다 --help ({len(A.actions())}개)", not bad, " | ".join(bad))
     check("C6 보기는 파일을 바꾸지 않는다(바이트 그대로)", open(f, "rb").read() == before)
 
     print("\n== D. 고치기 ==")

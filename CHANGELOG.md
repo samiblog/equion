@@ -3,10 +3,10 @@
 Equion의 판별 변경 기록. 새것이 위에 있습니다. 설계 결정은 [`docs/DECISIONS.md`](docs/DECISIONS.md)(D-번호), 검증은
 [`docs/explain/validation.md`](docs/explain/validation.md), 계획은 [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
-## 미공개
+## 0.10.0 — 2026-12-20
 
 방향을 바꿨다(D68~D70, 2026-12-20): 인터페이스는 명령줄(주로 AI와의 대화로)과 Lectern 추가 기능(Equion 탭) 둘, 작업 단위는 `.equion` 파일 하나.
-계획은 [`docs/LECTERN.md`](docs/LECTERN.md).
+계획은 [`docs/LECTERN.md`](docs/LECTERN.md). Lectern 쪽은 Lectern 0.131.0(그 저장소의 D249)과 함께 쓴다.
 
 ### 새 기능
 - **`.equion` 파일**(D69): 한 분석(자료 · 식과 추정 결과 · 모형 · 시나리오 · 풀이 결과 · 그래프 · 표 · 메모 · 한 일)을 JSON 글 파일 하나에.
@@ -28,6 +28,18 @@ Equion의 판별 변경 기록. 새것이 위에 있습니다. 설계 결정은 
   미국 연방 정부 기관의 공개 통계를 단위를 바꾸고 작은 잡음을 더해 만든 가상 자료 — 흐름 · 위기 · 계절성은 실제와 닮았고 숫자는 다르다. 세 주기가
   서로 맞고(월 → 분기 → 연 평균) 국민소득 항등식이 맞는다. 출처는 `THIRD-PARTY-NOTICES.md`, 만드는 코드 `equion/datasets/_make_macro.py`.
 - `equion new 파일.equion --example 이름` — 예제 자료(설명 · 단위 포함)로 새 파일.
+- **작업 프로세스 `equion serve --stdio 폴더`**(D70 F3): Lectern의 Equion 탭이 띄워 두고 JSON 한 줄씩 주고받는 규약 판 1 — 요청 여덟 가지
+  (`hello` · `list` · `outline` · `catalog` · `view` · `run` · `new` · `check`)와 `bye`. 경로는 폴더 안의 상대 경로만(밖 · 숨김 · 드라이브 ·
+  `\\서버` 경로 · 폴더 밖을 가리키는 링크는 거절), 동작은 파일 명령의 등록 그대로, Python 단계는 돌리지 않는다. `run`에 폼을 채운 때의 고친 차례를
+  주면 그사이 터미널이 고친 파일에는 아무것도 하지 않고 `conflict`로 알린다. 규약은 [작업 프로세스 규약](docs/reference/protocol.md).
+- **Lectern에 등록 `equion lectern install · status · uninstall`**(D70 F5): Lectern 설정 폴더(`%APPDATA%\\Lectern\\addons\\equion.json`)에
+  이 equion 실행 파일의 전체 경로 · 판 · 규약 판을 적는다 — Lectern(0.131 이상)을 다시 켜면 사이드바에 Equion 탭이 생기고 그 탭이 이 실행 파일을
+  작업 프로세스로 띄운다. 등록 전에 `--version`으로 equion인지 본다(아니면 3). `status`는 등록한 판 · 규약 판이 이 equion과 맞는지.
+- **Windows 설치 파일**(`installer/` — `build.py`로 만들고 `smoke.py`로 시험): Python 런타임까지 묶은 사용자별 설치(관리자 권한 없음).
+  `bin\\equion.exe` 하나를 PATH에 넣고(PowerShell · cmd · Git Bash) Lectern에 등록한다(고르는 칸). 제거하면 PATH와 그 설치의 등록을 지운다.
+- `equion lectern install`은 equion.exe가 없는 곳에서 `python -m equion`으로 돌면 `python.exe`와 정해진 인자 `-I -m equion`을 등록한다.
+  `equion lectern uninstall --if-under 폴더` — 등록한 실행 파일이 그 폴더 안의 것일 때만 지운다.
+- 작업 프로세스의 `catalog`에 예제 자료 목록(`examples` — Lectern의 새 파일 폼)과 인자마다 화면에 보일 이름(`label` — 명령줄의 metavar)이 더해졌다.
 - **사용설명서**(`docs/manual/`)와 **따라하기**(`docs/follow/` — 분기 거시 모형 · 월 물가와 실업 · 연 공적분과 전망 · Claude와 대화) — 명령을 실제로 돌린 출력.
 - 추정 결과 md에 실제로 쓴 표본(결측 · 시차로 줄어든 뒤 — 전: 정한 구간이나 '처음~끝')과 강건 표준오차(`HAC(시차 4)` 등)를 적는다(`--json`의 `sample` · `cov`).
 - `forecast(…, exog_fill="growth")`에서 0 · 음수가 있어 증가율로 늘릴 수 없는 외생변수(통계 불일치처럼)는 마지막 값으로 채우고 결과의
@@ -43,6 +55,7 @@ Equion의 판별 변경 기록. 새것이 위에 있습니다. 설계 결정은 
 - 분석 'VAR'의 결과 줄 'Granger 5% 유의'가 p값 행렬을 읽지 못해 늘 '없음'이던 것을 고쳤다(전: 유의한 쌍이 있어도 '없음').
 - 파일 명령의 분석 결과 md: 두 층 열의 표(VAR 계수)는 식마다 표 하나로 나누고, 뜻 없는 번호 색인(0, 1, 2 …)은 보이지 않는다.
 - 문서 도구(`build_docs.py`)가 출력에 코드 울타리(```)가 들면 더 긴 울타리(````)로 싼다.
+- 파일 명령의 `scenario --help`가 도움말 속 `%`(충격 `G=+10%@…`)를 서식으로 읽다 죽던 것을 고쳤다 — 동작마다 `--help`를 시험한다.
 - 객체 이름 오류 글에 쓸 수 있는 글자를 적었다. 프로젝트 분석 '식 진단'의 '알아서 한 것'은 파일에서 돌 때 '파일의 식을 지금 자료로 다시 추정해 진단'.
 - **Equion Desk를 그만둔다**(D68): `0.2.0rc3`에서 멈추고 정식판은 내지 않는다. 저장소에서 `desk/` 패키지(uv workspace)·Desk 사용설명서(`docs/desk/`)·
   CI의 Desk 작업 셋을 걷었다 — 코드와 설명서는 태그 `desk-v0.2.0rc3`에 있고, 기획 자료는 `docs/archive/`로 옮겼다.

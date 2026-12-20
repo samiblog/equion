@@ -308,6 +308,7 @@ print("\n".join(eqn.help.guide_text().splitlines()[4:19]))
 ```text
 - **`.equion` 파일 하나** — 사람과 이야기하며 하는 분석의 기본. 자료·식·모형·시나리오·결과·메모·한 일이 JSON 글 파일 하나에 든다.
   명령은 `equion 파일.equion 동작 …`(2절). 사람은 같은 파일을 Lectern의 Equion 탭에서 본다 — 둘이 같은 파일을 함께 고쳐도 꼬이지 않는다.
+  사람이 Equion 탭이 안 보인다고 하면 `equion lectern status`로 등록을 보고, 없으면 `equion lectern install`(그 뒤 Lectern을 다시 켠다).
 - **프로젝트 폴더(`equion.toml`)** — 큰 모형의 정기 운영(자료 회차·블록·채택·월간 스크립트). 명령은 `equion est`·`hs`·`sim`·`an` …(3절부터),
   기록은 `work/`. 지금 상태를 파일 하나로 보내려면 `equion snapshot 파일.equion`.
 
@@ -320,7 +321,6 @@ print("\n".join(eqn.help.guide_text().splitlines()[4:19]))
    사람이 Lectern에서 그 기록을 연다. 같은 계산을 Python으로 따로 하지 않는다. 꼭 Python이면 `eqn.project(".")`의 메서드 — `p.est`·`p.sim`·`p.an`은
    명령과 같은 기록을 남기지만 `p.hs("main")`은 풀기만 한다(기록 `hs:`는 `p.hs("main", record=True)`).
 2. **결론에는 근거 기록의 이름을 붙인다.** "c5가 가장 낫다(근거 `est:cons_c5` · `hs:hs_0009`)" — 파일이면 파일·객체 이름과 고친 차례
-   ("`소비.equion`의 `eq_cn`, revision 7"). 이름 없는 수치를 말하지 않는다.
 ```
 
 Claude Code 스킬 초안도 들어 있습니다(`equion guide skill`). 쓰려면 사람이 시킬 때 `equion guide skill --install user`(모든 프로젝트) 또는

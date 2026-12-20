@@ -55,6 +55,8 @@ Equion — 방정식 추정·연립 모델 풀이: 스크립트 실행·검사·
     report     보고서 — 결과만 보내기(명령 블록 없이) · 검사 · 새 기록으로 바꾸기
     script     스크립트(.eqs) — 작업 기록으로 초안 · 같은 일을 하는 Python으로
     guide      Claude(AI)용 모형 작업 안내 · Claude Code 스킬 초안
+    serve      작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1)
+    lectern    Lectern에 등록 — 사이드바에 Equion 탭(install · uninstall · status)
 
 옵션:
   -h, --help   도움말을 보이고 끝낸다
@@ -919,12 +921,65 @@ Equion 프로젝트에서 일하는 Claude가 먼저 읽는 안내(규칙·프�
   --force               (--install) 다른 내용의 스킬이 있어도 덮는다
 ```
 
+## 작업 프로세스 — serve
+
+Lectern 의 Equion 탭이 띄워 두는 작업 프로세스입니다. 표준 입출력으로 JSON 한 줄씩 요청을 받아 폴더 안의 `.equion` 파일을 읽고 고칩니다.
+사람이 직접 칠 일은 드뭅니다 — 주고받는 꼴과 요청 여덟 가지는 [작업 프로세스 규약](protocol.md).
+
+```python
+helptext("serve", "--help")
+```
+<!-- out -->
+```text
+사용법: equion serve [-h] [--stdio] [--who {lectern,terminal,claude}] [폴더]
+
+표준 입출력으로 JSON 한 줄씩 요청을 받아 .equion 파일을 읽고 고치는 작업 프로세스(D70). Lectern의 Equion 탭이 띄워 둔다 — 사람이 직접 칠 일은 드물다. 규약:
+docs/reference/protocol.md
+
+인자:
+  폴더                    프로젝트 폴더(기본: 지금 폴더) — 경로는 모두 이 안만
+
+옵션:
+  -h, --help            도움말을 보이고 끝낸다
+  --stdio               표준 입출력으로(지금은 이것만)
+  --who {lectern,terminal,claude}
+                        한 일 기록의 '누가'(기본 lectern)
+```
+
+## Lectern에 등록 — lectern
+
+설치된 Lectern 의 설정 폴더에 이 equion 을 등록합니다. Lectern 을 다시 켜면 사이드바에 Equion 탭이 보이고, 그 탭이 등록한 실행 파일을
+작업 프로세스(`serve`)로 띄웁니다. 등록 파일은 Lectern 설정 폴더의 `addons\equion.json` 하나 — 이름·탭 이름·실행 파일의 전체 경로·판·규약 판.
+등록하기 전에 실행 파일을 `--version` 으로 불러 equion 인지 봅니다. 설정 폴더는 Lectern 과 같은 규칙(`LECTERN_CONFIG_DIR` → `%APPDATA%\Lectern`).
+
+```python
+helptext("lectern", "install", "--help")
+```
+<!-- out -->
+```text
+사용법: equion lectern install [-h] [--exe 경로] [--tab 이름] [--no-check] [--json]
+
+옵션:
+  -h, --help  도움말을 보이고 끝낸다
+  --exe 경로    등록할 equion 실행 파일(기본: 지금 도는 equion의 것)
+  --tab 이름    탭 이름(기본 Equion, 20자까지)
+  --no-check  실행 파일을 --version 으로 확인하지 않는다
+  --json      결과를 JSON으로
+```
+
+| 할 일 | 하는 일 | 종료 코드 |
+|---|---|---|
+| `install` | 등록(있으면 바꾼다) — `--exe` 로 다른 실행 파일, `--tab` 으로 탭 이름 | 0 · 실행 파일이 없거나 equion 이 아니면 3 |
+| `status` | 등록되어 있는지, 등록한 판·규약 판이 이 equion 과 맞는지 | 0 |
+| `uninstall` | 등록 파일만 지운다 (`.equion` 파일은 그대로, 없으면 '없습니다'). `--if-under 폴더`면 등록한 실행 파일이 그 폴더 안의 것일 때만(설치 파일의 제거가 쓴다) | 0 |
+
 ## 환경변수
 
 | 이름 | 뜻 |
 |---|---|
 | `EQUION_PARAMS` | 스크립트 매개변수 JSON(`--set`이 그 위에 덮는다). 옛 이름 `MACROMODEL_PARAMS`도 읽는다 |
 | `EQUION_THREADS` | `--threads`가 다시 실행할 때 쓴다(직접 둘 필요 없음) |
+| `LECTERN_CONFIG_DIR` | `equion lectern` 이 쓰고 읽는 Lectern 설정 폴더(Lectern 의 시험용 변수와 같다) — 없으면 `%APPDATA%\Lectern` |
 | `EQUION_WHO` | 작업 기록·바뀜 기록의 '누가'(`lectern`·`script` …) — 없으면 Claude Code 안(`CLAUDECODE`)은 `claude`, 명령줄은 `terminal`. 스크립트의 단계는 `script` |
 | `EQUION_RUN` | 스크립트 실행 안에서 만든 기록·바뀜 기록에 그 실행 이름(`run:…`)을 적는다(스크립트가 정한다) |
 | `EQUION_NO_ASK` | `1`이면 묻지 않는다(`data build --inbox ask`가 `auto`처럼 — 재연이 쓴다). `CI`가 있어도 묻지 않는다 |

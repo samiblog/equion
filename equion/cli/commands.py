@@ -343,7 +343,37 @@ def build_parser() -> argparse.ArgumentParser:
                     help="(skill) 스킬 폴더에 쓴다 — user: ~/.claude/skills/equion/ · project: <프로젝트>/.claude/skills/equion/")
     gd.add_argument("--project", "-p", default=".", metavar="폴더", help="(--install project) 프로젝트 폴더")
     gd.add_argument("--force", action="store_true", help="(--install) 다른 내용의 스킬이 있어도 덮는다")
+    sv = sub.add_parser("serve", help="작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1)",
+                        description="표준 입출력으로 JSON 한 줄씩 요청을 받아 .equion 파일을 읽고 고치는 작업 프로세스(D70). "
+                                    "Lectern의 Equion 탭이 띄워 둔다 — 사람이 직접 칠 일은 드물다. 규약: docs/reference/protocol.md")
+    sv.add_argument("folder", nargs="?", default=".", metavar="폴더", help="프로젝트 폴더(기본: 지금 폴더) — 경로는 모두 이 안만")
+    sv.add_argument("--stdio", action="store_true", help="표준 입출력으로(지금은 이것만)")
+    sv.add_argument("--who", default="lectern", choices=("lectern", "terminal", "claude"),
+                    help="한 일 기록의 '누가'(기본 lectern)")
+
+    lc = sub.add_parser("lectern", help="Lectern에 등록 — 사이드바에 Equion 탭(install · uninstall · status)",
+                        description="설치된 Lectern의 설정 폴더(%APPDATA%\\Lectern\\addons\\equion.json)에 이 equion을 등록한다. "
+                                    "Lectern을 다시 켜면 사이드바에 Equion 탭이 보이고, 그 탭이 이 equion을 작업 프로세스로 띄운다.")
+    lsub = lc.add_subparsers(dest="lectern_action", metavar="할 일", parser_class=type(p))
+    lsub.required = True
+    li = lsub.add_parser("install", help="등록(있으면 바꾼다)")
+    li.add_argument("--exe", metavar="경로", help="등록할 equion 실행 파일(기본: 지금 도는 equion의 것)")
+    li.add_argument("--tab", default="Equion", metavar="이름", help="탭 이름(기본 Equion, 20자까지)")
+    li.add_argument("--no-check", action="store_true", help="실행 파일을 --version 으로 확인하지 않는다")
+    lu = lsub.add_parser("uninstall", help="등록을 지운다(.equion 파일은 그대로)")
+    lu.add_argument("--if-under", metavar="폴더", help="등록한 실행 파일이 이 폴더 안의 것일 때만 지운다(설치 파일의 제거가 쓴다)")
+    lsub.add_parser("status", help="등록 상태 — 이 equion과 맞는지")
+    for sp in (li, *[lsub.choices[n] for n in ("uninstall", "status")]):
+        sp.add_argument("--json", action="store_true", help="결과를 JSON으로")
     return p
+
+
+def cmd_serve(args) -> int:
+    if not args.stdio:
+        fail("serve는 --stdio로만 띄웁니다: equion serve --stdio 폴더")
+        return EXIT_INPUT
+    from .serve import serve_stdio
+    return serve_stdio(args.folder, who=args.who)
 
 
 # ---------------------------------------------------------------------------
@@ -1227,6 +1257,11 @@ def _main(argv) -> int:
             return cmd_new(args)
         if args.command == "guide":
             return cmd_guide(args)
+        if args.command == "serve":
+            return cmd_serve(args)
+        if args.command == "lectern":
+            from .lectern import cmd_lectern
+            return cmd_lectern(args)
         if args.command == "convert":
             return cmd_convert(args)
         if args.command == "snapshot":

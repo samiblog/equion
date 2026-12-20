@@ -34,3 +34,6 @@ GIT_가이드.md
 
 # 그만둔 Equion Desk(D68)의 로컬 빌드 찌꺼기(설치 파일·런타임) — 저장소에는 없다. 필요 없으면 지워도 된다
 desk/
+
+# 설치 파일 만들기의 결과(런타임·설치 파일) — installer/build.py
+installer/dist/

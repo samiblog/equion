@@ -5,7 +5,7 @@ assemble them into a (non-linear) simultaneous system, solve it period by period
 forecasts and scenarios, and analyse the results. Equations are plain text in a compact time-series notation, and
 the engine is built to accept equation sets that change often — the model is an input, not code.
 
-- Version **0.9.1** (2026-11-13) · Python 3.12+ · numpy · pandas · scipy · openpyxl · tomlkit · [MIT licence](LICENSE)
+- Version **0.10.0** (2026-12-20) · Python 3.12+ · numpy · pandas · scipy · openpyxl · tomlkit · [MIT licence](LICENSE)
 - Use it as a **library** (`import equion as eqn`), from the **command line** (`equion run script.py`), or as a
   **project** — a folder with `equion.toml`, equation blocks, data vintages and a record of every computation, driven by
   commands such as `equion est`, `equion hs` and `equion sim`.
@@ -96,7 +96,7 @@ with size limits — equation text can never execute code.
 | Command line | `equion run` (report folder, exit codes 0/1/2/3, `--set`, `--smpl`, `--fail-on`, `--watch`, `--redact`), `check`, `info`, `new`, `convert` |
 | Projects | `equion.toml` with blocks and models (`assemble`); data definitions and vintages built from raw files (`data build · diff · inbox`); work commands that leave a record each — `est` (candidates and criteria), `adopt`, `compare`, `hs` (swap, before/after, replay), `sim` (assumptions, add factors, scenarios); analyses, notes and reports that are refreshed from new records; history of definition changes with revert; milestones and bundles (zip) for moving a project |
 | Scripts | `.eqs` scripts — one `equion` command per line, parameters, `expect` checks — with a run record; `equion run --replay run:…` re-runs a past run on a copy and compares the numbers; `script export --py` |
-| Lectern add-on (in progress) | an 'Equion' tab in Lectern: pick a `.equion` file, run a function, read the result as a Lectern document; Claude in the terminal works on the same file |
+| Lectern add-on | `equion lectern install` registers it; an 'Equion' tab in Lectern (0.131 or later): pick a `.equion` file, run a function, read the result as a Lectern document; Claude in the terminal works on the same file |
 
 Estimation and solving share one intermediate representation of every equation, so "the residual of the compiled
 model on actual data equals the estimation residual" holds by construction — this is checked in the test suite.

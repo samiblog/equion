@@ -27,7 +27,7 @@ equion("--version")
 ```
 <!-- out -->
 ```text
-equion 0.9.1
+equion 0.10.0
 (종료 코드 0)
 ```
 
@@ -222,8 +222,8 @@ print(sorted(os.listdir("my_project")))
 스크립트: scripts/toy_forecast.py
 상태: ok
 종료 코드: 0
-시작: 2026-11-13T05:22:38
-소요(초): 0.131
+시작: 2026-12-20T22:18:42
+소요(초): 0.146
 매개변수:
   g_up: 10.0
   start: 1975Q1
@@ -237,7 +237,7 @@ print(sorted(os.listdir("my_project")))
   failed: 0
 출력 수: 4
 입력 파일: equion\datasets\toy_q.csv
-버전: 0.9.1
+버전: 0.10.0
 (종료 코드 0)
 새 프로젝트 my_project:
   README.md

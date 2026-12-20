@@ -96,23 +96,23 @@ print(p.note_check("notes/core.md").text())
 ```
 <!-- out -->
 ```text
-[note_prj] 자료 회차 d2026-11a를 만들었습니다
-[note_prj] 지금 자료 회차: d2026-11a
+[note_prj] 자료 회차 d2026-12a를 만들었습니다
+[note_prj] 지금 자료 회차: d2026-12a
 [note run] notes/core.md: 블록 2
    1 equion 실행     an:unitroot_0001
    2 equion 실행     an:coint_0001
   바뀜 기록  h0003
-<!-- equion:out an:unitroot_0001 · 2026-11-13T05:22:30 · d2026-11a {"records": ["an:unitroot_0001"], "h": "3c615f051035", "v": "d2026-11a"} -->
+<!-- equion:out an:unitroot_0001 · 2026-12-20T22:16:25 · d2026-12a {"records": ["an:unitroot_0001"], "h": "05043384ec6c", "v": "d2026-12a"} -->
 **단위근 — 묶음 core(Y · CN · I)**
 
 | 항목 | 값 |
 |---|---|
 | 기록 | `an:unitroot_0001` |
 | 명령 | `equion an unitroot core --trend ct` |
-| 자료 | data:d2026-11a |
+| 자료 | data:d2026-12a |
 | 표본 | 1970Q1~2019Q4 |
-| 누가 · 언제 | Python · 2026-11-13T05:22:29 |
-| equion | 0.9.1 |
+| 누가 · 언제 | Python · 2026-12-20T22:16:25 |
+| equion | 0.10.0 |
 
 **단위근 검정**
 
