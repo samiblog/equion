@@ -299,7 +299,7 @@ p.blocks, p.models
 <!-- skip -->
 ```python
 eqn.datasets.names()
-# ['klein_like', 'toy_a', 'toy_m', 'toy_q']
+# ['klein_like', 'macro_a', 'macro_m', 'macro_q', 'toy_a', 'toy_m', 'toy_q']
 ```
 
 ### eqn.datasets.path
@@ -348,7 +348,7 @@ print(text.splitlines()[0])
 
 **매개변수**
 
-- `name`: 'toy_q'(분기 거시 모형) · 'toy_a'(같은 경제의 연간) · 'toy_m'(월간 지표) · 'klein_like'(Klein 구조 가상 자료)
+- `name`: 'toy_q'(분기 거시 모형) · 'toy_a'(같은 경제의 연간) · 'toy_m'(월간 지표) · 'klein_like'(Klein 구조 가상 자료) · 'macro_q'·'macro_m'·'macro_a'(가상 나라 — 공개 통계를 조금씩 바꾼 분기·월·연 자료)
 **돌려주는 것**
 
 Workfile — 이름은 자료 이름.  
@@ -1998,7 +1998,7 @@ round(wf.elem("Y_0", "2019Q4"), 1)
 **매개변수**
 
 - `start, end`: 전망 구간
-- `exog_fill`: 비어 있는 외생을 채울 규칙 'last' · 'growth' · 'trend'(None이면 채우지 않음 — 비었으면 오류로 알려 준다)
+- `exog_fill`: 비어 있는 외생을 채울 규칙 'last' · 'growth' · 'trend'(None이면 채우지 않음 — 비었으면 오류로 알려 준다). 'growth'로 늘릴 수 없는 시리즈(최근 값에 0·음수가 있거나 관측이 하나 — 통계 불일치처럼)는 마지막 값으로 채우고 결과의 fill_fallback(시리즈 이름 목록)에 남긴다
 - `mode, scenario, **opts`: solve와 같다
 
 **오류**
@@ -6177,7 +6177,7 @@ type(eng).__name__, sorted(eng.get_endogenous_variables())
 | `info` | --all --freq --help --json | 데이터·워크파일·방정식 파일·보고서 폴더 요약(경로 없으면 실행 환경) |
 | `convert` | --allow-pickle --help --name | 옛 저장 형식(.eqw·.mmw·.wt·레거시 pickle)과 데이터 파일을 .equion 파일로 |
 | `snapshot` | --force --help --json --model --project --title | 프로젝트 폴더의 지금 상태(자료 회차·모형)를 .equion 파일 하나로 |
-| `new` | --bare --data --end --force --freq --help --json --start --template --title | 새 .equion 파일 · 새 프로젝트 폴더(예시 데이터·방정식·스크립트) |
+| `new` | --bare --data --end --example --force --freq --help --json --start --template --title | 새 .equion 파일 · 새 프로젝트 폴더(예시 데이터·방정식·스크립트) |
 | `assemble` | --help --json --project | 프로젝트의 모형을 조립해 검사한다(계산 없이 — 내생·외생·겹친 목표·모르는 변수) |
 | `model` | --help | 프로젝트의 모형 정의 — equion.toml의 [model.이름]을 더하거나 고친다 |
 | `block` | --help | 프로젝트의 블록 — equion.toml의 [block]에 블록(방정식 파일 하나)을 더하거나 고친다 |

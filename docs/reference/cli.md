@@ -306,8 +306,8 @@ helptext("convert", "--help")
 ```
 <!-- out -->
 ```text
-사용법: equion new [-h] [--data 파일] [--freq {Q,M,A}] [--start 기간] [--end 기간] [--title 글] [--json]
-                [--template {script,project,desk}] [--bare] [--force]
+사용법: equion new [-h] [--data 파일] [--example 이름] [--freq {Q,M,A}] [--start 기간] [--end 기간] [--title 글]
+                [--json] [--template {script,project,desk}] [--bare] [--force]
                 path
 
 인자:
@@ -316,6 +316,8 @@ helptext("convert", "--help")
 옵션:
   -h, --help            도움말을 보이고 끝낸다
   --data 파일             (.equion) 자료 파일(xlsx·csv)에서 — 첫 열이 시점
+  --example 이름          (.equion) 예제 자료에서(설명·단위 포함) — macro_q·macro_m·macro_a(가상 나라) · toy_q·toy_a·toy_m ·
+                        klein_like
   --freq {Q,M,A}        (.equion) 자료 없이 만들 때 주기(또는 자료 주기를 직접)
   --start 기간            (.equion) 자료 없이 만들 때 처음 기간
   --end 기간              (.equion) 자료 없이 만들 때 끝 기간

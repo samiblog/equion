@@ -137,6 +137,7 @@ def build_parser() -> argparse.ArgumentParser:
     n = sub.add_parser("new", help="새 .equion 파일 · 새 프로젝트 폴더(예시 데이터·방정식·스크립트)")
     n.add_argument("path", help="만들 .equion 파일(파일.equion) 또는 폴더")
     n.add_argument("--data", metavar="파일", help="(.equion) 자료 파일(xlsx·csv)에서 — 첫 열이 시점")
+    n.add_argument("--example", metavar="이름", help="(.equion) 예제 자료에서(설명·단위 포함) — macro_q·macro_m·macro_a(가상 나라) · toy_q·toy_a·toy_m · klein_like")
     n.add_argument("--freq", choices=("Q", "M", "A"), help="(.equion) 자료 없이 만들 때 주기(또는 자료 주기를 직접)")
     n.add_argument("--start", metavar="기간", help="(.equion) 자료 없이 만들 때 처음 기간")
     n.add_argument("--end", metavar="기간", help="(.equion) 자료 없이 만들 때 끝 기간")
@@ -692,8 +693,8 @@ def cmd_new(args) -> int:
             return EXIT_INPUT
         from .filecmds import cmd_new_file
         return cmd_new_file(args)
-    if any(getattr(args, k) for k in ("data", "freq", "start", "end", "title")):
-        fail("--data·--freq·--start·--end·--title은 .equion 파일을 만들 때 씁니다(예: equion new 분석.equion --data 자료.csv)")
+    if any(getattr(args, k) for k in ("data", "example", "freq", "start", "end", "title")):
+        fail("--data·--example·--freq·--start·--end·--title은 .equion 파일을 만들 때 씁니다(예: equion new 분석.equion --data 자료.csv)")
         return EXIT_INPUT
     args.template = args.template or "script"
     from .new import create_project

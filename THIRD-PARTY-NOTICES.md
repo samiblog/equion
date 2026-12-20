@@ -87,6 +87,21 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
+## 가상 나라 예제 자료 — `equion/datasets/macro_q.csv` · `macro_m.csv` · `macro_a.csv`
+
+미국 연방 정부 기관이 낸 공개 통계(미국 정부 저작물 — 공공 영역)를 FRED(Federal Reserve Economic Data, Federal Reserve Bank of St. Louis,
+<https://fred.stlouisfed.org/>)에서 2026-12-20에 받아, 단위를 바꾸고 값에 작은 잡음을 더해 만든 **가상 자료**입니다(`equion/datasets/_make_macro.py`, D71).
+값이 바뀌었으므로 원래 통계가 아니며, 원자료 기관이 이 자료를 만들거나 보증하지 않습니다. 받은 원자료는 배포하지 않습니다.
+
+| FRED ID | 기관 | 원래 시리즈 |
+|---|---|---|
+| GDPC1 · PCECC96 · GPDIC1 · GCEC1 · EXPGSC1 · IMPGSC1 | U.S. Bureau of Economic Analysis | Real GDP and components (chained dollars, SAAR) |
+| GDPDEF · POPTHM | U.S. Bureau of Economic Analysis | GDP implicit price deflator · Population |
+| CPIAUCSL · CPILFENS · UNRATE · UNRATENSA · LNU02000000 | U.S. Bureau of Labor Statistics | CPI (SA) · Core CPI (NSA) · Unemployment rate (SA · NSA) · Employment level (NSA) |
+| FEDFUNDS · GS10 · M2SL · IPGMFN | Board of Governors of the Federal Reserve System | Federal funds rate · 10-year Treasury · M2 · Manufacturing production (NSA) |
+| MCOILWTICO | U.S. Energy Information Administration | WTI crude oil price |
+| HOUSTNSA · RSAFSNA | U.S. Census Bureau | Housing starts (NSA) · Retail sales (NSA) |
+
 ## 시험 기준값 — `tests/fixtures/stats_reference.json`
 
 자체 구현을 검증하려고 statsmodels로 한 번 계산해 고정한 결과값입니다(`tests/fixtures/make_stats_reference.py`).

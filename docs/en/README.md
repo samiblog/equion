@@ -73,7 +73,7 @@ print(eqn.datasets.names())
 ```
 <!-- out -->
 ```text
-['klein_like', 'toy_a', 'toy_m', 'toy_q']
+['klein_like', 'macro_a', 'macro_m', 'macro_q', 'toy_a', 'toy_m', 'toy_q']
 ```
 
 The real Klein Model I data are not bundled because their terms of use are unclear; if you have a copy, open it with

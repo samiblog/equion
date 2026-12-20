@@ -73,6 +73,7 @@
 
 ```bash
 equion new 소비.equion --data toy_q.csv --title "소비함수"     # 새 파일(자료 파일에서) · 빈 파일은 --freq Q --start 2000Q1 --end 2030Q4
+equion new 연습.equion --example macro_q                      # 예제 자료로(가상 나라 — macro_q·macro_m·macro_a, 실제 통계 아님)
 equion 소비.equion show                                        # 개요 — 시리즈·객체·낡은 결과·최근에 한 일 · show 이름 — 시리즈·객체 하나
 equion 소비.equion an unitroot CN Y --trend ct                 # 분석 — 파일은 그대로 · --keep 메모이름이면 결과(차트까지)를 메모로
 equion 소비.equion est eq_cn "dlog(CN) c dlog(Y) @inst dlog(G) dlog(CN(-1))"   # 추정(같은 이름이면 다시) — --json으로 계수·통계

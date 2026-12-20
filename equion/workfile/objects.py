@@ -1594,7 +1594,9 @@ class ModelObject:
 
         매개변수
             start, end: 전망 구간
-            exog_fill: 비어 있는 외생을 채울 규칙 'last' · 'growth' · 'trend'(None이면 채우지 않음 — 비었으면 오류로 알려 준다)
+            exog_fill: 비어 있는 외생을 채울 규칙 'last' · 'growth' · 'trend'(None이면 채우지 않음 — 비었으면 오류로 알려 준다).
+                'growth'로 늘릴 수 없는 시리즈(최근 값에 0·음수가 있거나 관측이 하나 — 통계 불일치처럼)는 마지막 값으로 채우고
+                결과의 fill_fallback(시리즈 이름 목록)에 남긴다
             mode, scenario, **opts: solve와 같다
 
         오류
@@ -1616,10 +1618,19 @@ class ModelObject:
         if parse_period(end, wf.freq, end=True) > to_period(wf.index[-1], wf.freq):
             wf.extend(end)
         model = self._build()
+        fallback = []
         if exog_fill:
             ind = set(wf._data.indicators)
             cols = [v for v in model.get_exogenous_variables() if v in wf.data.columns and v not in ind]
-            quiet(wf._data.fill_series, cols, method=exog_fill)
+            if exog_fill == "growth":
+                for c in cols:
+                    try:
+                        quiet(wf._data.fill_series, [c], method="growth")
+                    except ValueError:                  # 0·음수가 있어 로그 증가율을 못 씀 → 마지막 값
+                        quiet(wf._data.fill_series, [c], method="last")
+                        fallback.append(c)
+            else:
+                quiet(wf._data.fill_series, cols, method=exog_fill)
         sc = self._sc(scenario)
         miss = missing_exogenous(model, wf._index_of(start), wf._index_of(end, end=True), sc._sc)
         if miss:
@@ -1634,7 +1645,9 @@ class ModelObject:
                 raise ValueError("전망 시작 앞의 내생변수 실측이 비어 있어 첫 기간부터 풀 수 없습니다:\n  " + "\n  ".join(lines)
                                  + "\n  → 실측이 끝난 바로 다음 기간부터 전망하거나, 앞선 풀이 값을 실측 자리에 채우세요"
                                  f"(예: wf['{v0}'] = wf['{v0}'].fillna(wf['{v0}_0']))")
-        return self.solve(start, end, mode=mode, scenario=scenario, **opts)
+        r = self.solve(start, end, mode=mode, scenario=scenario, **opts)
+        r.fill_fallback = fallback
+        return r
 
     def stochastic(self, start=None, end=None, reps: int = 100, seed: int = None, scenario=None, **kw):
         """확률적 모의 — 추정 잔차를 기간마다 다시 뽑아(식 사이 상관 보존) reps번 풀어 평균·표준편차·분위수 띠를 낸다.

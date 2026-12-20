@@ -129,7 +129,7 @@ def cmd_new_file(args) -> int:
     from ..workfile import eqfile
     try:
         res = A.new_file(args.path, data=args.data, freq=args.freq, start=args.start, end=args.end, title=args.title,
-                         force=args.force)
+                         force=args.force, example=args.example)
     except (A.ActionError, eqfile.EquionFileError, FileNotFoundError, ValueError) as e:
         return fail(str(e), EXIT_INPUT)
     if getattr(args, "json", False):

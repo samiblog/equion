@@ -568,7 +568,11 @@ def _var(p, target, lags=1, trend="c", maxlags=8, irf=10):
     lines = [f"VAR({lags}) · 변수 {len(items)} · 추세 {trend}"]
     g = tabs[2][1]
     if len(g):
-        sig = [f"{i}" for i, r in g.iterrows() if "p값" in r and r["p값"] < 0.05]
+        if "p값" in g.columns:
+            sig = [f"{i}" for i, r in g.iterrows() if r["p값"] < 0.05]
+        else:                                    # p값 행렬(행 원인 → 열 결과)
+            sig = [f"{c} → {e}" for c, r in g.iterrows() for e, pv in r.items()
+                   if str(c) != str(e) and pd.notna(pv) and float(pv) < 0.05]
         lines.append("Granger 5% 유의  " + (" · ".join(sig[:6]) if sig else "없음"))
     return AnOut("VAR", label, None, tabs, [(f"{first} 충격의 반응", resp, list(resp.columns))], lines,
                  [f"충격반응은 촐레스키(변수 순서대로) 1 표준편차 — {irf}기"], {"lags": lags},

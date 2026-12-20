@@ -168,7 +168,8 @@ def loads(text: str, where: str = "") -> dict:
     try:
         doc = json.loads(text, parse_constant=_bad_constant)
     except ValueError as e:
-        raise EquionFileError(f"{where or '파일'}이(가) JSON이 아닙니다: {e}") from None
+        raise EquionFileError(f"{where or '파일'}이(가) JSON이 아닙니다: {e} — 손으로 고치다 틀렸다면 버전 관리(git)나 백업으로 되돌리거나, "
+                              "남겨 둔 명령(log --script)으로 다시 만드세요") from None
     if not isinstance(doc, dict) or doc.get("format") != FORMAT:
         raise EquionFileError(f"{where or '파일'}은(는) .equion 파일이 아닙니다(머리의 format이 \"equion\"이어야 합니다)")
     v = doc.get("format_version")
@@ -534,6 +535,13 @@ def current_revision(path: str) -> Optional[int]:
         return None
 
 
+def check_writable(path: str) -> None:
+    """있는 파일이 읽기 전용이면 EquionFileError — '다른 프로그램이 쥐고 있다'로 잘못 알리지 않게 먼저 본다."""
+    if os.path.isfile(path) and not os.access(path, os.W_OK):
+        raise EquionFileError(f"{os.path.basename(path)}은(는) 읽기 전용 파일입니다 — 파일 속성에서 읽기 전용을 끄거나 복사본을 만들어 고치세요. "
+                              "아무것도 바꾸지 않았습니다")
+
+
 def write(wf, path: str, force: bool = False) -> str:
     """워크파일 → .equion 파일. 자물쇠를 쥐고, 이 워크파일을 그 파일에서 연 뒤 다른 쪽이 고쳤으면 ConflictError(force면 덮어쓴다),
     revision을 하나 올려 임시 파일에 쓰고 바꿔 끼운다. 그 파일에서 열지 않은 워크파일(다른 자료·새 워크파일)로 저장하면 덮어쓰고
@@ -542,6 +550,7 @@ def write(wf, path: str, force: bool = False) -> str:
     path = os.path.abspath(path)
     if os.path.isdir(path):
         raise EquionFileError(f"{path}은(는) 폴더입니다 — .equion은 파일 하나로 저장합니다. 다른 경로를 주세요")
+    check_writable(path)
     with locked(path):
         now = current_revision(path) if os.path.exists(path) else None
         src = getattr(wf, "_source", None) or {}

@@ -11,7 +11,8 @@ Simulation(HS)·전망·시나리오를 수행한다. **방정식(회귀 체계)
 
 - **저장소 분리(D30, 2026-11-08)**: 이 저장소는 `macro_model`에서 패키지만 떼어 **새 기록**으로 시작했다. 한국 거시모델
   (자료·방정식·HS 기준선·드라이버·한국 모델 시험·`IMPROVEMENTS.md`)은 비공개 저장소 `macro_model`에 남고, 그쪽이 `equion`을
-  판 번호로 가져다 쓴다. **이 저장소에는 실제 자료를 넣지 않는다** — 시험·문서·예제는 예제 자료 `eqn.datasets`만 쓴다.
+  판 번호로 가져다 쓴다. **이 저장소에는 실제 자료를 넣지 않는다** — 시험·문서·예제는 예제 자료 `eqn.datasets`만 쓴다
+  (예제 '가상 나라' `macro_q·macro_m·macro_a`는 미국 공공 영역 통계를 바꾼 가상 자료 — D71, 받은 원자료는 넣지 않는다).
 - **이름(D16)**: 패키지·import·명령 `equion`(별칭 `import equion as eqn`), 파일 `.equion`(D69). 데스크톱 앱 Equion Desk는
   그만뒀다(D68 — 코드는 태그 `desk-v0.2.0rc3`). 0.5.0에서 `macromodel` → `equion`으로 바꿨다 —
   옛 `.mmw` 워크파일·`macromodel-run` 보고서·레거시 pickle(`macromodel.*` 경로)·`MACROMODEL_PARAMS`는 계속 읽는다.
@@ -52,7 +53,7 @@ uv run python tests/test_engine.py            # 엔진 회귀 119/119 (일관성
 uv run python tests/test_workfile.py          # 워크파일 API 110/110 (로그·.equion·npz 저장·선택 의존성·메타데이터·페이지·주기 변환·Denton/Chow-Lin·STL 포함)
 uv run python tests/test_cli.py               # 명령줄 92/92 (보안·Windows 인코딩·명령 한 줄 실행기 포함)
 uv run python tests/test_eqfile.py            # .equion 파일 48/48 (왕복 비트 일치·한 모양·숫자·지문과 낡음·함께 쓰기·형식 검사·옛 형식·check·크기)
-uv run python tests/test_scenarios.py         # 상황별 시나리오 92/92 (합성 자료 — 경계·오용·연/월·명령줄·예제 자료·기간 표기·플랫폼 무관)
+uv run python tests/test_scenarios.py         # 상황별 시나리오 93/93 (합성 자료 — 경계·오용·연/월·명령줄·예제 자료·기간 표기·플랫폼 무관)
 uv run python tests/test_stats.py             # 자체 통계 189/189 (OLS·WLS·GMM·LIML·PDL·AR 오차·ECM·예측 평가·시스템(SUR·3SLS·FIML)·비선형(NL-2SLS·비선형 시스템·FIML)·VAR·VECM·강건 공분산·진단·단위근·기초 통계)
 uv run python tests/test_ast_formula.py       # 66/66 (레거시 formula 유틸)
 uv run python tests/test_100_equations.py     # 100/100
@@ -60,6 +61,7 @@ uv run python tests/test_error_equations.py   # 에러 검증 시각화
 uv run python tests/test_journeys.py          # 사용자 관점 시나리오 65/65 (docs/TEST_SCENARIOS.md — 한 해 운영·협업·실패와 회복·적대적 입력·이식성·명령줄·규모·2차판 J8·여러 달 운영·끊김과 동시 실행·낯선 받은 파일·풀리지 않는 모형 J9~J12)
 uv run python tests/test_guide.py             # Claude용 안내·스킬 28/28 (자동 표가 코드와 같음·예시 명령이 모두 읽힘·방정식 예·guide 명령·예제 CLAUDE.md·파일로 일하기)
 uv run python tests/test_filecmds.py          # 파일 명령 53/53 (등록·새 파일·보기·고치기·다시 돌리기·오류·분석·차트 색·함께 쓰기·대화 장면·snapshot)
+uv run python tests/test_file_journeys.py     # 파일 시나리오 43/43 (FJ1~FJ13 — 가상 나라 자료: 주기 실수·계절성·위기·넘겨받기·git 차이·손으로 고친 파일·엇갈린 저장·장기 전망·AI의 실수·규모·한글 경로·읽기 전용·낡음)
 uv run python tests/test_script.py            # 스크립트·재연 87/87 (문법·값 바꿔 넣기·허용 목록·받은 원자료·실행 기록·expect·Python 단계·미리보기·검사·재연·초안·Python으로·명령줄·완료 기준)
 uv run python tests/test_analysis.py          # 분석·노트·보고서 139/139 (등록부·보는 분석 = 엔진·남기기(정의·후보)·노트(블록 더하기)·보고서·명령줄·분석 시나리오 A1~A5·기초 통계 분석·요인 나누기)
 uv run python tests/test_work.py              # 작업 명령·기록 228/228 (저장소·바뀜 기록·md·est·기준·adopt·compare·HS 기록·replay·sim·est --adopted·propose·export·명령줄·장면 2·4·5)
@@ -110,15 +112,15 @@ uv run pytest                                 # 위 묶음을 한 번에(파일�
 | `cli/` | **명령줄(2단계)**: `commands.py`(argparse·`run`/`check`/`info`/`new`/`assemble`/`ident`/`data`/`model`/`milestone`/`bundle`/`block`(`define`·`add`·`remove`)/`group`·`--threads` 재실행·`--watch`) · `runner.py`(스크립트 실행기·로그·종료 코드·`--fail-on`) · `report.py`(보고서 폴더·`manifest.json`·`report.html`) · `workcmds.py`(`est`·`adopt`·`compare`·`hs`·`sim`·`propose`·`export`·`work`·`history`) · `ancmds.py`(`an`·`note`·`report` — 등록부에서 옵션) · `scriptcmds.py`(`run x.eqs`·`--replay`·`check x.eqs`·`script new·export`) · `filecmds.py`(**파일 명령** `equion 파일.equion 동작`·`new 파일.equion` — 동작 등록에서 선택지, D68 F2) · `errors.py`(오류 알리기 — `--json`이면 `{"error": …}` JSON 하나) · `line.py`(명령 한 줄 실행기 `run_line`·명령 목록 `catalog` — D52, Lectern 작업 프로세스(D70)가 쓴다) · `check.py` · `info.py` · `new.py`. `python -m equion` = `equion/__main__.py`. 실행 기록은 `workfile/runtime.py`의 `RunRecord` |
 | `worktable/worktable.py` | (엔진 수준) `WorkTable`/`Workspace` 세션: 주기·표본, `hs(start='auto')`, `forecast`·`extend`·`simulate`·`blocks`, 번들 v3 저장/복원(v2 읽기) |
 | `worktable/freq.py` · `_serial.py` | 주기 유틸·방정식 파일 파서(분류는 parser) / 번들 JSON 헬퍼 |
-| `datasets/` | **예제 자료(D27)**: `toy_q`·`toy_a`·`toy_m`·`klein_like`(참 모형을 아는 가상 자료, 만드는 코드 `_make.py`·고정 시드) · `load`·`describe`·`path`·`klein(path)`(사용자가 구한 실제 Klein 자료). 문서·docstring·시험 예제는 이것만 쓴다 |
+| `datasets/` | **예제 자료(D27)**: `toy_q`·`toy_a`·`toy_m`·`klein_like`(참 모형을 아는 가상 자료, 만드는 코드 `_make.py`·고정 시드) · 가상 나라 `macro_q`·`macro_m`·`macro_a`(공개 통계를 조금씩 바꾼 분기·월·연 — D71, `_make_macro.py`) · `load`·`describe`·`path`·`klein(path)`(사용자가 구한 실제 Klein 자료). 문서·docstring·시험 예제는 이것만 쓴다 |
 | `version.py` · `_compat.py` | 엔진 버전(`project_version()`=패키지 버전) · 이름 변경 전 레거시 pickle 읽기(`macromodel.*` → `equion.*`) |
 
 ### 루트 디렉토리 레이아웃
 
 | 위치 | 내용 |
 |------|------|
-| `tests/` | `test_engine.py` · `test_workfile.py` · `test_eqfile.py`(.equion 파일) · `test_filecmds.py`(파일 명령) · `test_cli.py` · `test_stats.py` · `test_scenarios.py`(상황별 시나리오) · `test_project.py`(프로젝트) · `test_work.py`(작업 명령·기록) · `test_analysis.py`(분석·노트·보고서) · `test_script.py`(스크립트·재연) · `test_guide.py`(Claude용 안내) · `test_journeys.py`(사용자 관점 시나리오 — `docs/TEST_SCENARIOS.md`) · `test_ast_formula.py` · `test_100_equations.py` · `test_error_equations.py` · `test_docs.py`. 모두 예제 자료·합성 자료로 돈다. 기준값 `fixtures/{stats,estimation,data}_reference.json` — 만드는 `fixtures/make_*_reference.py`는 statsmodels·linearmodels·mpmath가 있는 **별도 환경**에서만(`PYTHONPATH=.`). `uv run pytest`가 파일마다 `test_suite()`를 부른다 |
-| `docs/` | **사용자 문서(D27, Markdown 원본)**: `README.md`(첫 페이지) · `start/`(설치·첫 모델·치트시트) · `guide/`(가이드 1~9 — 사람과 상황별, `console` 블록을 실제로 실행) · `tutorial/`(1~9) · `howto/`(레시피) · `explain/`(방정식 문법 `equations.md`·추정·풀이·시나리오·동태·검증·엔진 API) · `reference/`(`api.md` **자동 생성** — `make_api.py` · 명령줄·함수·출력·오류·파일 형식·예제 자료) · `cases/`(Klein형) · `eviews.md` · `en/`. 도구 `build_docs.py`·`make_api.py`. 프로젝트 문서 `DECISIONS.md`(D-번호) · `ROADMAP.md` · 사용자 관점 시험 시나리오 `TEST_SCENARIOS.md` · 방향 전환 제안 `LECTERN.md`(D68~D70) · 그만둔 Desk의 기획 자료 `archive/`. `USER_GUIDE.md`·`EQUATION_GUIDE.md`·`API.md`는 새 위치 안내만 |
+| `tests/` | `test_engine.py` · `test_workfile.py` · `test_eqfile.py`(.equion 파일) · `test_filecmds.py`(파일 명령) · `test_cli.py` · `test_stats.py` · `test_scenarios.py`(상황별 시나리오) · `test_project.py`(프로젝트) · `test_work.py`(작업 명령·기록) · `test_analysis.py`(분석·노트·보고서) · `test_script.py`(스크립트·재연) · `test_guide.py`(Claude용 안내) · `test_journeys.py`(사용자 관점 시나리오 — `docs/TEST_SCENARIOS.md`) · `test_file_journeys.py`(.equion 파일 시나리오 FJ) · `test_ast_formula.py` · `test_100_equations.py` · `test_error_equations.py` · `test_docs.py`. 모두 예제 자료·합성 자료로 돈다. 기준값 `fixtures/{stats,estimation,data}_reference.json` — 만드는 `fixtures/make_*_reference.py`는 statsmodels·linearmodels·mpmath가 있는 **별도 환경**에서만(`PYTHONPATH=.`). `uv run pytest`가 파일마다 `test_suite()`를 부른다 |
+| `docs/` | **사용자 문서(D27, Markdown 원본)**: `README.md`(첫 페이지) · `start/`(설치·첫 모델·치트시트) · `follow/`(따라하기 1~4 — `.equion` 파일, 가상 나라 자료) · `manual/`(사용설명서 — 파일 명령) · `guide/`(가이드 1~9 — 사람과 상황별, `console` 블록을 실제로 실행) · `tutorial/`(1~9) · `howto/`(레시피) · `explain/`(방정식 문법 `equations.md`·추정·풀이·시나리오·동태·검증·엔진 API) · `reference/`(`api.md` **자동 생성** — `make_api.py` · 명령줄·함수·출력·오류·파일 형식·예제 자료) · `cases/`(Klein형) · `eviews.md` · `en/`. 도구 `build_docs.py`·`make_api.py`. 프로젝트 문서 `DECISIONS.md`(D-번호) · `ROADMAP.md` · 사용자 관점 시험 시나리오 `TEST_SCENARIOS.md` · 방향 전환 제안 `LECTERN.md`(D68~D70) · 그만둔 Desk의 기획 자료 `archive/`. `USER_GUIDE.md`·`EQUATION_GUIDE.md`·`API.md`는 새 위치 안내만 |
 | `examples/` | `start/`·`tutorial/` 스크립트와 `notebooks/` — **문서에서 자동 생성**(`build_docs.py`), 손으로 고치지 않는다 |
 | `.github/` | `workflows/ci.yml`(locked 3 OS × py3.12~3.14 · minimal · lowest · latest · audit — 지금은 꺼 둠) · `release.yml`(태그 → 휠·설치 시험, PyPI는 `PYPI_PUBLISH` 변수로만) · `dependabot.yml` |
 | `out/` · `WT/` | CLI 보고서 `out/<실행ID>/` · 워크파일 `.eqw/`·Work Table `.wt/` 번들(자동 생성·git 제외) |

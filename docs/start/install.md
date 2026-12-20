@@ -53,7 +53,7 @@ print(eqn.datasets.names())        # 문서 예제가 쓰는 예제 자료
 <!-- out -->
 ```text
 0.9.1
-['klein_like', 'toy_a', 'toy_m', 'toy_q']
+['klein_like', 'macro_a', 'macro_m', 'macro_q', 'toy_a', 'toy_m', 'toy_q']
 ```
 
 ## 다음

@@ -245,7 +245,7 @@ def _main(tmp):
         ([os.path.join(tmp, "nofile.equion"), "show"], "파일이 없습니다"),
         ([f, "show", "NOSUCH"], "시리즈도 객체도 아닙니다"),
         ([f, "series", "CN", "ZZ"], "없는 시리즈: ZZ"),
-        ([f, "est", "Y", "Y c G"], "시리즈 이름입니다"),
+        ([f, "est", "Y", "Y c G"], "의 이름입니다"),
         ([f, "est", "eq_bad", "CN c NOSUCH"], "NOSUCH"),
         ([f, "solve", "nomodel"], "모형이 아닙니다"),
         ([f, "scenario", "m", "s2", "--shock", "G+10%"], "변수=크기"),

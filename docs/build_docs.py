@@ -38,7 +38,7 @@ DOCS = os.path.join(ROOT, "docs")
 EXAMPLES = os.path.join(ROOT, "examples")
 
 # 예제를 실행하는 문서(사용자 문서). 프로젝트 문서(DECISIONS·ROADMAP …)의 코드는 설명용이라 돌리지 않는다.
-RUN_DIRS = ("start", "tutorial", "howto", "guide", "explain", "reference", "cases", "en")
+RUN_DIRS = ("start", "tutorial", "howto", "guide", "follow", "manual", "explain", "reference", "cases", "en")
 RUN_FILES = ("docs/README.md", "docs/eviews.md", "README.md", "README.en.md")
 # examples/로 내보내는 문서 묶음: 묶음 → 노트북도 만들지
 EXPORT = {"start": True, "tutorial": True, "howto": False}
@@ -82,10 +82,12 @@ def parse(text):
             i += 1
             continue
         if line.startswith("```"):
-            info = line[3:].strip()
+            n = len(line) - len(line.lstrip("`"))          # 울타리 길이 — 출력 안에 ```가 있으면 ````로 싼다
+            fence = "`" * n
+            info = line[n:].strip()
             lang = info.split()[0] if info else ""
             j = i + 1
-            while j < len(lines) and lines[j].strip() != "```":
+            while j < len(lines) and lines[j].strip() != fence:
                 j += 1
             if j >= len(lines):
                 raise ValueError(f"{i + 1}행: 닫히지 않은 코드 블록")
@@ -579,8 +581,9 @@ def process(md, check, base):
             problems.append(prob)
         if b.out_marker is None:
             continue
+        fence = "````" if any(x.startswith("```") for x in out.split("\n")) else "```"
         if b.out is None:
-            edits.append((b.out_marker + 1, b.out_marker, ["```text", *out.split("\n"), "```"]))
+            edits.append((b.out_marker + 1, b.out_marker, [f"{fence}text", *out.split("\n"), fence]))
             if check:
                 problems.append(f"{rel(md)}:{b.out_marker + 1}: 출력 블록이 없습니다(빌드하세요)")
         else:
@@ -591,7 +594,7 @@ def process(md, check, base):
             # 시각·소요 시간·말자리처럼 비교에서 같다고 보는 차이만 있으면 그대로 둔다(다시 빌드할 때마다 문서가 바뀌지 않게).
             # 잠긴 판이 아닌 환경(COMPARE 아님)에서는 있는 출력을 바꾸지 않는다 — 문서의 출력은 uv.lock 기준이다.
             if COMPARE and not same_output(cur, out):
-                edits.append((b.out.start + 1, b.out.end, out.split("\n")))
+                edits.append((b.out.start, b.out.end + 1, [f"{fence}text", *out.split("\n"), fence]))
     new_text = None
     if edits and not check:
         for start, end, repl in sorted(edits, reverse=True):

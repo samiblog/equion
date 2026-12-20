@@ -17,7 +17,7 @@ Equion으로 일할 때의 요약입니다. **처음 한 번은 전체 안내를
 - '낡은 결과'(쓴 자료·식이 바뀐 추정·풀이)는 알리고, 시키면 다시 `est`·`solve`. 출력은 md — 필요한 것만 `--json`.
 
 ```bash
-equion new 소비.equion --data toy_q.csv          # 새 파일(자료 파일에서)
+equion new 소비.equion --data toy_q.csv          # 새 파일(자료 파일에서) · 연습은 --example macro_q
 equion 소비.equion show                          # 개요 · show 이름 — 시리즈·객체 하나
 equion 소비.equion an unitroot CN Y              # 분석 — an diag eq_cn(식 진단) · an corr CN Y I · --keep 메모이름
 equion 소비.equion est eq_cn "CN c Y CN(-1)" --json   # 추정 — 계수·통계

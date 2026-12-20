@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""예제 자료 — 문서·튜토리얼·레시피가 함께 쓰는 작은 가상 자료(패키지에 들어 있어 어디서나 바로 연다).
+"""예제 자료 — 문서·튜토리얼·레시피가 함께 쓰는 가상 자료(패키지에 들어 있어 어디서나 바로 연다).
 
     import equion as eqn
     wf = eqn.datasets.load("toy_q")        # 분기 거시 모형 자료 → 워크파일(설명·단위 메타데이터 포함)
-    eqn.datasets.names()                   # ['klein_like', 'toy_a', 'toy_m', 'toy_q']
+    eqn.datasets.names()                   # ['klein_like', 'macro_a', 'macro_m', 'macro_q', 'toy_a', 'toy_m', 'toy_q']
     print(eqn.datasets.describe("toy_q"))  # 만든 참 모형과 변수 설명
 
-모든 자료는 알려진 '참 모형'에서 난수로 만든 가상 자료다(실제 경제 자료가 아니다) — 추정 결과를 참값과 견줄 수 있다.
-만드는 코드는 `equion/datasets/_make.py`(고정 시드), 설명은 docs/reference/datasets.md.
+두 가지가 있다. 어느 쪽도 실제 경제 통계가 아니다.
+
+- toy_q · toy_a · toy_m · klein_like: 알려진 '참 모형'에서 난수로 만든 가상 자료 — 추정 결과를 참값과 견줄 수 있다. 만드는 코드 `_make.py`(고정 시드).
+- macro_q · macro_m · macro_a: '가상 나라' — 미국 연방 정부 기관의 공개 통계(공공 저작물)를 조금씩 바꾼 자료(D71). 흐름·위기·계절성은 실제와 닮았고
+  숫자는 다르다. 만드는 코드 `_make_macro.py`(고정 시드 — 받은 원자료는 패키지에 넣지 않는다), 출처는 THIRD-PARTY-NOTICES.md.
+
+설명은 docs/reference/datasets.md.
 
 실제 Klein 모형 I 자료(1920~1941)는 이용 조건이 분명하지 않아 넣지 않았다 — 직접 구한 파일을 `klein(path)`로 연다.
 """
@@ -19,6 +24,63 @@ from typing import Dict, List
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 _INFO: Dict[str, dict] = {
+    "macro_q": {
+        "title": "가상 나라 — 분기(1980Q1~2024Q4, 180기). 공개 통계를 조금씩 바꾼 가상 자료 — 실제 통계가 아니다",
+        "how": "만든 방법",
+        "model": [
+            "미국 연방 정부 기관(BEA·BLS·연준·EIA·센서스)의 공개 통계(공공 저작물)를 받아 조금씩 바꿨다(2026-12-20 받음)",
+            "단위: 국민계정은 2015년 Y = 1,000이 되는 같은 배율, 지수는 2015년 = 100, 인구는 2015년 = 5,000만 명",
+            "값: 로그에 작은 AR(1) 잡음(로그 차분 표준편차의 10%), 금리·실업률은 0.03%p — 흐름·위기는 그대로, 숫자는 다르다",
+            "Y = CP + I + G + X − M + SD (통계 불일치 SD를 바꾼 값에서 다시 계산 — 항등식이 맞는다)",
+            "CPI·R·RL·U·M2·POIL·POP은 macro_m의 바꾼 월 값을 분기 평균한 것 — 주기 변환이 서로 맞는다",
+        ],
+        "series": {
+            "Y": ("실질 생산(GDP) — 연율", "가상 단위(2015년 Y = 1,000)", "mean"), "CP": ("실질 민간소비 — 연율", "가상 단위(2015년 Y = 1,000)", "mean"),
+            "I": ("실질 총투자 — 연율", "가상 단위(2015년 Y = 1,000)", "mean"), "G": ("실질 정부지출 — 연율", "가상 단위(2015년 Y = 1,000)", "mean"),
+            "X": ("실질 수출 — 연율", "가상 단위(2015년 Y = 1,000)", "mean"), "M": ("실질 수입 — 연율", "가상 단위(2015년 Y = 1,000)", "mean"),
+            "SD": ("통계 불일치 = Y − (CP + I + G + X − M)", "가상 단위(2015년 Y = 1,000)", "mean"),
+            "P": ("생산 물가(디플레이터)", "지수(2015 = 100)", "mean"), "CPI": ("소비자물가(계절조정)", "지수(2015 = 100)", "mean"),
+            "R": ("정책금리", "%", "mean"), "RL": ("장기금리(10년)", "%", "mean"), "U": ("실업률(계절조정)", "%", "mean"),
+            "M2": ("통화량(계절조정)", "가상 단위(2015년 = 1,000)", "mean"), "POIL": ("유가(1986년부터)", "지수(2015 = 100)", "mean"),
+            "POP": ("인구", "백만 명(가상)", "mean"),
+        },
+    },
+    "macro_m": {
+        "title": "가상 나라 — 월(1995M1~2024M12, 360개월). 계절조정 전 지표 포함 · 실제 통계가 아니다",
+        "how": "만든 방법",
+        "model": [
+            "macro_q와 같은 가상 나라의 월 지표 — 같은 방법으로 공개 통계를 조금씩 바꿨다",
+            "계절조정 전(IP·CPICORE·UNSA·EMP·HOUSE·SALES)은 계절성이 그대로 있다 — 계절 더미·자기상관·계절조정 연습용",
+        ],
+        "series": {
+            "IP": ("제조업 생산(계절조정 전)", "지수(2015 = 100)", "mean"),
+            "CPI": ("소비자물가(계절조정)", "지수(2015 = 100)", "mean"),
+            "CPICORE": ("근원물가 — 식료품·에너지 제외(계절조정 전)", "지수(2015 = 100)", "mean"),
+            "U": ("실업률(계절조정)", "%", "mean"), "UNSA": ("실업률(계절조정 전)", "%", "mean"),
+            "EMP": ("취업자(계절조정 전)", "백만 명(가상)", "mean"),
+            "R": ("정책금리", "%", "mean"), "RL": ("장기금리(10년)", "%", "mean"),
+            "M2": ("통화량(계절조정)", "가상 단위(2015년 = 1,000)", "mean"), "POIL": ("유가", "지수(2015 = 100)", "mean"),
+            "HOUSE": ("주택착공(계절조정 전)", "천 호(가상)", "sum"), "SALES": ("소매판매(계절조정 전)", "지수(2015 = 100)", "mean"),
+        },
+    },
+    "macro_a": {
+        "title": "가상 나라 — 연(1960~2024, 65년). macro_q를 연 평균으로 · 실제 통계가 아니다",
+        "how": "만든 방법",
+        "model": [
+            "macro_q와 같은 방법으로 바꾼 분기 값을 연 평균했다(연율 국민계정의 연 평균 = 연간 값). 1960~1979년도 들어 있다",
+            "Y = CP + I + G + X − M + SD (연에서도 맞는다) · 유가는 1986년부터",
+        ],
+        "series": {
+            "Y": ("실질 생산(GDP)", "가상 단위(2015년 Y = 1,000)", "mean"), "CP": ("실질 민간소비", "가상 단위(2015년 Y = 1,000)", "mean"),
+            "I": ("실질 총투자", "가상 단위(2015년 Y = 1,000)", "mean"), "G": ("실질 정부지출", "가상 단위(2015년 Y = 1,000)", "mean"),
+            "X": ("실질 수출", "가상 단위(2015년 Y = 1,000)", "mean"), "M": ("실질 수입", "가상 단위(2015년 Y = 1,000)", "mean"),
+            "SD": ("통계 불일치 = Y − (CP + I + G + X − M)", "가상 단위(2015년 Y = 1,000)", "mean"),
+            "P": ("생산 물가(디플레이터)", "지수(2015 = 100)", "mean"), "CPI": ("소비자물가(계절조정)", "지수(2015 = 100)", "mean"),
+            "R": ("정책금리", "%", "mean"), "RL": ("장기금리(10년)", "%", "mean"), "U": ("실업률(계절조정)", "%", "mean"),
+            "M2": ("통화량(계절조정)", "가상 단위(2015년 = 1,000)", "mean"), "POIL": ("유가(1986년부터)", "지수(2015 = 100)", "mean"),
+            "POP": ("인구", "백만 명(가상)", "mean"),
+        },
+    },
     "toy_q": {
         "title": "작은 거시 모형 — 분기(1970Q1~2019Q4, 200기)",
         "model": [
@@ -86,7 +148,7 @@ def names() -> List[str]:
 
     예
         >>> eqn.datasets.names()
-        ['klein_like', 'toy_a', 'toy_m', 'toy_q']
+        ['klein_like', 'macro_a', 'macro_m', 'macro_q', 'toy_a', 'toy_m', 'toy_q']
     """
     return sorted(_INFO)
 
@@ -121,7 +183,7 @@ def describe(name: str) -> str:
     """
     path(name)                     # 없는 이름이면 KeyError
     info = _INFO[name]
-    lines = [info["title"], "", "참 모형:"] + [f"  {m}" for m in info["model"]] + ["", "변수:"]
+    lines = [info["title"], "", info.get("how", "참 모형") + ":"] + [f"  {m}" for m in info["model"]] + ["", "변수:"]
     lines += [f"  {k:<6} {d} [{u}]" for k, (d, u, _) in info["series"].items()]
     return "\n".join(lines)
 
@@ -130,7 +192,8 @@ def load(name: str = "toy_q"):
     """예제 자료를 워크파일로 연다(시리즈 설명·단위·집계 방식 메타데이터 포함).
 
     매개변수
-        name: 'toy_q'(분기 거시 모형) · 'toy_a'(같은 경제의 연간) · 'toy_m'(월간 지표) · 'klein_like'(Klein 구조 가상 자료)
+        name: 'toy_q'(분기 거시 모형) · 'toy_a'(같은 경제의 연간) · 'toy_m'(월간 지표) · 'klein_like'(Klein 구조 가상 자료) ·
+            'macro_q'·'macro_m'·'macro_a'(가상 나라 — 공개 통계를 조금씩 바꾼 분기·월·연 자료)
     돌려주는 것
         Workfile — 이름은 자료 이름.
     예
@@ -141,8 +204,10 @@ def load(name: str = "toy_q"):
     from ..workfile.runtime import quiet
     from ..workfile.workfile import wfopen
     wf = wfopen(path(name), name=name)
+    src = ("Equion 예제 자료(가상 나라 — 공개 통계를 조금씩 바꿈, 실제 통계 아님)" if name.startswith("macro_")
+           else "Equion 예제 자료(가상)")
     for col, (desc, unit, agg) in _INFO[name]["series"].items():
-        quiet(wf.meta, col, desc=desc, unit=unit, agg=agg, source="Equion 예제 자료(가상)")
+        quiet(wf.meta, col, desc=desc, unit=unit, agg=agg, source=src)
     return wf
 
 

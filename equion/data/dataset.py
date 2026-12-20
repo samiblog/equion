@@ -293,6 +293,15 @@ class Data:
         """(하위호환) 시점 표기 → 행 위치(정수). 못 찾으면 None."""
         return self._period_pos(q)[0]
 
+    def _span_hint(self) -> str:
+        """오류 글 꼬리 — ' (자료 기간 1980Q1~2024Q4)'."""
+        try:
+            from .periods import format_period, to_period
+            a, b = self.data.index[0], self.data.index[-1]
+            return f" (자료 기간 {format_period(to_period(a, self.freq), self.freq)}~{format_period(to_period(b, self.freq), self.freq)})"
+        except (IndexError, ValueError, TypeError, AttributeError):
+            return ""
+
     def _indicator_values(self, spec: str) -> np.ndarray:
         """지시자 정의 → 현재 인덱스 길이의 값 배열."""
         n = len(self.data)
@@ -307,7 +316,7 @@ class Data:
         if m:
             pos, _ = self._period_pos(m.group(1))
             if pos is None:
-                raise ValueError(f"@step 시점을 데이터에서 찾을 수 없음: {m.group(1)}")
+                raise ValueError(f"@step 시점을 데이터에서 찾을 수 없음: {m.group(1)}{self._span_hint()}")
             v = np.zeros(n)
             v[pos:] = 1.0
             return v
@@ -319,7 +328,7 @@ class Data:
                 p1, _ = self._period_pos(a)
                 p2, _ = self._period_pos(b)
                 if p1 is None or p2 is None:
-                    raise ValueError(f"@d 구간 시점을 찾을 수 없음: {arg}")
+                    raise ValueError(f"@d 구간 시점을 찾을 수 없음: {arg}{self._span_hint()}")
                 if p1 > p2:
                     p1, p2 = p2, p1
                 v = np.zeros(n)
@@ -327,7 +336,7 @@ class Data:
                 return v
             pos, _ = self._period_pos(arg)
             if pos is None:
-                raise ValueError(f"@d 시점을 데이터에서 찾을 수 없음: {arg}")
+                raise ValueError(f"@d 시점을 데이터에서 찾을 수 없음: {arg}{self._span_hint()}")
             v = np.zeros(n)
             v[pos] = 1.0
             return v

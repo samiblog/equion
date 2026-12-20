@@ -144,6 +144,17 @@ def _busy_file(label: str, waited: float) -> ProjectBusy:
                        f"(기다리는 시간: 환경 변수 {TIMEOUT_ENV})")
 
 
+def _hide(path: str) -> None:
+    """Windows에서 점으로 시작하는 자물쇠 파일을 숨김 파일로(탐색기에 보이지 않게 — 다른 OS는 점이면 이미 숨는다). 못 해도 그만."""
+    if os.name != "nt" or not os.path.basename(path).startswith("."):
+        return
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetFileAttributesW(str(path), 0x2)        # FILE_ATTRIBUTE_HIDDEN
+    except (OSError, AttributeError, ValueError):
+        pass
+
+
 def _open_lock(path: str, deadline: float, rel: str, busy):
     d = os.path.dirname(path)
     delay = 0.005
@@ -152,7 +163,10 @@ def _open_lock(path: str, deadline: float, rel: str, busy):
         try:
             if d:
                 os.makedirs(d, exist_ok=True)
+            new = not os.path.exists(path)
             fh = open(path, "a+b")
+            if new:
+                _hide(path)
         except OSError as e:
             if not is_busy(e) or time.monotonic() >= deadline:
                 raise as_busy(e, rel) from None

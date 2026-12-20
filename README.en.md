@@ -10,7 +10,9 @@ the engine is built to accept equation sets that change often — the model is a
   **project** — a folder with `equion.toml`, equation blocks, data vintages and a record of every computation, driven by
   commands such as `equion est`, `equion hs` and `equion sim`.
 - Synthetic example data sets ship with the package (`eqn.datasets`: `toy_q`, `toy_a`, `toy_m`, `klein_like`), generated
-  from known models, so every example and test runs anywhere and estimates can be compared with the truth.
+  from known models, so every example and test runs anywhere and estimates can be compared with the truth. A fictional country
+  (`macro_q`, `macro_m`, `macro_a`) is built from public-domain U.S. federal statistics with units changed and small noise added —
+  realistic shapes, not real numbers (`equion new practice.equion --example macro_q`).
 - **Direction (2026-12-20)**: two interfaces — the command line (mostly driven by an AI such as Claude in conversation with a person)
   and an 'Equion' tab inside the document app Lectern — sharing one file per analysis, `.equion` (JSON: data, equations, models,
   results and a log in one file, like a workfile). Work in progress; the plan (in Korean) is [`docs/LECTERN.md`](docs/LECTERN.md).

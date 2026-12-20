@@ -178,6 +178,7 @@ def run_action(path: str, name: str, args: dict = None, opts: dict = None, who: 
     try:
         if not a.changing(opts):
             return a.run(eqfile.read(path), ctx, **args, **opts)
+        eqfile.check_writable(path)                   # 계산하기 전에 — 읽기 전용이면 바로 알린다
         with eqfile.locked(path):
             wf = eqfile.read(path)
             res = a.run(wf, ctx, **args, **opts)
@@ -191,8 +192,9 @@ def run_action(path: str, name: str, args: dict = None, opts: dict = None, who: 
 
 
 def new_file(path: str, data: str = None, freq: str = None, start: str = None, end: str = None, title: str = None,
-             force: bool = False, who: str = None) -> Result:
-    """새 `.equion` 파일 — 자료 파일(xlsx·csv)에서, 또는 주기·기간만 주어 빈 파일로. 있는 파일은 force일 때만 덮는다."""
+             force: bool = False, who: str = None, example: str = None) -> Result:
+    """새 `.equion` 파일 — 자료 파일(xlsx·csv)에서, 예제 자료(`eqn.datasets` 이름 — 설명·단위 포함)에서, 또는 주기·기간만 주어 빈 파일로.
+    있는 파일은 force일 때만 덮는다."""
     from ..work.store import detect_who
     from .workfile import wfcreate, wfopen
     if not path.lower().endswith(eqfile.EXT):
@@ -203,17 +205,27 @@ def new_file(path: str, data: str = None, freq: str = None, start: str = None, e
     old = verbose()
     verbose(0)
     try:
-        if data:
+        if data and example:
+            raise ActionError("--data와 --example 가운데 하나만 주세요")
+        if example:
+            from .. import datasets
+            if example not in datasets.names():
+                raise ActionError(f"예제 자료 '{example}'이(가) 없습니다 — {', '.join(datasets.names())}")
+            wf = datasets.load(example)
+            wf.name = name
+            src = f"예제 자료 {example}"
+        elif data:
             wf = wfopen(data, freq=freq, name=name)
             src = os.path.basename(data)
         else:
             if not (freq and start and end):
-                raise ActionError("자료 파일(--data)이나 주기·기간(--freq Q --start 2000Q1 --end 2030Q4)을 주세요")
+                raise ActionError("자료 파일(--data)·예제 자료(--example macro_q)·주기와 기간(--freq Q --start 2000Q1 --end 2030Q4) 가운데 하나를 주세요")
             wf = wfcreate(name, freq, start, end)
             src = None
         wf.title = title or None
         who = who or detect_who("terminal")
-        words = ["new", os.path.basename(path)] + (["--data", data] if data else ["--freq", freq, "--start", start, "--end", end])
+        words = ["new", os.path.basename(path)] + (["--example", example] if example else ["--data", data] if data
+                                                   else ["--freq", freq, "--start", start, "--end", end])
         if title:
             words += ["--title", title]
         wf._log.append({"at": eqfile.now_iso(), "who": who, "cmd": shlex.join(words),
@@ -420,6 +432,13 @@ _KIND_KO = {"equation": "식", "model": "모형", "system": "시스템", "var": 
 _WHO_KO = {"terminal": "터미널", "claude": "Claude", "lectern": "Lectern", "python": "Python", "script": "스크립트"}
 
 
+def _name_clash(wf, name: str, kind: str, example: str) -> str:
+    """객체 이름이 시리즈와 겹칠 때의 글 — 이름은 대소문자를 가리지 않으므로 겹친 시리즈를 그 표기대로 보인다."""
+    col = wf._col(name)
+    same = "" if col == name else f"(이름은 대소문자를 가리지 않아 {col}과 같습니다)"
+    return f"'{name}'은(는) 시리즈 {col}의 이름입니다{same} — {kind} 이름은 시리즈와 겹치지 않게(예: {example})"
+
+
 def _need_series(wf, names: Sequence[str]) -> List[str]:
     out, miss = [], []
     for n in names:
@@ -530,13 +549,19 @@ def _show_equation(wf, o, title, T) -> Result:
     keys = [("r_squared", "R²"), ("adj_r_squared", "조정 R²"), ("se_regression", "회귀 표준오차"), ("durbin_watson", "DW"),
             ("n_obs", "관측 수"), ("aic", "AIC"), ("bic", "BIC")]
     stat = pd.DataFrame([{lab: _num(st.get(k)) for k, lab in keys if k in st}])
-    smpl = f"{eq.smpl_start or '처음'}~{eq.smpl_end or '끝'}"
+    r = getattr(eq, "residuals", None)
+    used = r.dropna().index if r is not None else []
+    sample = [wf._label(used[0]), wf._label(used[-1])] if len(used) else None     # 실제로 쓴 기간(결측·시차로 줄어든 뒤)
+    smpl = f"{sample[0]}~{sample[1]}" if sample else f"{eq.smpl_start or '처음'}~{eq.smpl_end or '끝'}"
     stale = any(x["object"] == o.name for x in eqfile.stale(wf))
-    lead = (f"{(st.get('method') or eq.method).upper()} 추정 · 목표변수 {eq.dependent_var} · 표본 {smpl}. 식 `{o.spec}`"
+    cov = getattr(eq, "cov_type", "nonrobust") or "nonrobust"
+    covtxt = "" if cov == "nonrobust" else f" · 표준오차 {cov.upper()}" + (f"(시차 {eq.cov_lags})" if cov == "hac" and eq.cov_lags else "")
+    lead = (f"{(st.get('method') or eq.method).upper()} 추정 · 목표변수 {eq.dependent_var} · 표본 {smpl}{covtxt}. 식 `{o.spec}`"
             + (" — **낡음**: 추정 뒤 식이나 자료가 바뀌었습니다(다시 추정하면 맞습니다)." if stale else "."))
     secs = [("계수", T.table("계수 추정값", coef)), ("통계", T.table("적합 통계", stat))]
     data = {"name": o.name, "kind": "equation", "spec": o.spec, "method": eq.method, "target": eq.dependent_var,
-            "smpl": [eq.smpl_start, eq.smpl_end], "coefficients": {k: _num(rr["coefficients"][k]) for k in names},
+            "smpl": [eq.smpl_start, eq.smpl_end], "sample": sample, "cov": cov,
+            "coefficients": {k: _num(rr["coefficients"][k]) for k in names},
             "std_errors": {k: _num((rr.get("std_errors") or {}).get(k)) for k in names},
             "p_values": {k: _num((rr.get("p_values") or {}).get(k)) for k in names},
             "statistics": {k: _num(st.get(k)) for k, _ in keys if k in st}, "stale": stale}
@@ -725,7 +750,7 @@ _METHODS = ("ls", "tsls", "nls", "gmm", "liml", "wls")
                    example='equion toy.equion est eq_cn "CN c Y CN(-1)"'))
 def _est(wf, ctx, name, spec, method=None, cov=None, lags=None):
     if wf._col(name) is not None:
-        raise ActionError(f"'{name}'은(는) 시리즈 이름입니다 — 식 이름은 겹치지 않게(예: eq_{name.lower()})")
+        raise ActionError(_name_clash(wf, name, "식", f"eq_{name.lower()}"))
     m = method or ("tsls" if "@inst" in spec.lower() and "c(" not in spec.lower().replace(" ", "") else "ls")
     obj = wf.equation(name)
     fn = getattr(obj, m)
@@ -757,7 +782,7 @@ def _est(wf, ctx, name, spec, method=None, cov=None, lags=None):
 def _model(wf, ctx, name, add=(), identity=(), drop=()):
     from .objects import EquationObject, ModelObject
     if wf._col(name) is not None:
-        raise ActionError(f"'{name}'은(는) 시리즈 이름입니다 — 모형 이름은 겹치지 않게")
+        raise ActionError(_name_clash(wf, name, "모형", f"{name.lower()}_model"))
     o = wf._objects.get(name.lower())
     if o is not None and not isinstance(o, ModelObject):
         raise ActionError(f"'{name}'은(는) {_KIND_KO.get(o.kind, o.kind)} 객체입니다")
@@ -888,7 +913,15 @@ def _forecast(wf, ctx, model, start, end, scenario=None, exog_fill=None):
     if sc.lower() not in m._scenarios:
         raise ActionError(f"시나리오 '{sc}'이(가) 없습니다: {', '.join(m._scenarios)}")
     r = m.forecast(start, end, exog_fill=exog_fill, scenario=sc)
-    return _solve_md(wf, m, r, os.path.basename(ctx.path), "전망")
+    res = _solve_md(wf, m, r, os.path.basename(ctx.path), "전망")
+    fb = getattr(r, "fill_fallback", None)
+    if fb:
+        note = f"증가율로 늘릴 수 없는 외생변수(최근 값에 0·음수가 있음)는 마지막 값으로 채웠습니다: {', '.join(fb)}."
+        head, sep, rest = res.md.partition("\n\n## ")
+        res.md = f"{head}\n\n{note}{sep}{rest}" if sep else f"{res.md}\n\n{note}"
+        res.data["fill_fallback"] = fb
+        res.summary += f" · 마지막 값으로 채움 {', '.join(fb)}"
+    return res
 
 
 # ---------------------------------------------------------------------------
@@ -1008,6 +1041,16 @@ def _rows(df: pd.DataFrame) -> List[dict]:
     return out
 
 
+def _split_tables(tables):
+    """보이는 표 — 두 층 열(VAR 계수의 식 × 계수·표준오차·t값)은 첫 층마다 표 하나로 나눈다(열이 많지 않게). JSON은 원래 표 그대로."""
+    for title, df in tables:
+        if isinstance(df.columns, pd.MultiIndex) and df.columns.nlevels == 2:
+            for key in dict.fromkeys(df.columns.get_level_values(0)):
+                yield f"{title} — {key}", df[key]
+        else:
+            yield title, df
+
+
 def _an_chart(T, chart) -> str:
     title, df, series = chart[:3]
     spec = chart[3] if len(chart) > 3 else {}
@@ -1077,11 +1120,11 @@ def _an(wf, ctx, analysis, target, smpl=None, keep=None, options=None):
     secs = []
     if out.lines:
         secs.append(("결과", "\n".join(f"- {ln.strip()}" for ln in out.lines)))
-    for title, df in out.tables:
+    for title, df in _split_tables(out.tables):
         more = None
         if len(df) > 24:
             more, df = f"(끝 12행 — 전체 {len(df)}행은 --json)", df.tail(12)
-        secs.append((title, T.table(title, df, index=True, note=more)))
+        secs.append((title, T.table(title, df, index=not isinstance(df.index, pd.RangeIndex), note=more)))
     for chart in out.charts:
         secs.append((chart[0], _an_chart(T, chart)))
     if out.implicit:
@@ -1098,7 +1141,7 @@ def _an(wf, ctx, analysis, target, smpl=None, keep=None, options=None):
         if o is not None and not isinstance(o, TextObject):
             raise ActionError(f"'{keep}'은(는) {_KIND_KO.get(o.kind, o.kind)} 객체입니다 — 메모 이름을 다르게")
         if wf._col(keep) is not None:
-            raise ActionError(f"'{keep}'은(는) 시리즈 이름입니다 — 메모 이름을 다르게")
+            raise ActionError(_name_clash(wf, keep, "메모", f"note_{keep.lower()}"))
         _CHARTS[0], was = True, _CHARTS[0]
         try:                                    # 메모에는 차트까지 넣는다(Lectern에서 그대로 그려진다)
             T2 = _Tables()

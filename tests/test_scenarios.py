@@ -485,9 +485,20 @@ def main():
     for nm in eqn.datasets.names():
         wd = quiet(eqn.datasets.load, nm)
         shapes[nm] = (wd.freq, wd.smpl(), len(wd.data.columns))
-    check("예제 자료 4종: 주기·기간·시리즈 수", shapes == {
+    check("예제 자료 7종: 주기·기간·시리즈 수", shapes == {
         "toy_q": ("Q", ("1970Q1", "2019Q4"), 10), "toy_a": ("A", ("1970", "2019"), 9),
-        "toy_m": ("M", ("2000M1", "2019M12"), 3), "klein_like": ("A", ("1921", "1990"), 10)}, str(shapes))
+        "toy_m": ("M", ("2000M1", "2019M12"), 3), "klein_like": ("A", ("1921", "1990"), 10),
+        "macro_q": ("Q", ("1980Q1", "2024Q4"), 15), "macro_m": ("M", ("1995M1", "2024M12"), 12),
+        "macro_a": ("A", ("1960", "2024"), 15)}, str(shapes))
+    mq = pd.read_csv(eqn.datasets.path("macro_q"), index_col=0)
+    ma = pd.read_csv(eqn.datasets.path("macro_a"), index_col=0)
+    ident = (mq["Y"] - (mq["CP"] + mq["I"] + mq["G"] + mq["X"] - mq["M"] + mq["SD"])).abs().max()
+    yq = mq["Y"].to_numpy()
+    annual = np.array([yq[i:i + 4].mean() for i in range(0, len(yq), 4)])
+    wm = quiet(eqn.datasets.load, "macro_m")
+    check("가상 나라(D71): 국민소득 항등식이 반올림만큼 맞고 · 연 = 분기 평균 · 메타데이터·설명에 '가상'",
+          ident < 0.005 and np.allclose(annual, ma.loc[1980:2024, "Y"].to_numpy(), atol=1e-3)
+          and "가상" in wm.meta("CPI")["source"] and "실제 통계가 아니다" in eqn.datasets.describe("macro_q"), (ident,))
     wd = quiet(eqn.datasets.load, "toy_q")
     check("메타데이터(설명·단위·집계)와 참 모형 설명", wd.meta("Y")["agg"] == "sum" and "CN + I + G" in wd.meta("Y")["desc"]
           and "0.15·Y(-1)" in eqn.datasets.describe("toy_q") and raises(lambda: eqn.datasets.load("nope"), KeyError))
