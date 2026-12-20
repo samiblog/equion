@@ -6,6 +6,7 @@ Lectern은 equion을 불러오지 않는다 — 등록된 equion 실행 파일�
 규약의 정의는 docs/reference/protocol.md.
 
 - 뜨면 한 줄: `{"ready": true, "protocol": 1, "equion": 판, "root": 폴더, "pid": …, "seconds": …}` (폴더가 없으면 `ready: false`와 끝, 종료 코드 3)
+- 요청 아홉 가지(hello · list · outline · catalog · view · run · new · check · docs). 늘어난 요청은 규약 판을 올리지 않고 hello 의 ops 로 알린다(0.10.1 의 docs).
 - 요청 `{"id": …, "op": 이름, "args": {…}}` → 응답 `{"id": …, "ok": true, "result": …, "seconds": …, "said": …}`
   또는 `{"id": …, "ok": false, "error": 글, "kind": input·denied·busy·conflict·internal, "seconds": …, "said": …}`
 - 한 번에 하나씩 한다. 표준 입력이 닫히거나 `bye`면 끝난다(종료 코드 0). 취소는 프로세스를 끝내는 것 — 파일은 임시 파일에 쓴 뒤
@@ -162,7 +163,7 @@ class Server:
         self.root = os.path.abspath(root)
         self.who = who
         self.ops = {"hello": self.hello, "list": self.list, "outline": self.outline, "catalog": self.catalog,
-                    "view": self.view, "run": self.run, "new": self.new, "check": self.check}
+                    "view": self.view, "run": self.run, "new": self.new, "check": self.check, "docs": self.docs}
 
     # -- 요청마다 ------------------------------------------------------------
     def hello(self, protocol: int = PROTOCOL, client: str = "lectern", client_version: str = None) -> dict:
@@ -178,7 +179,8 @@ class Server:
             msg = (f"{client}의 규약 판 {protocol}을(를) 이 equion({equion.__version__} — 규약 판 {', '.join(map(str, SUPPORTED))})은 모릅니다 — "
                    + ("equion을 새 판으로 올리세요(uv tool upgrade equion 또는 Equion 설치 파일)" if newer else f"{client}을(를) 새 판으로 올리세요"))
         return {"equion": equion.__version__, "protocol": PROTOCOL, "supported": list(SUPPORTED), "compatible": ok, "message": msg,
-                "python": sys.version.split()[0], "root": self.root, "extension": EXTENSION, "who": self.who}
+                "python": sys.version.split()[0], "root": self.root, "extension": EXTENSION, "who": self.who,
+                "ops": list(self.ops)}   # 0.10.1 — 화면이 쓸 수 있는 요청 (docs 처럼 늘어난 것이 있는지 본다)
 
     def list(self, folder: str = None) -> dict:
         base = self.root if not folder or folder.strip() in (".", "./") else inside(self.root, folder, suffix="/")
@@ -302,6 +304,12 @@ class Server:
         with contextlib.chdir(self.root):
             res = A.new_file(full, data=src, example=example, freq=freq, start=start, end=end, title=title, force=False, who=self.who)
         return {"title": res.title, "md": res.md, "data": res.data, "path": _rel(self.root, full), "outline": self.outline(path)}
+
+    def docs(self) -> dict:
+        """함께 설치된 사람용 문서(사용설명서·따라하기) — Equion 탭의 '설명서' 창 (0.10.1, D73)"""
+        from .. import help as guide
+        import equion
+        return {"docs": guide.docs(), "equion": equion.__version__}
 
     def check(self, path: str) -> dict:
         from ..workfile import eqfile

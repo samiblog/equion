@@ -3,6 +3,19 @@
 Equion의 판별 변경 기록. 새것이 위에 있습니다. 설계 결정은 [`docs/DECISIONS.md`](docs/DECISIONS.md)(D-번호), 검증은
 [`docs/explain/validation.md`](docs/explain/validation.md), 계획은 [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## 0.10.1 — 2026-12-21
+
+### 새 기능
+- **설명서를 함께 설치**(D73): 사용설명서(`docs/manual`)와 따라하기 네 장(`docs/follow`)이 패키지 안(`equion/help/docs/`)에 든다 — 원본은 저장소의
+  `docs/` 하나이고 휠을 만들 때 넣는다. 문서 사이의 링크는 묶음 안의 이름으로, 묶음 밖의 문서는 GitHub의 같은 판 주소로 바꿔 보인다.
+  - Lectern(0.133.0 이상)의 Equion 화면 머리에 '설명서' — 이 문서들을 Lectern의 설명서 창처럼 따로 창에 띄운다(인터넷 없이, 설치한 판 그대로).
+  - 명령줄 `equion guide docs`(목록) · `equion guide docs 문서`(그 문서 md) · `--path`(문서 폴더). Python에서는 `eqn.help.docs()` · `eqn.help.doc_text(이름)`.
+  - 작업 프로세스(규약 판 1 그대로)에 요청 `docs`, hello 응답에 받는 요청 목록 `ops` — 화면은 `ops`에 있는 요청만 쓴다.
+- samiblog.cloud/equion/ — 릴리스를 발행하면 소개 · 내려받기 페이지가 저절로 다시 만들어진다(D72).
+
+### 문서
+- 사용설명서 7절 — '설명서' 단추, Lectern 원격 모드(0.132.0부터 원격 터미널을 켠 때만 Equion 탭). 규약(`docs/reference/protocol.md`)에 docs · ops.
+
 ## 0.10.0 — 2026-12-20
 
 방향을 바꿨다(D68~D70, 2026-12-20): 인터페이스는 명령줄(주로 AI와의 대화로)과 Lectern 추가 기능(Equion 탭) 둘, 작업 단위는 `.equion` 파일 하나.

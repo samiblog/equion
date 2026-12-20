@@ -8,7 +8,7 @@ test_serve.py — 작업 프로세스 규약 판 1(D70 F3): `equion serve --stdi
   A. 뜨기: 첫 줄 ready(규약 판·equion 판) · hello(맞는 판·모르는 판) · 없는 폴더(ready false, 3) · bye·입력 닫힘(0)
   B. 목록: 폴더 안의 .equion을 하위까지 · 숨김·자물쇠·work 폴더는 빼고 · 머리의 고친 차례·제목 · 하위 폴더만
   C. 개요·보기: 객체·낡음·시나리오 · 보기 md는 Lectern 문서 모양(제목 하나·표 캡션) · 차트는 넣거나 빼고
-  D. 폼: catalog — 동작마다 이름·묶음·인자·선택지, 분석 목록은 등록부 그대로, 고치는 동작 표시
+  D. 폼: catalog — 동작마다 이름·묶음·인자·선택지, 분석 목록은 등록부 그대로, 고치는 동작 표시 · 설명서 docs(hello 의 ops)
   E. 고치기: run(추정·모형·시나리오·풀기·메모) → 고친 차례 +1·새 개요·한 일(누가 lectern)·다시 칠 명령 · new(예제·자료 파일·있는 파일 거절)
   F. 거절: 폴더 밖·숨김·드라이브·네트워크 경로 · 모르는 요청·동작·인자 · JSON이 아닌 줄 — 프로세스는 살아 있다
   G. 함께 쓰기: 터미널(Claude)이 고치면 다음 개요에 보인다 · 본 판이 낡으면 conflict(아무것도 안 바꿈) · 동시에 고쳐도 둘 다
@@ -236,6 +236,13 @@ def _main(tmp) -> int:
     check("D4 고치는 동작 표시 — show·check는 아니고 est·solve는 고친다 · an은 --keep일 때만",
           not ch["show"] and not ch["check"] and ch["est"] and ch["solve"] and an["changes_if"] == "keep")
     check("D5 묶음 목록 · 규약 판", cat["groups"][0] == "보기" and cat["protocol"] == 1, f"{cat['groups']}")
+    hi = w.ok("hello")
+    dd = w.ok("docs")
+    check("D6 설명서(0.10.1, D73) — hello 의 ops 에 docs · 사용설명서와 따라하기 여섯 · 문서 사이 링크는 묶음 안의 이름",
+          "docs" in hi["ops"] and [d["file"] for d in dd["docs"]][:2] == ["manual.md", "follow.md"] and len(dd["docs"]) == 6
+          and "](follow-01-quarterly.md)" in dd["docs"][0]["text"] and "../" not in "".join(d["text"] for d in dd["docs"]), f"{hi.get('ops')}")
+    r = w.call("docs", name="manual")
+    check("D7 docs 는 인자를 받지 않는다(input) — 프로세스는 산다", not r["ok"] and r["kind"] == "input" and w.ok("hello")["compatible"])
 
     print("\n== E. 고치기 ==")
     r = w.ok("run", path=P, action="est", args={"name": "eq_cp", "spec": "dlog(CP) c dlog(Y) dlog(CP(-1))"})

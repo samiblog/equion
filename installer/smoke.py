@@ -101,12 +101,15 @@ def main() -> int:
             r = run([*eq, "check", "나라.equion"], work, env)
             check("S7 검사", r.returncode == 0, r.stdout[-300:] + r.stderr[-300:])
             reqs = [{"id": 1, "op": "hello", "args": {"protocol": 1, "client": "smoke"}}, {"id": 2, "op": "outline", "args": {"path": "나라.equion"}},
-                    {"id": 3, "op": "bye"}]
+                    {"id": 3, "op": "docs", "args": {}}, {"id": 4, "op": "bye"}]
             r = run([reg.get("exe", "python.exe"), *reg.get("args", []), "serve", "--stdio", str(work)], work, env,
                     inp="".join(json.dumps(q, ensure_ascii=False) + "\n" for q in reqs))
             lines = [json.loads(x) for x in r.stdout.splitlines() if x.strip()]
             ok = len(lines) >= 3 and lines[0].get("ready") and lines[1].get("ok") and lines[2].get("ok")
             check("S8 Lectern 이 띄우는 그대로 작업 프로세스 — 뜨기·hello·outline", bool(ok), r.stdout[:400] + r.stderr[-300:])
+            got = lines[3].get("result", {}).get("docs", []) if len(lines) >= 4 and lines[3].get("ok") else []
+            check("S8b 설명서가 함께 설치됐다 — 작업 프로세스의 docs (휠의 help/docs, D73)", [d.get("file") for d in got][:2] == ["manual.md", "follow.md"]
+                  and len(got) == 6, r.stdout[-300:] + r.stderr[-300:])
             r = run([*eq, "lectern", "status", "--json"], work, env)
             st = json.loads(r.stdout) if r.returncode == 0 else {}
             check("S9 lectern status — 맞음", st.get("ok") is True, r.stdout[:300] + r.stderr[-300:])

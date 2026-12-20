@@ -6,6 +6,7 @@
     equion guide --path                안내 파일의 경로 — "이 파일을 읽어"라고 Claude에게
     equion guide skill                 스킬 초안을 보인다
     equion guide skill --install user  ~/.claude/skills/equion/SKILL.md에 쓴다(project면 <프로젝트>/.claude/skills/equion/)
+    equion guide docs [이름]            함께 설치된 사람용 문서(사용설명서·따라하기) — 목록, 이름을 주면 그 문서
 
 안내의 표 몇 개(`<!-- equion:auto 이름 -->` … `<!-- /equion:auto -->`)는 등록부·명령줄에서 만든다. 파일에 든 표가 코드와 같은지는
 `python docs/make_api.py --check`가 본다(CI).
@@ -136,6 +137,98 @@ def install_skill(where: str = "user", project: str = ".", force: bool = False) 
     return dst
 
 
+# ---- 함께 설치하는 사람용 문서 (사용설명서·따라하기) -----------------------------------------------
+# 원본은 저장소의 docs/ 하나 — 휠을 만들 때 pyproject.toml 의 force-include 가 equion/help/docs/ 로 넣는다.
+# 개발 설치(편집 가능)에는 그 폴더가 없으므로 저장소의 docs/ 를 읽는다. Lectern 의 Equion 탭이 '설명서' 창에 그린다(D73).
+# (보이는 파일 이름, docs/ 아래의 원본) — 차례대로. 문서 사이의 링크는 보이는 이름으로, 묶음 밖의 문서는 GitHub 의 같은 판으로 바꾼다.
+DOCS = [
+    ("manual.md", "manual/README.md"),
+    ("follow.md", "follow/README.md"),
+    ("follow-01-quarterly.md", "follow/01-quarterly.md"),
+    ("follow-02-monthly.md", "follow/02-monthly.md"),
+    ("follow-03-annual.md", "follow/03-annual.md"),
+    ("follow-04-with-claude.md", "follow/04-with-claude.md"),
+]
+DOCS_WEB = "https://github.com/samiblog/equion/blob/v{version}/docs/"
+_LINK = re.compile(r"\]\(([^()\s]+)\)")
+
+
+def docs_dir() -> str:
+    """사람용 문서가 든 폴더 — 설치본은 패키지 안의 help/docs, 개발 설치는 저장소의 docs."""
+    inside = os.path.join(HERE, "docs")
+    if os.path.isdir(inside):
+        return inside
+    return os.path.join(os.path.dirname(os.path.dirname(HERE)), "docs")
+
+
+def _relink(text: str, src: str, version: str) -> str:
+    """문서의 상대 링크를 묶음 안의 이름으로, 묶음 밖이면 GitHub 의 같은 판 주소로."""
+    import posixpath
+    names = {path: name for name, path in DOCS}
+    here = posixpath.dirname(src)
+
+    def one(m: "re.Match") -> str:
+        target = m.group(1)
+        if re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I) or target.startswith("#"):
+            return m.group(0)                                    # http(s):· mailto: · 같은 문서의 절
+        path, _, anchor = target.partition("#")
+        full = posixpath.normpath(posixpath.join(here, path))
+        if full.startswith("../"):
+            return m.group(0)                                    # docs/ 밖 — 그대로 둔다
+        hit = names.get(full)
+        new = hit if hit else DOCS_WEB.format(version=version) + full
+        return f"]({new}{'#' + anchor if anchor else ''})"
+    return _LINK.sub(one, text)
+
+
+def docs() -> List[Dict[str, str]]:
+    """함께 설치된 사람용 문서 — 사용설명서와 따라하기(목차·네 장)를 차례대로 → [{file, title, text}].
+
+    file 은 보이는 이름(`manual.md` 처럼), title 은 첫 줄의 `# 제목`, text 는 본문(Markdown). 문서 사이의 링크는 file 이름으로,
+    묶음에 없는 문서(명령줄 참조 등)는 GitHub 의 같은 판 주소로 바꿔 둔다. 인터넷 없이 읽는다.
+
+    오류
+        FileNotFoundError — 문서가 없다(설치가 깨졌을 때 — 다시 설치하면 고쳐진다)
+
+    예
+        >>> [d["file"] for d in eqn.help.docs()][:2]
+        ['manual.md', 'follow.md']
+        >>> eqn.help.docs()[0]["title"]
+        'Equion 사용설명서 — .equion 파일과 명령줄'
+
+    관련: `doc_text` · Lectern 의 Equion 탭 '설명서'
+    """
+    from ..version import project_version
+    base, version, out = docs_dir(), project_version(), []
+    for name, path in DOCS:
+        full = os.path.join(base, *path.split("/"))
+        if not os.path.isfile(full):
+            raise FileNotFoundError(f"문서가 없습니다: {path} — equion 을 다시 설치하면 고쳐집니다")
+        text = _read(full)
+        first = next((ln for ln in text.splitlines() if ln.startswith("# ")), f"# {name}")
+        out.append({"file": name, "title": first[2:].strip(), "text": _relink(text, path, version)})
+    return out
+
+
+def doc_text(name: str) -> str:
+    """함께 설치된 사람용 문서 하나의 본문 — name 은 `manual` · `follow-01-quarterly` 처럼(.md 는 붙여도 된다).
+
+    오류
+        KeyError — 모르는 이름(알리는 글에 있는 이름들)
+
+    예
+        >>> eqn.help.doc_text("follow").splitlines()[0]
+        '# 따라하기 — .equion 파일로 분석 한 바퀴'
+
+    관련: `docs`
+    """
+    want = name if name.endswith(".md") else name + ".md"
+    for d in docs():
+        if d["file"] == want:
+            return d["text"]
+    raise KeyError(f"모르는 문서입니다: {name} — 있는 것: {', '.join(n[:-3] for n, _ in DOCS)}")
+
+
 def sync(check: bool = False) -> List[str]:
     """패키지의 안내 파일들의 자동 표를 지금 코드로 — 바뀐(check면 바뀔) 파일 목록."""
     out = []
@@ -150,4 +243,5 @@ def sync(check: bool = False) -> List[str]:
     return out
 
 
-__all__ = ["guide_text", "skill_text", "install_skill", "fill", "auto_sections", "sync", "GUIDE", "SKILL"]
+__all__ = ["guide_text", "skill_text", "install_skill", "fill", "auto_sections", "sync", "docs", "doc_text", "docs_dir", "DOCS",
+           "GUIDE", "SKILL"]

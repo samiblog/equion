@@ -11,7 +11,7 @@
     equion data list|add 파일|build [--use]|use 회차|diff [A B]|impact [A B]      (자료 회차 — D34)
     equion est · adopt · compare · hs · sim · propose · export · work · history   (작업 명령·기록 — D33)
     equion an · note · report  (분석·노트·보고서 — D37)  ·  equion script new·export  (스크립트 — D36)
-    equion guide [skill] [--path] [--install user|project]  (Claude용 모형 작업 안내·스킬 초안)
+    equion guide [skill|docs [문서]] [--path] [--install user|project]  (Claude용 모형 작업 안내·스킬 초안·사람용 문서)
 
 종료 코드: 0 성공 · 1 스크립트 오류 · 2 풀이 실패(--fail-on) · 3 입력 오류 · 130 중단
 """
@@ -336,8 +336,10 @@ def build_parser() -> argparse.ArgumentParser:
     gd = sub.add_parser("guide", help="Claude(AI)용 모형 작업 안내 · Claude Code 스킬 초안",
                         description="Equion 프로젝트에서 일하는 Claude가 먼저 읽는 안내(규칙·프로젝트 지도·명령·분석·판단 기준·보고 꼴)와 "
                                     "Claude Code 스킬 초안. 스킬은 --install로 시킬 때만 쓴다.")
-    gd.add_argument("topic", nargs="?", choices=("claude", "skill"), default="claude",
-                    help="claude: 모형 작업 안내(기본) · skill: 스킬 초안(SKILL.md)")
+    gd.add_argument("topic", nargs="?", choices=("claude", "skill", "docs"), default="claude",
+                    help="claude: 모형 작업 안내(기본) · skill: 스킬 초안(SKILL.md) · docs: 함께 설치된 사람용 문서(사용설명서·따라하기)")
+    gd.add_argument("name", nargs="?", metavar="문서",
+                    help="(docs) 문서 이름 — manual · follow · follow-01-quarterly … (없으면 목록)")
     gd.add_argument("--path", action="store_true", help="파일 경로만 — Claude에게 '이 파일을 읽어'")
     gd.add_argument("--install", choices=("user", "project"),
                     help="(skill) 스킬 폴더에 쓴다 — user: ~/.claude/skills/equion/ · project: <프로젝트>/.claude/skills/equion/")
@@ -698,6 +700,29 @@ def cmd_snapshot(args) -> int:
 
 def cmd_guide(args) -> int:
     from .. import help as guide
+    if args.name and args.topic != "docs":
+        fail(f"문서 이름은 docs에만: equion guide docs {args.name}")
+        return EXIT_INPUT
+    if args.topic == "docs":
+        if args.install:
+            fail("--install은 스킬에만: equion guide skill --install user")
+            return EXIT_INPUT
+        if args.path:
+            print(guide.docs_dir())
+            return EXIT_OK
+        try:
+            if args.name:
+                print(guide.doc_text(args.name))
+                return EXIT_OK
+            items = guide.docs()
+        except (KeyError, FileNotFoundError) as e:
+            fail(str(e.args[0]) if isinstance(e, KeyError) and e.args else str(e))
+            return EXIT_INPUT
+        print("# 함께 설치된 문서\n\n표 1. 문서\n\n| 이름 | 제목 |\n|---|---|")
+        for d in items:
+            print(f"| {d['file'][:-3]} | {d['title']} |")
+        print("\n읽기: `equion guide docs 이름` — Lectern 에서는 Equion 탭의 '설명서'")
+        return EXIT_OK
     if args.install:
         if args.topic != "skill":
             fail(f"--install은 스킬에만: equion guide skill --install user")

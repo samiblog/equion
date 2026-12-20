@@ -898,18 +898,21 @@ Equion 프로젝트에서 일하는 Claude가 먼저 읽는 **모형 작업 안�
 | `equion guide --path` | 안내 파일의 경로 — Claude에게 "이 파일을 읽어"라고 줄 때 |
 | `equion guide skill` | 스킬 초안(`SKILL.md` — `name: equion`)을 보인다 |
 | `equion guide skill --install user` · `--install project [-p 폴더]` | `~/.claude/skills/equion/SKILL.md` · `<프로젝트>/.claude/skills/equion/SKILL.md`에 쓴다(사람이 시킬 때만 — 다른 내용이 있으면 `--force` 없이는 덮지 않는다) |
+| `equion guide docs` · `equion guide docs 문서` | 함께 설치된 사람용 문서 — 목록, 이름(`manual` · `follow` · `follow-01-quarterly` …)을 주면 그 문서(md). 인터넷 없이 읽는다. Lectern 에서는 Equion 탭의 '설명서' (0.10.1) |
 
 ```python
 helptext("guide", "--help")
 ```
 <!-- out -->
 ```text
-사용법: equion guide [-h] [--path] [--install {user,project}] [--project 폴더] [--force] [{claude,skill}]
+사용법: equion guide [-h] [--path] [--install {user,project}] [--project 폴더] [--force]
+                  [{claude,skill,docs}] [문서]
 
 Equion 프로젝트에서 일하는 Claude가 먼저 읽는 안내(규칙·프로젝트 지도·명령·분석·판단 기준·보고 꼴)와 Claude Code 스킬 초안. 스킬은 --install로 시킬 때만 쓴다.
 
 인자:
-  {claude,skill}        claude: 모형 작업 안내(기본) · skill: 스킬 초안(SKILL.md)
+  {claude,skill,docs}   claude: 모형 작업 안내(기본) · skill: 스킬 초안(SKILL.md) · docs: 함께 설치된 사람용 문서(사용설명서·따라하기)
+  문서                    (docs) 문서 이름 — manual · follow · follow-01-quarterly … (없으면 목록)
 
 옵션:
   -h, --help            도움말을 보이고 끝낸다

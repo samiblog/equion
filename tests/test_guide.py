@@ -217,6 +217,38 @@ def _main(tmp, t0):
     check("E3 README의 Python 예 — 기록을 남기려면 p.hs(…, record=True) · CLAUDE.md는 정의를 고치는 명령과 되돌리기는 묻기를",
           'p.hs("main", record=True)' in rd and "block add" in cm and "history revert" in cm)
 
+    print("\n== F. 함께 설치하는 사람용 문서 (D73) ==")
+    ds = guide.docs()
+    check("F1 사용설명서와 따라하기 — 차례 · 제목은 첫 줄", [d["file"] for d in ds] == [n for n, _ in guide.DOCS]
+          and ds[0]["title"].startswith("Equion 사용설명서") and all(d["text"].startswith("# " + d["title"]) for d in ds))
+    links = [(d["file"], m) for d in ds for m in re.findall(r"\]\(([^()\s]+)\)", d["text"])]
+    names = {n for n, _ in guide.DOCS}
+    inner = [(f, m) for f, m in links if not m.startswith(("#", "http"))]
+    check(f"F2 문서 사이의 링크 {len(inner)}개는 묶음 안의 이름으로 (../ 없음)", len(inner) >= 15
+          and all(m.split("#")[0] in names for _, m in inner), str([x for x in inner if x[1].split("#")[0] not in names][:3]))
+    web = [m for _, m in links if m.startswith("https://github.com/samiblog/equion/blob/")]
+    from equion.version import project_version
+    check("F3 묶음 밖의 문서는 GitHub 의 같은 판으로 — 그 파일이 저장소에 있다", len(web) >= 3
+          and all(m.startswith(f"https://github.com/samiblog/equion/blob/v{project_version()}/docs/") for m in web)
+          and all(os.path.isfile(os.path.join(ROOT, "docs", m.split("/docs/", 1)[1].split("#")[0])) for m in web), str(web[:3]))
+    import tomllib
+    with open(os.path.join(ROOT, "pyproject.toml"), "rb") as f:
+        pj = tomllib.load(f)
+    fi = pj["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
+    inc = pj["tool"]["hatch"]["build"]["targets"]["sdist"]["include"]
+    dirs = {"docs/" + src.rsplit("/", 1)[0] for _, src in guide.DOCS}
+    check("F4 휠에 문서가 든다 — force-include 가 DOCS 의 폴더를 모두 help/docs 로 · sdist 에도", all(
+        fi.get(d) == "equion/help/" + d for d in dirs) and dirs <= set(inc), f"{fi} {inc}")
+    code, out, _ = run(["guide", "docs"])
+    code2, out2, _ = run(["guide", "docs", "follow-01-quarterly"])
+    check("F5 equion guide docs — 목록 · 이름으로 한 문서", code == 0 and "| manual |" in out and "| follow-04-with-claude |" in out
+          and code2 == 0 and out2.startswith("# 따라하기 1."))
+    code, _, err = run(["guide", "docs", "nope"])
+    code2, _, err2 = run(["guide", "skill", "manual"])
+    code3, out3, _ = run(["guide", "docs", "--path"])
+    check("F6 모르는 문서 · 다른 주제에 이름(3) · --path 는 문서 폴더", code == 3 and "있는 것: manual" in err and code2 == 3
+          and "docs에만" in err2 and code3 == 0 and os.path.samefile(out3.strip(), guide.docs_dir()))
+
     print()
     print(f"결과: {len(PASS)}/{len(PASS) + len(FAIL)} 통과 ({time.time() - t0:.1f}초)")
     if FAIL:

@@ -1,6 +1,6 @@
 [project]
 name = "equion"
-version = "0.10.0"
+version = "0.10.1"
 description = "방정식·연립방정식 추정·풀이·시뮬레이션 — 방정식 DSL·블록 Newton 솔버·워크파일 API·명령줄"
 readme = "README.md"
 license = "MIT"
@@ -53,8 +53,14 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["equion"]
 
+# 사람용 문서(사용설명서·따라하기)를 패키지 안에 — Lectern 의 Equion 탭 '설명서'와 `equion guide docs` 가 읽는다 (D73).
+# 원본은 docs/ 하나, 목록은 equion/help/__init__.py 의 DOCS.
+[tool.hatch.build.targets.wheel.force-include]
+"docs/manual" = "equion/help/docs/manual"
+"docs/follow" = "equion/help/docs/follow"
+
 [tool.hatch.build.targets.sdist]
-include = ["equion", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.md", "VERSION"]
+include = ["equion", "docs/manual", "docs/follow", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.md", "VERSION"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
