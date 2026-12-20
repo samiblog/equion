@@ -98,6 +98,6 @@ wf.write("toy_out.xlsx", ["Y", "CN", "I"])                 # 기본은 표본 �
 wf.write("toy_out.csv", ["Y", "CN", "I"])
 other = eqn.wfcreate("other", "Q", "1970Q1", "2019Q4")
 print(other.read("toy_out.csv"))                           # 파일의 시리즈를 가져온다
-wf.save("tutorial1")                                       # tutorial1.eqw/ 폴더
-again = eqn.wfopen("tutorial1.eqw")
+wf.save("tutorial1")                                       # tutorial1.equion 파일 하나(JSON)
+again = eqn.wfopen("tutorial1.equion")
 print(again.smpl(), again.meta("YD")["desc"], list(again.pages))

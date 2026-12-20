@@ -39,7 +39,7 @@ from ..data.periods import (PERIODS_PER_YEAR, format_period, infer_freq_code, no
                             period_starts, to_period)
 from ..worktable.worktable import WorkTable
 from ..worktable._serial import _jsonable, _read_json, _write_json
-from .objects import EquationObject, GraphObject, ModelObject, ScenarioObject, TableObject
+from .objects import EquationObject, GraphObject, ModelObject, ScenarioObject, TableObject, TextObject
 from .sysobj import SystemObject
 from .varobj import VARObject, VECMObject
 from .output import TableOutput, say, spool
@@ -64,6 +64,10 @@ class Workfile:
         self._meta: Dict[str, Dict[str, Any]] = {}      # 시리즈 → 메타데이터(desc·unit·source·notes·agg …)
         self._pages: Dict[str, "Workfile"] = {}          # 다른 주기 페이지(이름 → 워크파일)
         self._results: Dict[str, str] = {}               # 풀이가 쓴 결과 시리즈(소문자 이름 → 누가: '모델·시나리오(_1)')
+        self.title: Optional[str] = None                  # 제목·메모(.equion 머리 — 없으면 이름)
+        self.note: str = ""
+        self._log: List[dict] = []                       # 한 일(.equion의 log — 파일 명령이 더한다)
+        self._source: Optional[dict] = None              # 연 .equion 파일 {path, revision, created} — 저장할 때 다른 쪽의 고침을 본다
 
     # ------------------------------------------------------------------
     # 기본 정보
@@ -1185,7 +1189,7 @@ class Workfile:
                     r = resid[d["name"]].dropna()
                     r.index = pd.to_datetime(r.index)
                     eq.residuals = r
-                obj._adopt(eq, d.get("spec"), loud=False)
+                obj._adopt(eq, d.get("spec"), loud=False, inputs=d.get("inputs"))
         elif t == "model":
             models.append(d)
         elif t == "system":
@@ -1199,6 +1203,8 @@ class Workfile:
         elif t == "table":
             fr = pd.read_json(io.StringIO(json.dumps(d["frame"])), orient="split")
             wf._register(TableObject(wf, d["name"], fr, title=d.get("title")))
+        elif t == "text":
+            wf._register(TextObject(wf, d["name"], d.get("md") or ""))
 
     def _replace_object(self, obj):
         old = self._objects.pop(obj.name.lower(), None)
@@ -1363,6 +1369,26 @@ class Workfile:
         self._objects.pop(name.lower(), None)
         return self._register(t)
 
+    def text(self, name: str, md: str = None) -> TextObject:
+        """메모 객체 — Markdown 글 하나(분석의 설명·판단·할 일). 워크파일과 함께 저장된다.
+
+        md를 주면 그 글로 쓰고(있으면 바꾼다), 주지 않으면 있는 메모를 돌려준다(없으면 빈 메모를 만든다).
+
+        오류
+            ValueError: 그 이름이 시리즈이거나 다른 종류의 객체임
+
+        예
+            >>> wf = eqn.datasets.load("toy_q")
+            >>> wf.text("memo", "# 메모\\n\\n소비함수는 2SLS로 추정했다.").md.splitlines()[0]
+            '# 메모'
+            >>> wf.obj("memo").kind
+            'text'
+        """
+        obj = self._get_or_new(name, TextObject)
+        if md is not None:
+            obj.md = str(md)
+        return obj
+
     def objects(self) -> TableOutput:
         """워크파일 객체 목록 표(종류·이름·요약, 시리즈 수 포함).
 
@@ -1385,6 +1411,8 @@ class Workfile:
                 info = f"식 {len(o._lines)}" + (f" · {o.method}" if o.method else " · (추정 전)")
             elif isinstance(o, (VARObject, VECMObject)):
                 info = " ".join(o.series)
+            elif isinstance(o, TextObject):
+                info = next((ln.strip() for ln in o.md.splitlines() if ln.strip()), "(빈 메모)")[:60]
             else:
                 info = f"{o.frame.shape[0]}×{o.frame.shape[1]}"
             rows.append({"이름": o.name, "종류": o.kind, "내용": info})
@@ -1401,48 +1429,25 @@ class Workfile:
     # ------------------------------------------------------------------
     # 저장 / 복원
     # ------------------------------------------------------------------
-    def save(self, path: str = None) -> str:
-        """워크파일을 `이름.eqw/` 폴더로 저장한다 — 시리즈·표본·메타데이터·페이지와 방정식(계수·잔차)·모델·시나리오·
-        시스템·VAR·VECM·그래프·표. 다시 열면 재추정 없이 그대로 돌아온다.
-
-        매개변수
-            path: 폴더 경로(.eqw는 붙여 준다, 기본: 워크파일 이름)
-
-        돌려주는 것
-            저장한 폴더 경로
-
-        오류
-            ValueError: 경로가 이미 파일임
-
-        예
-            >>> wf = eqn.datasets.load("toy_q")
-            >>> _ = wf.equation("eq_i").ls("I c Y(-1) R")
-            >>> wf.save("doc_save")
-            'doc_save.eqw'
-            >>> eqn.wfopen("doc_save.eqw").obj("eq_i").coefs.round(2).tolist()
-            [4.48, 0.15, -0.96]
-
-        관련: wfopen
-        """
-        out = path or self.name
-        if not out.endswith((EXT, *LEGACY_EXTS)):
-            out += EXT
-        if os.path.exists(out) and not os.path.isdir(out):
-            raise ValueError(f"저장 경로 {out}이(가) 파일입니다 — 워크파일은 폴더(.eqw)로 저장합니다. 다른 경로를 주세요")
-        os.makedirs(out, exist_ok=True)
-        write_frame(out, "data", self.data)
+    def _dump_objects(self):
+        """객체 → (JSON 목록, 잔차 {방정식 이름: Series}) — .equion 파일과 옛 .eqw 폴더가 함께 쓴다."""
         objs, resid = [], {}
         for o in self._objects.values():
             if isinstance(o, EquationObject):
-                d = {"type": "equation", "name": o.name, "spec": o.spec,
-                     "saved": o.eq.to_saved() if o.eq else None}
+                d = {"type": "equation", "name": o.name, "spec": o.spec}
+                if o.eq is not None and o.inputs:
+                    d["inputs"] = o.inputs
+                d["saved"] = o.eq.to_saved() if o.eq else None
                 if o.eq is not None and o.eq.residuals is not None:
                     resid[o.name] = o.eq.residuals
                 objs.append(d)
             elif isinstance(o, ModelObject):
-                objs.append({"type": "model", "name": o.name, "equations": list(o._eq_names),
-                             "identities": list(o._identities), "active": o._active,
-                             "scenarios": [_scenario_to_json(s, self) for s in o._scenarios.values()]})
+                d = {"type": "model", "name": o.name, "equations": list(o._eq_names),
+                     "identities": list(o._identities), "active": o._active,
+                     "scenarios": [_scenario_to_json(s, self) for s in o._scenarios.values()]}
+                if o._solved:
+                    d["solved"] = [dict(r) for r in o._solved.values()]
+                objs.append(d)
             elif isinstance(o, (SystemObject, VARObject, VECMObject)):
                 objs.append(o.to_json())
             elif isinstance(o, GraphObject):
@@ -1451,6 +1456,59 @@ class Workfile:
             elif isinstance(o, TableObject):
                 objs.append({"type": "table", "name": o.name, "title": o.title,
                              "frame": json.loads(o.frame.to_json(orient="split", date_format="iso"))})
+            elif isinstance(o, TextObject):
+                objs.append({"type": "text", "name": o.name, "md": o.md})
+        return objs, resid
+
+    def save(self, path: str = None, force: bool = False) -> str:
+        """워크파일을 `.equion` 파일 하나로 저장한다 — 시리즈·표본·메타데이터·페이지와 방정식(계수·잔차)·모델·시나리오·풀이 결과·
+        시스템·VAR·VECM·그래프·표·메모. 다시 열면 재추정 없이 그대로 돌아온다(D69 — 글 파일, JSON).
+
+        `.eqw`로 끝나는 경로를 주면 옛 폴더 형식(`.eqw/`)으로 쓴다. 이 워크파일을 그 파일에서 연 뒤 다른 쪽(Lectern·Claude·
+        터미널)이 그 파일을 고쳤으면 덮어쓰지 않는다(ConflictError — force=True면 덮어쓴다).
+
+        매개변수
+            path: 파일 경로(확장자가 없으면 .equion을 붙인다, 기본: 워크파일 이름) · `.eqw`로 끝나면 폴더
+            force: 다른 쪽이 고친 파일도 덮어쓴다
+
+        돌려주는 것
+            저장한 경로
+
+        오류
+            ConflictError: 연 뒤 다른 쪽이 그 파일을 고쳤음 · ValueError: 기간이 이어지지 않음·경로가 폴더(.equion)나 파일(.eqw)임 ·
+            ProjectBusy: 다른 쪽이 그 파일을 쓰는 중이라 기다렸지만 끝나지 않음
+
+        예
+            >>> wf = eqn.datasets.load("toy_q")
+            >>> _ = wf.equation("eq_i").ls("I c Y(-1) R")
+            >>> wf.save("doc_save")
+            'doc_save.equion'
+            >>> eqn.wfopen("doc_save.equion").obj("eq_i").coefs.round(2).tolist()
+            [4.48, 0.15, -0.96]
+
+        관련: wfopen · docs/reference/formats.md
+        """
+        from . import eqfile
+        out = path or self.name
+        bare = out.rstrip("/\\")
+        if bare.lower().endswith((EXT, *LEGACY_EXTS)) or \
+                (os.path.isdir(bare) and os.path.isfile(os.path.join(bare, "workfile.json"))):
+            return self._save_folder(bare)
+        if not bare.lower().endswith(eqfile.EXT):
+            bare += eqfile.EXT
+        eqfile.write(self, bare, force=force)
+        record_output(bare, "workfile")
+        say(f"[{self.name}] 저장 → {bare} (시리즈 {len(self.data.columns)} · 객체 {len(self._objects)}"
+            f" · revision {self._source['revision']})")
+        return bare
+
+    def _save_folder(self, out: str) -> str:
+        """옛 폴더 형식(.eqw/ — workfile.json + data.npz + residuals.npz + pages/)."""
+        if os.path.exists(out) and not os.path.isdir(out):
+            raise ValueError(f"저장 경로 {out}이(가) 파일입니다 — .eqw 워크파일은 폴더로 저장합니다. 다른 경로를 주세요")
+        os.makedirs(out, exist_ok=True)
+        write_frame(out, "data", self.data)
+        objs, resid = self._dump_objects()
         if resid:
             write_frame(out, "residuals", pd.DataFrame(resid))
         manifest = {
@@ -1465,7 +1523,7 @@ class Workfile:
             "pages": sorted(self._pages),
         }
         for key, pg in self._pages.items():
-            quiet(pg.save, os.path.join(out, "pages", key + EXT))
+            quiet(pg._save_folder, os.path.join(out, "pages", key + EXT))
         _write_json(os.path.join(out, "workfile.json"), _jsonable(manifest))
         record_output(out, "workfile")
         say(f"[{self.name}] 저장 → {out} (시리즈 {len(self.data.columns)} · 객체 {len(objs)})")
@@ -1473,7 +1531,7 @@ class Workfile:
 
     @staticmethod
     def load(path: str) -> "Workfile":
-        """저장한 워크파일(.eqw 폴더)을 연다 — 보통은 `eqn.wfopen(path)`를 쓴다.
+        """저장한 워크파일(.equion 파일 · 옛 .eqw 폴더)을 연다 — 보통은 `eqn.wfopen(path)`를 쓴다.
 
         복원하지 못한 객체(망가진 정의 등)는 건너뛰고 경고한다.
 
@@ -1485,6 +1543,13 @@ class Workfile:
 
         관련: wfopen · save
         """
+        if os.path.isfile(path):
+            from . import eqfile
+            wf = eqfile.read(path)
+            record_input(path, "workfile")
+            say(f"[{wf.name}] 열기 {path} (시리즈 {len(wf.data.columns)} · 객체 {len(wf._objects)}"
+                + (f" · 페이지 {len(wf._pages)}" if wf._pages else "") + f" · revision {wf._source['revision']})")
+            return wf
         man = _read_json(os.path.join(path, "workfile.json"))
         if man.get("format") not in (FORMAT, *LEGACY_FORMATS):
             raise ValueError(f"워크파일 형식이 아닙니다: {path}")
@@ -1492,44 +1557,69 @@ class Workfile:
         df = read_frame(path, "data")
         if df is None:
             raise ValueError(f"워크파일 자료(data.npz)가 없습니다: {path}")
-        wf = _from_frame(df, man["freq"], man["name"], check=False)
-        wf._data._indicators = dict(man.get("indicators") or {})
-        if man.get("smpl"):
-            a, b = man["smpl"]
+        pages = {key: quiet(Workfile.load, os.path.join(path, "pages", key + EXT)) for key in man.get("pages") or []}
+        wf = Workfile._from_parts(df, man["freq"], man["name"], indicators=man.get("indicators"), smpl=man.get("smpl"),
+                                  objects=man.get("objects", []), resid=read_frame(path, "residuals"),
+                                  metadata=man.get("metadata"),
+                                  results=man.get("results") if "results" in man else None, pages=pages)
+        say(f"[{wf.name}] 열기 {path} (시리즈 {len(wf.data.columns)} · 객체 {len(wf._objects)}"
+            + (f" · 페이지 {len(wf._pages)}" if wf._pages else "") + ")")
+        return wf
+
+    @staticmethod
+    def _from_parts(df: pd.DataFrame, freq: str, name: str, indicators: dict = None, smpl=None, objects=(),
+                    resid: pd.DataFrame = None, metadata: dict = None, results: dict = None, pages: dict = None,
+                    log: list = None) -> "Workfile":
+        """저장한 조각 → 워크파일(.equion 파일과 옛 .eqw 폴더가 함께 쓴다). 망가진 객체는 건너뛰고 경고한다.
+
+        results가 None이면 결과 시리즈를 적어 두기 전(0.9.0까지)의 워크파일 — 그 판이 쓸 수 있던 이름을 결과로 본다."""
+        wf = _from_frame(df, freq, name, check=False)
+        wf._data._indicators = dict(indicators or {})
+        if smpl:
+            a, b = smpl
             wf._smpl = (parse_period(a, wf.freq) if a else None, parse_period(b, wf.freq, end=True) if b else None)
-        resid = read_frame(path, "residuals")
         models, skipped = [], []
-        for d in man.get("objects", []):
+        for d in objects or []:
             try:
                 wf._restore_object(d, resid, models)
             except Exception as e:  # noqa: BLE001 — 객체 하나가 망가져도 워크파일은 연다
                 skipped.append(f"{d.get('type')} {d.get('name')}: {str(e)[:120]}")
                 wf._objects.pop(str(d.get("name", "")).lower(), None)
+        for d in models:
+            try:
+                wf._restore_model(d)
+            except Exception as e:  # noqa: BLE001
+                skipped.append(f"model {d.get('name')}: {str(e)[:120]}")
+                wf._objects.pop(str(d.get("name", "")).lower(), None)
         if skipped:
             from ..log import workfile as _wlog
             _wlog.warning("[WARN] 복원하지 못한 객체(건너뜀):\n  " + "\n  ".join(skipped))
-        for d in models:
-            m = wf._register(ModelObject(wf, d["name"]))
-            m._eq_names = list(d.get("equations", []))
-            m._identities = list(d.get("identities", []))
-            m._scenarios = {}
-            for sd in d.get("scenarios", []):
-                m._scenarios[sd["name"].lower()] = _scenario_from_json(m, sd, wf)
-            if "baseline" not in m._scenarios:
-                m._scenarios["baseline"] = ScenarioObject(m, "baseline", "_0")
-            m._active = d.get("active", "baseline")
-        wf._meta = {k: dict(v) for k, v in (man.get("metadata") or {}).items()}
-        if "results" in man:
-            wf._results = {str(k).lower(): str(v) for k, v in (man.get("results") or {}).items()}
-        else:                       # 결과 시리즈를 적어 두기 전(0.9.0까지)의 워크파일 — 그 판이 쓸 수 있던 이름을 결과로 본다
+        order = [str(d.get("name", "")).lower() for d in objects or []]       # 모델을 뒤에 되살려도 차례는 저장한 대로
+        wf._objects = {k: wf._objects[k] for k in sorted(wf._objects, key=lambda k: order.index(k) if k in order else len(order))}
+        wf._meta = {k: dict(v) for k, v in (metadata or {}).items()}
+        if results is not None:
+            wf._results = {str(k).lower(): str(v) for k, v in results.items()}
+        else:
             wf._results = _legacy_results(wf)
-        for key in man.get("pages") or []:
-            pg = quiet(Workfile.load, os.path.join(path, "pages", key + EXT))
+        for key, pg in (pages or {}).items():
             pg._parent = wf
             wf._pages[key] = pg
-        say(f"[{wf.name}] 열기 {path} (시리즈 {len(wf.data.columns)} · 객체 {len(wf._objects)}"
-            + (f" · 페이지 {len(wf._pages)}" if wf._pages else "") + ")")
+        wf._log = list(log or [])
         return wf
+
+    def _restore_model(self, d: dict):
+        m = self._register(ModelObject(self, d["name"]))
+        m._eq_names = list(d.get("equations", []))
+        m._identities = list(d.get("identities", []))
+        m._scenarios = {}
+        for sd in d.get("scenarios", []):
+            m._scenarios[sd["name"].lower()] = _scenario_from_json(m, sd, self)
+        if "baseline" not in m._scenarios:
+            m._scenarios["baseline"] = ScenarioObject(m, "baseline", "_0")
+        m._active = d.get("active", "baseline")
+        m._solved = {str(r["scenario"]).lower(): dict(r) for r in d.get("solved") or []
+                     if isinstance(r, dict) and r.get("scenario")}
+        return m
 
 
 class SeasonalResult:
@@ -1627,13 +1717,13 @@ def wfcreate(name: str, freq: str, start, end) -> Workfile:
 
 
 def wfopen(path: str, freq: str = None, name: str = None) -> Workfile:
-    """워크파일 열기 — 데이터 파일(xlsx·csv), 저장한 워크파일(`.eqw/`, 옛 `.mmw/`), 옛 Work Table 번들(`.wt/`).
+    """워크파일 열기 — 데이터 파일(xlsx·csv), 저장한 워크파일(`.equion` 파일, 옛 `.eqw/`·`.mmw/` 폴더), 옛 Work Table 번들(`.wt/`).
 
     데이터 파일은 첫 열을 날짜(2000-01-01)나 기간 라벨(2000Q1 · 2000M3 · 2000-03 · 2000)로 읽고 주기를 추론한다.
     빠진 기간은 빈 행(NaN)으로 채우고, 같은 날짜가 두 번이면 오류다. 저장한 워크파일은 재추정 없이 그대로 돌아온다.
 
     매개변수
-        path: 파일 또는 `.eqw` 폴더 경로
+        path: 파일(데이터·`.equion`) 또는 `.eqw` 폴더 경로 — 확장자 없이 주면 `.equion`·`.eqw`를 차례로 찾는다
         freq: 주기를 직접 정할 때 'Q' · 'M' · 'A'
         name: 워크파일 이름(기본: 파일 이름)
 
@@ -1651,6 +1741,11 @@ def wfopen(path: str, freq: str = None, name: str = None) -> Workfile:
     관련: wfcreate · Workfile.save · Workfile.read
     """
     p = path.rstrip("/\\")
+    from .eqfile import EXT as _NEW_EXT
+    if os.path.isfile(p) and p.lower().endswith(_NEW_EXT):
+        return apply_default_smpl(Workfile.load(p))
+    if not os.path.exists(p) and os.path.isfile(p + _NEW_EXT):
+        return apply_default_smpl(Workfile.load(p + _NEW_EXT))
     if os.path.isdir(p) and os.path.exists(os.path.join(p, "workfile.json")):
         return apply_default_smpl(Workfile.load(p))
     for ext in (EXT, *LEGACY_EXTS):
@@ -1757,10 +1852,27 @@ def _eval_scalar(node, arrays, t, T) -> float:
     return ev(node)
 
 
+def _period_run(s: pd.Series, freq: str) -> Optional[dict]:
+    """기간이 빠짐없이 이어진 시리즈 → {"start": "2010Q1", "values": [...]}(한 줄로 읽힌다). 아니면 None."""
+    if not len(s) or not isinstance(s.index, pd.DatetimeIndex):
+        return None
+    try:
+        p0, p1 = format_period(s.index[0], freq), format_period(s.index[-1], freq)
+        full = pd.DatetimeIndex(period_starts(parse_period(p0, freq), parse_period(p1, freq, end=True), freq))
+    except (ValueError, TypeError, KeyError):
+        return None
+    if len(full) != len(s) or not (full == s.index).all():
+        return None
+    return {"start": p0, "values": [float(v) for v in s.to_numpy(dtype=float)]}
+
+
 def _path_json(path, wf: Workfile):
-    """시나리오 경로(Series·dict·스칼라) → JSON."""
+    """시나리오 경로(Series·dict·스칼라) → JSON. 기간이 이어진 Series는 {"start", "values"}, 아니면 날짜별 {"series"}."""
     if isinstance(path, pd.Series):
         s = path.dropna()
+        run = _period_run(s, wf.freq)
+        if run is not None:
+            return run
         return {"series": {str(pd.Timestamp(k).date()) if isinstance(k, (pd.Timestamp, np.datetime64)) else str(k): float(v)
                            for k, v in s.items()}}
     if isinstance(path, dict):
@@ -1772,7 +1884,13 @@ def _path_json(path, wf: Workfile):
     return {"scalar": float(path)}
 
 
-def _path_from_json(d):
+def _path_from_json(d, freq: str = None):
+    if "start" in d and "values" in d and freq:              # 기간이 이어진 경로(.equion — 0.10부터)
+        vals = [np.nan if v is None else float(v) for v in d["values"]]
+        if not vals:
+            return pd.Series([], index=pd.DatetimeIndex([]), dtype=float)
+        p0 = parse_period(d["start"], freq)
+        return pd.Series(vals, index=pd.DatetimeIndex(period_starts(p0, p0 + (len(vals) - 1), freq)), dtype=float)
     if "series" in d:
         from ..data.periods import parse_dates
         items = d["series"]
@@ -1804,11 +1922,11 @@ def _scenario_to_json(so: ScenarioObject, wf: Workfile) -> dict:
 def _scenario_from_json(m: ModelObject, d: dict, wf: Workfile) -> ScenarioObject:
     so = ScenarioObject(m, d["name"], d["alias"])
     sc = so._sc
-    sc.exo_overrides = {k: _path_from_json(v) for k, v in d.get("overrides", {}).items()}
-    sc.excludes = {k: _path_from_json(v) for k, v in d.get("excludes", {}).items()}
-    sc.add_factors = {k: _path_from_json(v) for k, v in d.get("add_factors", {}).items()}
+    sc.exo_overrides = {k: _path_from_json(v, wf.freq) for k, v in d.get("overrides", {}).items()}
+    sc.excludes = {k: _path_from_json(v, wf.freq) for k, v in d.get("excludes", {}).items()}
+    sc.add_factors = {k: _path_from_json(v, wf.freq) for k, v in d.get("add_factors", {}).items()}
     sc.add_factor_inits = [tuple(x) for x in d.get("add_factor_inits", [])]
     sc.shocks = [tuple(x) for x in d.get("shocks", [])]
-    sc.controls = [(t, i, _path_from_json(p)) for t, i, p in d.get("controls", [])]
+    sc.controls = [(t, i, _path_from_json(p, wf.freq)) for t, i, p in d.get("controls", [])]
     sc.residual_af = bool(d.get("residual_af", False))
     return so

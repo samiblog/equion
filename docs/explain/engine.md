@@ -214,7 +214,7 @@ print(res["ok_count"], wt.model.endogenous_vars)
 | `hs(start, end, hs_id)` | 과거 재현. `start="auto"`면 모든 입력이 갖춰지는 첫 시점부터 |
 | `simulate` · `forecast(start, end, exog_fill=)` · `scenario(name)` | 모의 · 전망 · 시나리오 |
 | `blocks()` · `input_gaps()` · `extend(end, exog_fill=)` | 구조 · 결측 입력 · 기간 늘리기 |
-| `save(path)` · `WorkTable.load(path)` | 번들(`.wt/`) 저장·열기(재추정 없이) — 새 작업은 워크파일(`.eqw`)을 권합니다 |
+| `save(path)` · `WorkTable.load(path)` | 번들(`.wt/`) 저장·열기(재추정 없이) — 새 작업은 워크파일(`.equion`)을 권합니다 |
 | `resample(freq)` | 다른 주기 자료로 새 세션 |
 
 ## 방정식 파서와 IR

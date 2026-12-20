@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""`equion info` — 경로의 요약(데이터 파일·워크파일 .eqw·옛 번들 .wt·방정식 파일·보고서 폴더).
+"""`equion info` — 경로의 요약(데이터 파일·.equion 파일·워크파일 폴더 .eqw·옛 번들 .wt·방정식 파일·보고서 폴더).
 
 경로가 없으면 설치·실행 환경(버전·BLAS·스레드)을 보인다.
 """
@@ -64,6 +64,22 @@ def describe_workfile(path: str) -> dict:
                        for o in objs if o["type"] == "model"}}
 
 
+def describe_equion(path: str) -> dict:
+    from ..workfile.eqfile import read_document
+    doc = read_document(path)
+    w = doc.get("workfile") or {}
+    objs = doc.get("objects") or []
+    kinds = Counter(o.get("type") for o in objs if isinstance(o, dict))
+    return {"kind": "workfile", "path": path, "name": w.get("name"), "title": doc.get("title"), "freq": w.get("freq"),
+            "saved_at": doc.get("modified"), "revision": doc.get("revision"), "written_by": doc.get("written_by"),
+            "smpl": w.get("smpl"), "range": f"{w.get('start')}~{w.get('end')}",
+            "series": len(doc.get("series") or []), "objects": dict(kinds),
+            "models": {o["name"]: {"equations": len(o.get("equations", [])),
+                                   "identities": len(o.get("identities", [])),
+                                   "scenarios": [s["name"] for s in o.get("scenarios", [])]}
+                       for o in objs if isinstance(o, dict) and o.get("type") == "model"}}
+
+
 def describe_worktable(path: str) -> dict:
     man = _read_json(os.path.join(path, "worktable.json"))
     keep = ("name", "freq", "format_version", "engine_version", "saved_at")
@@ -116,6 +132,8 @@ def describe(path: str = None, freq: str = None, show_all: bool = False) -> dict
         return describe_data(p, freq=freq, show_all=show_all)
     if p.lower().endswith(".txt"):
         return describe_equations(p)
+    if p.lower().endswith(".equion"):
+        return describe_equion(p)
     raise ValueError(f"알 수 없는 파일 형식입니다: {path}")
 
 
@@ -126,7 +144,8 @@ _LABELS = {"kind": "종류", "path": "경로", "name": "이름", "freq": "주기
            "run_id": "실행 ID", "script": "스크립트", "status": "상태", "exit_code": "종료 코드",
            "started_at": "시작", "elapsed_sec": "소요(초)", "params": "매개변수", "solves": "풀이 수",
            "period_status": "기간 상태 합계", "outputs": "출력 수", "inputs": "입력 파일", "versions": "버전",
-           "platform": "플랫폼", "threads": "스레드 설정", "format_version": "형식 버전"}
+           "platform": "플랫폼", "threads": "스레드 설정", "format_version": "형식 버전", "title": "제목",
+           "revision": "고친 차례", "written_by": "쓴 판"}
 _KINDS = {"environment": "실행 환경", "data": "데이터 파일", "workfile": "워크파일", "worktable": "Work Table 번들",
           "equations": "방정식 파일", "report": "실행 보고서"}
 

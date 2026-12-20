@@ -323,8 +323,8 @@ wf.write("toy_out.xlsx", ["Y", "CN", "I"])                 # 기본은 표본 �
 wf.write("toy_out.csv", ["Y", "CN", "I"])
 other = eqn.wfcreate("other", "Q", "1970Q1", "2019Q4")
 print(other.read("toy_out.csv"))                           # 파일의 시리즈를 가져온다
-wf.save("tutorial1")                                       # tutorial1.eqw/ 폴더
-again = eqn.wfopen("tutorial1.eqw")
+wf.save("tutorial1")                                       # tutorial1.equion 파일 하나(JSON)
+again = eqn.wfopen("tutorial1.equion")
 print(again.smpl(), again.meta("YD")["desc"], list(again.pages))
 ```
 <!-- out -->
@@ -334,15 +334,13 @@ print(again.smpl(), again.meta("YD")["desc"], list(again.pages))
 [other] 새 워크파일 — 분기(Quarterly) 1970Q1~2019Q4 (200기)
 [other] read toy_out.csv — 시리즈 3
 ['Y', 'CN', 'I']
-[mon] 저장 → tutorial1.eqw/pages/mon.eqw (시리즈 4 · 객체 0)
-[toy_q] 저장 → tutorial1.eqw (시리즈 19 · 객체 0)
-[mon] 열기 tutorial1.eqw/pages/mon.eqw (시리즈 4 · 객체 0)
-[toy_q] 열기 tutorial1.eqw (시리즈 19 · 객체 0 · 페이지 1)
+[toy_q] 저장 → tutorial1.equion (시리즈 19 · 객체 0 · revision 1)
+[toy_q] 열기 tutorial1.equion (시리즈 19 · 객체 0 · 페이지 1 · revision 1)
 ('1970Q1', '2021Q4') 소득 − 정부지출 ['mon']
 ```
 
-워크파일 저장(`.eqw`)에는 시리즈·표본·메타데이터·페이지와, 다음 튜토리얼부터 만들 방정식(계수·잔차)·모델·시나리오·
-그래프·표가 모두 들어갑니다. 다시 열면 재추정 없이 그대로 돌아옵니다.
+워크파일 저장(`.equion` — JSON 글 파일 하나)에는 시리즈·표본·메타데이터·페이지와, 다음 튜토리얼부터 만들 방정식(계수·잔차)·모델·시나리오·
+풀이 결과·그래프·표·메모가 모두 들어갑니다. 다시 열면 재추정 없이 그대로 돌아옵니다. 형식은 [파일 형식](../reference/formats.md#equion-파일--한-분석을-글-파일-하나에).
 
 ## 정리
 
@@ -352,6 +350,6 @@ print(again.smpl(), again.meta("YD")["desc"], list(again.pages))
 | 읽기·쓰기 | `wf["Y"]` · `wf.elem` · `wf.to_pandas(labels=True)` · `wf["X"] = …` · `del wf["X"]` |
 | 표본 · 식 | `wf.smpl` · `wf.genr` · `wf.eval` |
 | 기간 · 주기 · 계절 | `wf.extend` · `wf.fill` · `wf.convert` · `wf.page` · `wf.seas` |
-| 파일 | `wf.write` · `wf.read` · `wf.save` · `eqn.wfopen("….eqw")` |
+| 파일 · 메모 | `wf.write` · `wf.read` · `wf.save`(`.equion` 파일 하나) · `eqn.wfopen("….equion")` · `wf.text("memo", "글")` |
 
 다음: [2. 방정식 추정](02-estimation.md). 관련 레시피: [자료 레시피](../howto/data.md).

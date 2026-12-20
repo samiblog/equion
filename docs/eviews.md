@@ -11,7 +11,7 @@ EViews에 익숙하다면 Equion의 작업 흐름은 낯설지 않습니다. 워
 
 | 익숙한 개념 | Equion | 비고 |
 |---|---|---|
-| 워크파일 | `wf = eqn.wfopen("data.xlsx")` · `eqn.wfcreate("w", "Q", "2000Q1", "2030Q4")` | 저장은 `wf.save("w")` → `w.eqw/` 폴더 |
+| 워크파일 | `wf = eqn.wfopen("data.xlsx")` · `eqn.wfcreate("w", "Q", "2000Q1", "2030Q4")` | 저장은 `wf.save("w")` → `w.equion` 파일(JSON) |
 | 페이지(다른 주기) | `pg = wf.page("annual", "A")` | 주기 변환 `wf.convert("Y", pg)` |
 | 표본 | `wf.smpl("2000Q1", "2019Q4")` · `wf.smpl("@all")` | 추정·풀이·genr·그래프의 기본 구간 |
 | 시리즈 | `wf["Y"]` | pandas Series. 대입 `wf["X"] = …` |
@@ -107,7 +107,7 @@ for g in (0.05, 0.10, 0.20):
 | 기간 상태 | 풀이 결과마다 기간별 `ok`·`partial`·`fallback`·`failed`와 이유가 남습니다(`r.status()`) |
 | 적합도 | `r.statistics()`가 RMSPE·MAE 등을 내고, 실측으로 대신한 기간은 뺍니다 |
 | 블록 풀이 | 모델을 블록으로 나눠 Newton(해석적 자코비안)으로 풀고, 안 되면 다른 방법으로 넘어갑니다([연립 풀이](explain/solving.md)) |
-| 저장 형식 | 워크파일은 폴더(`.eqw/`: JSON + numpy 압축 배열)입니다. `.wf1`은 읽지 않습니다 |
+| 저장 형식 | 워크파일은 `.equion` 파일 하나(JSON — 사람·AI가 그대로 읽는 글 파일)입니다. `.wf1`은 읽지 않습니다 |
 | 출력 | 표·그래프는 Equion의 형식입니다. 숫자는 같은 방법이면 같아야 하지만 표의 모양은 다릅니다 |
 
 ## 자료 옮기기

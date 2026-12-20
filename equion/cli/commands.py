@@ -103,13 +103,13 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--json", action="store_true", help="(.eqs) 결과를 JSON으로")
     r.add_argument("--manifest-to", help=argparse.SUPPRESS)
 
-    c = sub.add_parser("check", help="실행 없이 방정식 파일·스크립트를 검사한다")
-    c.add_argument("path", help="방정식 파일(.txt) · 스크립트(.py) · Equion 스크립트(.eqs)")
+    c = sub.add_parser("check", help="실행 없이 방정식 파일·스크립트·.equion 파일을 검사한다")
+    c.add_argument("path", help="방정식 파일(.txt) · 스크립트(.py) · Equion 스크립트(.eqs) · .equion 파일(형식과 낡은 결과)")
     c.add_argument("--data", metavar="FILE", help="데이터 파일·워크파일 — 변수 존재와 결측 입력까지 검사")
     c.add_argument("--freq", choices=("Q", "M", "A"), help="주기(데이터가 없거나 추론이 안 될 때)")
     c.add_argument("--smpl", metavar="S:E", help="결측 입력을 볼 구간(기본: 데이터 전체)")
     c.add_argument("--json", action="store_true", help="결과를 JSON으로")
-    c.add_argument("--strict", action="store_true", help="경고도 실패(종료 코드 3)로 본다")
+    c.add_argument("--strict", action="store_true", help="경고도 실패(종료 코드 3)로 본다(.equion이면 낡은 결과도)")
     c.add_argument("--set", dest="sets", action="append", default=[], metavar="이름=값", help="(.eqs) 매개변수도 검사")
     c.add_argument("--project", "-p", metavar="폴더", help="프로젝트 폴더(기본: 스크립트·지금 폴더에서 위로) — 상대 경로는 지금 폴더에서 없으면 이 폴더에서")
 
@@ -119,9 +119,9 @@ def build_parser() -> argparse.ArgumentParser:
     i.add_argument("--all", action="store_true", help="시리즈별 마지막 관측까지")
     i.add_argument("--json", action="store_true", help="결과를 JSON으로")
 
-    cv = sub.add_parser("convert", help="옛 저장 형식(레거시 pickle·.wt·.mmw)을 워크파일(.eqw)로")
-    cv.add_argument("src", help="원본: 레거시 pickle 파일 · .wt/ 번들 · .mmw/ · 데이터 파일")
-    cv.add_argument("dst", help="만들 워크파일 경로(.eqw가 붙는다)")
+    cv = sub.add_parser("convert", help="옛 저장 형식(.eqw·.mmw·.wt·레거시 pickle)과 데이터 파일을 .equion 파일로")
+    cv.add_argument("src", help="원본: 워크파일 폴더(.eqw/·.mmw/) · .wt/ 번들 · 레거시 pickle 파일 · 데이터 파일(xlsx·csv)")
+    cv.add_argument("dst", help="만들 파일(확장자가 없으면 .equion을 붙인다 — .eqw로 끝나면 옛 폴더). 있으면 덮지 않는다")
     cv.add_argument("--allow-pickle", action="store_true",
                     help="레거시 pickle을 연다(열 때 코드가 실행될 수 있음 — 믿을 수 있는 파일만)")
     cv.add_argument("--name", help="워크파일 이름")
@@ -575,6 +575,14 @@ def cmd_check(args) -> int:
     if args.path.lower().endswith(".eqs"):
         from .scriptcmds import cmd_check_eqs
         return cmd_check_eqs(args)
+    if args.path.lower().endswith(".equion"):
+        from ..workfile.eqfile import check_file, check_text
+        if not os.path.isfile(args.path):
+            fail(f"파일이 없습니다: {args.path}")
+            return EXIT_INPUT
+        rep = check_file(args.path)
+        print(json.dumps(rep, ensure_ascii=False, indent=2) if args.json else check_text(rep))
+        return EXIT_INPUT if not rep["ok"] or (args.strict and rep["stale"]) else EXIT_OK
     from .check import check_path
     path, data = args.path, args.data
     root = _project_root(args.project)

@@ -138,46 +138,49 @@ def _busy_project(root: str, waited: float) -> ProjectBusy:
                        f"(기다리는 시간: 환경 변수 {TIMEOUT_ENV})")
 
 
-def _open_lock(root: str, deadline: float):
-    d = os.path.join(root, "work")
-    path = os.path.join(d, LOCK_FILE)
+def _busy_file(label: str, waited: float) -> ProjectBusy:
+    return ProjectBusy(f"다른 쪽(터미널·Lectern·Claude)이 {label}을(를) 고치는 중입니다 — {waited:.0f}초 기다렸지만 끝나지 않았습니다. "
+                       "그 일이 끝난 뒤 다시 하세요. 아무것도 바꾸지 않았습니다. "
+                       f"(기다리는 시간: 환경 변수 {TIMEOUT_ENV})")
+
+
+def _open_lock(path: str, deadline: float, rel: str, busy):
+    d = os.path.dirname(path)
     delay = 0.005
     t0 = time.monotonic()
     while True:
         try:
-            os.makedirs(d, exist_ok=True)
+            if d:
+                os.makedirs(d, exist_ok=True)
             fh = open(path, "a+b")
         except OSError as e:
             if not is_busy(e) or time.monotonic() >= deadline:
-                raise as_busy(e, f"work/{LOCK_FILE}") from None
+                raise as_busy(e, rel) from None
             time.sleep(delay)
             continue
         if _try_lock(fh):
             return fh
         fh.close()
         if time.monotonic() >= deadline:
-            raise _busy_project(root, time.monotonic() - t0)
+            raise busy(time.monotonic() - t0)
         time.sleep(delay)
         delay = min(delay * 1.6, 0.1)
 
 
 @contextmanager
-def project_lock(root: str, wait: float = None):
-    """프로젝트 잠금 — `with project_lock(root) as first:`. first는 이 프로세스에서 처음 잡았으면 참(겹쳐 잡으면 거짓).
-
-    기다리는 시간(wait, 기본 EQUION_LOCK_TIMEOUT·30초)이 지나도 다른 명령이 쥐고 있으면 ProjectBusy."""
-    key = _key(root)
+def _hold(path: str, wait, rel: str, busy):
+    key = _key(path)
     with _GUARD:
         st = _HELD.setdefault(key, _Held())
     limit = timeout() if wait is None else wait
     t0 = time.monotonic()
     deadline = t0 + limit
     if not st.rlock.acquire(timeout=limit if limit > 0 else 0.001):
-        raise _busy_project(root, time.monotonic() - t0)
+        raise busy(time.monotonic() - t0)
     try:
         first = st.depth == 0
         if first:
-            st.fh = _open_lock(root, deadline)
+            st.fh = _open_lock(path, deadline, rel, busy)
         st.depth += 1
         try:
             yield first
@@ -188,6 +191,26 @@ def project_lock(root: str, wait: float = None):
                 _unlock(fh)
     finally:
         st.rlock.release()
+
+
+@contextmanager
+def project_lock(root: str, wait: float = None):
+    """프로젝트 잠금 — `with project_lock(root) as first:`. first는 이 프로세스에서 처음 잡았으면 참(겹쳐 잡으면 거짓).
+
+    기다리는 시간(wait, 기본 EQUION_LOCK_TIMEOUT·30초)이 지나도 다른 명령이 쥐고 있으면 ProjectBusy."""
+    path = os.path.join(root, "work", LOCK_FILE)
+    with _hold(path, wait, f"work/{LOCK_FILE}", lambda waited: _busy_project(root, waited)) as first:
+        yield first
+
+
+@contextmanager
+def file_lock(lockpath: str, label: str, wait: float = None):
+    """파일 하나의 잠금(.equion 파일 옆의 숨은 `.<이름>.lock`) — `with file_lock(자물쇠, "toy.equion") as first:`.
+
+    project_lock과 같은 규칙: 같은 프로세스에서는 겹쳐 잡아도 되고, 기다리는 시간이 지나도 다른 쪽이 쥐고 있으면 ProjectBusy
+    (글에 label — 사람이 알아볼 파일 이름)."""
+    with _hold(lockpath, wait, label, lambda waited: _busy_file(label, waited)) as first:
+        yield first
 
 
 def locked(fn):

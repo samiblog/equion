@@ -20,7 +20,7 @@
 | 주기 변환 | `wf.convert("Y", "A")` · `pg = wf.page("mon", "M")` → `wf.convert("Y", pg, method="denton")` |
 | 계절조정 | `wf.seas("CNNSA")` → `CNNSA_SA`·`CNNSA_SF` (`method="classical"`) |
 | 파일 입출력 | `wf.write("out.xlsx", ["Y"])` · `wf.read("more.csv")` |
-| 저장·열기 | `wf.save("work")` → `work.eqw/` · `eqn.wfopen("work.eqw")` |
+| 저장·열기 | `wf.save("work")` → `work.equion`(JSON 파일 하나) · `eqn.wfopen("work.equion")` |
 
 ## 방정식
 

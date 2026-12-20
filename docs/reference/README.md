@@ -7,7 +7,7 @@
 | [방정식 함수·지시자](functions.md) | 식에 쓰는 함수·시계열 연산·지시자 한 표 |
 | [출력 표 읽는 법](outputs.md) | 회귀 결과표·통계 사전·진단 표·풀이 상태·적합도·HS CSV의 항목 |
 | [오류 메시지](errors.md) | 메시지 → 원인 → 고치는 법(실제 메시지) |
-| [파일 형식](formats.md) | 방정식 파일 · 워크파일(.eqw) · HS CSV · 보고서 폴더 · manifest.json |
+| [파일 형식](formats.md) | 방정식 파일 · `.equion` 파일 · 옛 워크파일 폴더(.eqw) · HS CSV · 보고서 폴더 · manifest.json |
 | [예제 자료](datasets.md) | toy_q·toy_a·toy_m·klein_like의 참 모형과 변수, 실제 Klein 자료 쓰는 법 |
 
 ## docstring 쓰는 법

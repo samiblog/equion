@@ -128,7 +128,7 @@ print(dec.drivers, dec.table("P").round(3).iloc[-1].to_dict())
 
 ```python
 wf.save("toy_scen")
-w2 = eqn.wfopen("toy_scen.eqw")
+w2 = eqn.wfopen("toy_scen.equion")
 m2 = w2.obj("toy")
 print(list(m2.scenarios))
 r = m2.solve(scenario="mix")
@@ -136,8 +136,8 @@ print(r.counts()["ok"], round(w2.elem("Y" + m2.scenario("mix").alias, "2019Q4"),
 ```
 <!-- out -->
 ```text
-[toy_q] 저장 → toy_scen.eqw (시리즈 39 · 객체 4)
-[toy_q] 열기 toy_scen.eqw (시리즈 39 · 객체 4)
+[toy_q] 저장 → toy_scen.equion (시리즈 39 · 객체 4 · revision 1)
+[toy_q] 열기 toy_scen.equion (시리즈 39 · 객체 4 · revision 1)
 ['baseline', 'g0', 'g5', 'g10', 'g20', 'oil', 'mix']
 [toy] mix(_6) dynamic 2015Q1~2019Q4: 정상 20 · 일부식 제외 0 · 실패대체 0 · 실패 0
 20 630.3

@@ -779,8 +779,8 @@ class Model:
     # Work Table (EViews workfile 대응) — 레거시 단일 pickle
     # ========================================================================
     def save_worktable(self, path: str) -> str:
-        """현재 작업 상태 전체를 단일 pickle로 저장한다(레거시 — 1.0에서 없어짐, 워크파일 .eqw 권장)."""
-        warnings.warn("save_worktable(pickle)은 1.0에서 없어집니다 — 워크파일(.eqw)을 쓰세요", DeprecationWarning,
+        """현재 작업 상태 전체를 단일 pickle로 저장한다(레거시 — 1.0에서 없어짐, 워크파일 .equion 권장)."""
+        warnings.warn("save_worktable(pickle)은 1.0에서 없어집니다 — 워크파일(.equion)을 쓰세요", DeprecationWarning,
                       stacklevel=2)
         if not os.path.splitext(path)[1]:
             path += '.wt'

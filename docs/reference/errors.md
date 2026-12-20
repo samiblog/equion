@@ -362,7 +362,7 @@ ValueError: 시스템에는 항등식을 넣지 않습니다(모델에서 .appen
 
 ## 저장
 
-**저장 경로가 파일** — 워크파일은 폴더(.eqw)로 저장한다.
+**저장 경로가 파일** — 옛 형식(.eqw)으로 저장하면 폴더로 쓴다(`.equion`은 파일 하나).
 
 <!-- error -->
 ```python
@@ -371,7 +371,7 @@ wf.save("afile.eqw")
 ```
 <!-- out -->
 ```text
-ValueError: 저장 경로 afile.eqw이(가) 파일입니다 — 워크파일은 폴더(.eqw)로 저장합니다. 다른 경로를 주세요
+ValueError: 저장 경로 afile.eqw이(가) 파일입니다 — .eqw 워크파일은 폴더로 저장합니다. 다른 경로를 주세요
 ```
 
 **모르는 확장자** — 시리즈 쓰기는 .xlsx·.csv, 그래프는 .html(·.png·.svg·.pdf), 표는 .csv·.xlsx·.html·.txt.

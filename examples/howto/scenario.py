@@ -56,7 +56,7 @@ print(dec.drivers, dec.table("P").round(3).iloc[-1].to_dict())
 
 # %% R31. 시나리오를 저장하고 다시 쓰기
 wf.save("toy_scen")
-w2 = eqn.wfopen("toy_scen.eqw")
+w2 = eqn.wfopen("toy_scen.equion")
 m2 = w2.obj("toy")
 print(list(m2.scenarios))
 r = m2.solve(scenario="mix")

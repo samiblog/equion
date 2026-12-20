@@ -9,7 +9,7 @@ test_workfile.py — 워크파일 API(라이브러리 1단계) 테스트.
   B. 방정식 객체: ls(표본 적용)·tsls·nls·fixed, 출력표, pandas 결과, 단일식 forecast
   C. 모델 객체: merge(파일·객체)·append·drop·blocks, solve → 별칭 시리즈(엔진 HS와 동일), 시나리오
   D. 전망·확률·control·승수, 그래프·표, params, 오류 메시지
-  E. 저장/복원(.eqw)·옛 Work Table 번들 가져오기
+  E. 저장/복원(.equion·옛 .eqw)·옛 Work Table 번들 가져오기
 자료는 패키지의 예제 자료(eqn.datasets.toy_q — 참 모형을 아는 가상 자료)만 쓴다.
 """
 
@@ -235,6 +235,7 @@ def main():
     print("=" * 80)
     path = quiet(wf.save, os.path.join(tmp, "toy"))
     w2 = quiet(eqn.wfopen, path)
+    check("저장 기본은 .equion 파일 하나(D69)", path.endswith("toy.equion") and os.path.isfile(path))
     check("저장/복원: 시리즈·객체·표본", w2.data.shape == wf.data.shape and set(w2._objects) == set(wf._objects)
           and w2.smpl() == wf.smpl())
     check("복원: 방정식 계수 그대로(재추정 없음)", np.allclose(w2.eq_cp.coefs.to_numpy(), eq.coefs.to_numpy()))
@@ -256,7 +257,7 @@ def main():
     from equion._compat import load_pickle
     old = "macro" + "model"
     legacy = os.path.join(tmp, "legacy_wf.mmw")
-    _shutil.copytree(path, legacy)
+    _shutil.copytree(quiet(wf.save, os.path.join(tmp, "toy_folder.eqw")), legacy)
     mj = os.path.join(legacy, "workfile.json")
     with open(mj, encoding="utf-8") as fh:
         man = _json.load(fh)
@@ -651,7 +652,7 @@ def main():
     ws_ = eqn.datasets.load("toy_q")
     ms_ = ws_.model("m").merge("I c Y(-1) R", "CN c Y CN(-1)").append("Y = CN + I + G")
     quiet(ms_.solve, "2010Q1", "2010Q4")
-    p_s = quiet(ws_.save, os.path.join(tmpz, "results"))
+    p_s = quiet(ws_.save, os.path.join(tmpz, "results.eqw"))   # 옛 폴더 — 목록이 없는 옛 워크파일을 흉내 낸다
     ws2 = quiet(eqn.wfopen, p_s)
     quiet(ws2.obj("m").solve, "2011Q1", "2011Q4")
     man_ = json.loads(open(os.path.join(p_s, "workfile.json"), encoding="utf-8").read())

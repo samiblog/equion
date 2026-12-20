@@ -91,7 +91,7 @@ m.solve()                                                          # → *_1 시
 print(m.compare("Y").tail(4).round(1))
 
 m.forecast("2020Q1", "2021Q4", exog_fill="trend", scenario="baseline")      # 전망
-wf.save("toy")                                                     # → toy.eqw/
+wf.save("toy")                                                     # → toy.equion(JSON 파일 하나)
 ```
 
 모든 결과는 pandas 객체라 Python에서 바로 이어 씁니다 — `eq.diagnostics()`·`eq.wald("c(2) = 0")`·

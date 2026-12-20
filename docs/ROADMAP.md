@@ -159,7 +159,7 @@ Equion Desk 개발 계획(`DESK_DEVPLAN.md`)의 단계 E. 끝나면 Desk 없이�
 제안서 [`LECTERN.md`](LECTERN.md). 인터페이스는 명령줄(주로 AI와의 대화)과 Lectern의 Equion 탭 둘, 작업 단위는 `.equion` 파일 하나(D69).
 
 - [x] F0 결정과 정리 (2026-12-20) — D68~D70, Desk 걷기(`desk/`·uv workspace·사용설명서·CI 작업·`equion desk show`), `--template project`, 안내·README·로드맵
-- [ ] F1 `.equion` 판 1 — JSON Schema, 읽기·쓰기(워크파일 API), 옛 형식 변환, 한 모양 쓰기, 결과의 지문과 낡음, 함께 쓰기(revision·자물쇠·바꿔 끼우기)
+- [x] F1 `.equion` 판 1 (2026-12-20) — JSON Schema, 읽기·쓰기(워크파일 API), 옛 형식 변환, 한 모양 쓰기, 결과의 지문과 낡음, 함께 쓰기(revision·자물쇠·바꿔 끼우기)
 - [ ] F2 파일 중심 명령줄 — 파일을 첫 대상으로 받는 명령, JSON 출력, `show` 요약, 한 일 기록, 등록부 넓히기, Claude용 안내·스킬, Lectern 작성 규칙의 md,
       프로젝트의 지금 상태를 `.equion`으로(`snapshot`)
 - [ ] F3 작업 프로세스 규약 — `equion serve --stdio`, 요청 여덟 가지(hello·list·outline·catalog·view·run·new·check), Lectern 없이 규약 시험

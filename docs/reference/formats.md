@@ -453,9 +453,109 @@ HS·전망 기록이 있으면 종료 코드 2입니다.
 가리키는 단계의 기록을 지우지 않고, 실행 기록 자체는 `--kind run`일 때만 지웁니다(재연할 수 있게). 판(equion)이 다르면 알리고 허용오차로
 견줍니다. 재연 기록과 Python에서 연 실행(`origin: python`)은 다시 재연하지 않습니다.
 
-## 워크파일(`.eqw/` 폴더)
+## `.equion` 파일 — 한 분석을 글 파일 하나에
 
-`wf.save("이름")`이 만드는 폴더입니다. 다시 열면(`eqn.wfopen`) 재추정 없이 계수·잔차·모델·시나리오가 그대로 돌아옵니다.
+`.equion`은 한 분석(자료 · 식과 추정 결과 · 모형 · 시나리오 · 풀이 결과 · 그래프 · 표 · 메모 · 한 일)을 담는 파일 하나입니다(D69).
+바탕은 JSON이라 메모장 · 편집기 · Lectern · Claude가 그대로 읽고, git 차이도 사람이 읽을 수 있습니다. pickle이나 코드가 없어 열어도 아무것도
+실행되지 않습니다. `wf.save("이름")`이 쓰고(확장자를 주지 않으면 `.equion`), `eqn.wfopen("이름.equion")`이 엽니다(재추정 없이 그대로).
+`.eqw`로 끝나는 경로를 주면 전처럼 폴더(`.eqw/`)로 씁니다. 옛 형식은 `equion convert 옛.eqw 새이름`으로 바꿉니다.
+
+```json
+{
+  "format": "equion",
+  "format_version": 1,
+  "revision": 3,
+  "written_by": "equion 0.10.0",
+  "created": "2026-12-20T10:00:00+09:00",
+  "modified": "2026-12-20T11:30:12+09:00",
+  "title": "소비함수와 작은 모형",
+  "note": "toy_q 예제 자료로 추정하고 푼다",
+  "workfile": {"name": "toy_q", "freq": "Q", "start": "1970Q1", "end": "2019Q4", "smpl": ["1971Q1", "2019Q4"], "indicators": {}},
+  "objects": [
+    {"type": "equation", "name": "eq_i", "spec": "I c Y(-1) R", "inputs": "sha256:…", "saved": {…}},
+    {"type": "model", "name": "m_toy", "equations": ["eq_i", "eq_cn"], "identities": ["Y = CN + I + G"], …},
+    {"type": "text", "name": "memo", "md": "# 메모\n\n…"}
+  ],
+  "log": [],
+  "series": [
+    {"name": "CN", "meta": {"unit": "조원"}, "values": [101.2, 102.5, …]},
+    {"name": "Y_0", "result": "모델 m_toy·시나리오 baseline(_0)", "values": [null, null, …, 624.9]}
+  ],
+  "residuals": [{"equation": "eq_i", "values": [null, 0.12, …]}],
+  "pages": []
+}
+```
+
+실제로 만들어 보면 이렇습니다(시각 · 판은 빼고 찍는다).
+
+```python
+import json
+from pathlib import Path
+
+import equion as eqn
+
+wf = eqn.datasets.load("toy_q")
+eq = wf.equation("eq_i").ls("I c Y(-1) R")
+m = wf.model("m_toy").merge(eq, "CN c Y CN(-1)").append("Y = CN + I + G")
+r = m.solve("2010Q1", "2019Q4")
+wf.text("memo", "# 메모\n\n투자함수는 OLS로 추정했다.")
+path = wf.save("demo_file")
+doc = json.loads(Path(path).read_text(encoding="utf-8"))
+print({k: doc[k] for k in ("format", "format_version", "revision", "title")})
+print(list(doc))
+print([(o["type"], o["name"]) for o in doc["objects"]])
+objs = {o["name"]: o for o in doc["objects"]}
+print(objs["eq_i"]["inputs"].startswith("sha256:"), [x["scenario"] for x in objs["m_toy"]["solved"]])
+print([(x["name"], x.get("result")) for x in doc["series"] if x["name"].startswith("Y")])
+```
+<!-- out -->
+```text
+[toy_q] 열기 toy_q.csv — 분기(Quarterly) 1970Q1~2019Q4 · 시리즈 10
+[eq_i] OLS I — n=199, R²=0.9985
+[eq_cn] OLS CN — n=199, R²=0.9999
+[m_toy] baseline(_0) dynamic 2010Q1~2019Q4: 정상 40 · 일부식 제외 0 · 실패대체 0 · 실패 0
+[toy_q] 저장 → demo_file.equion (시리즈 13 · 객체 4 · revision 1)
+{'format': 'equion', 'format_version': 1, 'revision': 1, 'title': 'toy_q'}
+['format', 'format_version', 'revision', 'written_by', 'created', 'modified', 'title', 'note', 'workfile', 'objects', 'log', 'series', 'residuals', 'pages']
+[('equation', 'eq_i'), ('model', 'm_toy'), ('equation', 'eq_cn'), ('text', 'memo')]
+True ['baseline']
+[('Y', None), ('Y_0', '모델 m_toy·시나리오 baseline(_0)')]
+```
+
+표 1. `.equion`의 구역
+
+| 구역 | 담는 것 |
+|---|---|
+| 머리 | 형식 이름 · 형식 판 · 고친 차례(`revision`) · 쓴 equion 판 · 만든 때 · 고친 때 · 제목 · 메모 |
+| `workfile` | 워크파일 이름 · 주기 · 처음과 끝 기간 · 표본 · 지시자 |
+| `objects` | 방정식(식 · 추정 결과 · 입력 지문) · 모형(식 · 항등식 · 시나리오 · 푼 기록) · 시스템 · VAR · VECM · 그래프 · 표 · 메모 |
+| `log` | 한 일 — 한 줄에 하나(파일 명령이 쓴다) |
+| `series` | 시리즈 하나에 한 항목 — 이름 · 메타데이터 · 풀이 결과면 누가 썼는지 · 값(한 줄) |
+| `residuals` | 방정식 잔차 — 기간은 워크파일 전체, 추정에 쓰지 않은 기간은 null |
+| `pages` | 다른 주기 페이지 — 같은 모양(`key`가 페이지 이름) |
+
+쓰는 모양은 하나입니다 — 같은 내용이면 같은 글자. UTF-8 · LF · BOM 없음, 열쇠 차례 고정, 들여쓰기 2칸, 값 목록은 한 줄. 큰 숫자 구역(시리즈 ·
+잔차 · 페이지)은 끝에 있어 앞부분만 읽어도 무엇이 들었는지 압니다. 실수는 되읽으면 같은 값이 되는 가장 짧은 표기라 저장 · 열기를 거쳐도
+계산이 비트까지 같습니다. 결측은 `null`, 시리즈 값의 ±무한은 `"Infinity"` · `"-Infinity"`, 객체 안의 NaN · 무한은 `{"$float": "NaN"}`입니다
+(표준 JSON에는 NaN이 없습니다). 기간은 이어져야 합니다(빠진 기간은 빈 값으로 채운 뒤 저장).
+
+**결과의 지문**: 방정식에는 추정할 때의 입력(식 · 추정법 · 설정 · 표본과 식에 나오는 시리즈의 값 — 추정에 쓴 마지막 기간까지)의 지문
+`inputs`가, 모형에는 시나리오마다 풀 때의 입력(식 · 계수 · 항등식 · 시나리오 · 풀이 설정과 그 시리즈의 값 — 푼 마지막 기간까지)의 지문이
+`solved`에 붙습니다. 파일을 손으로 고치거나 자료를 바꿔 지문이 맞지 않으면 `equion check 파일.equion`이 낡은 결과로 알립니다(몰래 다시
+계산하지 않습니다 — 다시 추정하거나 풀면 맞습니다). 관계없는 시리즈를 더하거나 기간을 늘리는 것은 낡음이 아닙니다.
+
+**함께 쓰기**: 저장은 같은 폴더의 숨은 자물쇠 파일(`.<이름>.equion.lock` — 지워도 된다)을 잡고, 그 파일을 연 뒤 다른 쪽(Lectern · Claude ·
+터미널)이 고쳤으면(`revision`이 달라졌으면) 덮어쓰지 않고 `ConflictError`를 냅니다(`force=True`면 덮어씁니다). 임시 파일에 다 쓴 뒤
+바꿔 끼우므로 반쪽 파일이 남지 않습니다. 다른 워크파일을 같은 이름으로 저장하면 덮어쓰고 `revision`은 이어집니다.
+
+**검사**: `equion check 파일.equion`이 모양(머리 · 기간 · 값의 길이와 숫자 · 이름 겹침 · 객체 종류)과 낡은 결과를 봅니다 — 모양이
+틀리면 종료 코드 3, 낡은 결과는 알리되 0(`--strict`면 3), `--json`이면 `{"ok", "problems", "stale", …}`. 모양의 정의는 JSON Schema
+파일(패키지의 `equion/workfile/equion.schema.json`)에도 있습니다.
+
+## 옛 워크파일 폴더(`.eqw/`)
+
+0.9까지의 저장 형식입니다. `.eqw`로 끝나는 경로를 주면 지금도 이 폴더로 씁니다(`wf.save("이름.eqw")`). 다시 열면(`eqn.wfopen`) 재추정 없이
+계수·잔차·모델·시나리오가 그대로 돌아옵니다. 새 작업은 `.equion`을 씁니다 — 바꾸기는 `equion convert 이름.eqw 새이름`.
 
 ```python
 import json
@@ -468,7 +568,7 @@ wf = eqn.datasets.load("toy_q")
 eq = wf.equation("eq_i").ls("I c Y(-1) R")
 wf.model("m_toy").merge(eq, "CN c Y CN(-1)").append("Y = CN + I + G")
 wf.page("annual", "A")
-path = wf.save("demo")
+path = wf.save("demo.eqw")
 for f in sorted(Path(path).rglob("*")):
     if f.is_file():
         print(f.relative_to(path).as_posix())

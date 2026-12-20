@@ -462,7 +462,7 @@ class WorkTable:
         fmt='pickle': 객체 그래프 단일 파일(레거시 호환).
         """
         if fmt == "pickle":
-            warnings.warn("fmt='pickle'은 1.0에서 없어집니다 — 번들(fmt='bundle') 또는 워크파일(.eqw)을 쓰세요",
+            warnings.warn("fmt='pickle'은 1.0에서 없어집니다 — 번들(fmt='bundle') 또는 워크파일(.equion)을 쓰세요",
                           DeprecationWarning, stacklevel=2)
             return self._save_pickle(path)
         if fmt != "bundle":

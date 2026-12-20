@@ -21,7 +21,7 @@ from ..scenario import (Scenario, control_simulation, missing_exogenous, missing
                         stochastic_simulation)
 from ..system.model import Model
 from ..system.simulate import SimulationResult
-from .output import GraphOutput, TableOutput, say, spool
+from .output import GraphOutput, TableOutput, TextOutput, say, spool
 from .runtime import quiet, record_input, record_output, record_solve
 
 _METHOD_LABEL = {"ols": "최소제곱(OLS)", "wls": "가중 최소제곱(WLS)", "tsls": "2단계 최소제곱(TSLS)",
@@ -53,6 +53,7 @@ class EquationObject:
         self.name = name
         self.eq: Optional[Equation] = None
         self.spec: Optional[str] = None
+        self.inputs: Optional[str] = None      # 추정할 때 입력의 지문(.equion — 낡음 보기)
         self.version = 0
 
     def __repr__(self):
@@ -76,8 +77,13 @@ class EquationObject:
             return eq
         return quiet(build)
 
-    def _adopt(self, eq: Equation, spec: str, loud: bool = True):
+    def _adopt(self, eq: Equation, spec: str, loud: bool = True, inputs=True):
+        """추정 결과를 이 객체에 — inputs: True면 지금 입력의 지문을 만든다, 글이면 그 지문(파일에서), None이면 없음."""
         self.eq, self.spec = eq, spec
+        if inputs is True:
+            from .eqfile import equation_inputs
+            inputs = equation_inputs(self._wf, eq, spec)
+        self.inputs = inputs
         self.version += 1
         if loud:
             st = eq.statistics
@@ -1210,6 +1216,7 @@ class ModelObject:
         self._engine: Optional[Model] = None
         self._key = None
         self.last: Optional[SolveResult] = None
+        self._solved: Dict[str, dict] = {}       # 시나리오(소문자) → 푼 기록 {scenario, alias, start, end, mode, options, inputs}
         self.version = 0
         self.scenario("baseline", alias="_0")
 
@@ -1567,10 +1574,19 @@ class ModelObject:
         self.last = SolveResult(self.name, sc.name, sc.alias, sim,
                                 wf._label(wf.data.index[s]), wf._label(wf.data.index[e]), engine=model)
         record_solve(self.last)
+        self._record_solved(sc, mode, opts)
         c = sim.counts()
         say(f"[{self.name}] {sc.name}({sc.alias}) {mode} {self.last.start}~{self.last.end}: 정상 {c['ok']} · "
             f"일부식 제외 {c['partial']} · 실패대체 {c['fallback']} · 실패 {c['failed']}")
         return self.last
+
+    def _record_solved(self, sc, mode: str, opts: dict):
+        """푼 기록과 그 입력의 지문(.equion — 푼 뒤 식·계수·시나리오·자료가 바뀌면 낡음)."""
+        from .eqfile import model_inputs, _plain
+        options = {"start": self.last.start, "end": self.last.end, "mode": mode,
+                   **{k: _plain(v) for k, v in sorted(opts.items()) if isinstance(v, (str, int, float, bool, type(None)))}}
+        self._solved[sc.name.lower()] = {"scenario": sc.name, "alias": sc.alias, "options": options,
+                                         "inputs": model_inputs(self._wf, self, sc.name, options)}
 
     def forecast(self, start, end, exog_fill: str = None, mode: str = "dynamic", scenario=None,
                  **opts) -> SolveResult:
@@ -1884,6 +1900,29 @@ class GraphObject:
             'doc_graph.html'
         """
         return self.output().save(path)
+
+
+class TextObject:
+    """메모 — Markdown 글 하나(분석의 설명·판단·할 일). 워크파일과 함께 저장된다."""
+
+    kind = "text"
+
+    def __init__(self, wf, name: str, md: str = ""):
+        self._wf = wf
+        self.name = name
+        self.md = str(md or "")
+
+    def __repr__(self):
+        first = next((ln.strip() for ln in self.md.splitlines() if ln.strip()), "(빈 메모)")
+        return f"<메모 {self.name}: {first[:40]}>"
+
+    def output(self) -> TextOutput:
+        """메모 출력(TextOutput)."""
+        return TextOutput(self.md, title="", name=self.name)
+
+    def show(self):
+        """메모를 보인다."""
+        spool.show(self.output())
 
 
 class TableObject:

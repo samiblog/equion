@@ -8,7 +8,20 @@ Equion의 판별 변경 기록. 새것이 위에 있습니다. 설계 결정은 
 방향을 바꿨다(D68~D70, 2026-12-20): 인터페이스는 명령줄(주로 AI와의 대화로)과 Lectern 추가 기능(Equion 탭) 둘, 작업 단위는 `.equion` 파일 하나.
 계획은 [`docs/LECTERN.md`](docs/LECTERN.md).
 
+### 새 기능
+- **`.equion` 파일**(D69): 한 분석(자료 · 식과 추정 결과 · 모형 · 시나리오 · 풀이 결과 · 그래프 · 표 · 메모 · 한 일)을 JSON 글 파일 하나에.
+  같은 내용이면 같은 글자(열쇠 차례 고정 · 시리즈 하나는 한 줄 · 큰 숫자는 끝), 실수는 가장 짧은 표기라 저장 · 열기를 거쳐도 계산이 비트까지 같다.
+  추정 · 풀이 결과에 입력의 지문을 붙여 손으로 고치거나 자료가 바뀌면 낡은 결과로 알린다(`equion.workfile.eqfile.stale`). 저장은 숨은 자물쇠
+  (`.<이름>.equion.lock`)와 고친 차례(`revision`)로 다른 쪽(Lectern · Claude · 터미널)의 고침을 덮지 않는다(`ConflictError` — `force=True`면 덮어씀).
+  형식의 정의는 JSON Schema(`equion/workfile/equion.schema.json`)와 [파일 형식](docs/reference/formats.md).
+- **메모 객체** `wf.text(이름, md)` — Markdown 글 하나를 워크파일에(`TextObject`).
+- `equion check 파일.equion` — 형식과 낡은 결과(`--strict`면 낡은 결과도 3, `--json`). `equion info 파일.equion`.
+
 ### 바뀜
+- **`wf.save("이름")`의 기본이 `.equion` 파일**이다(전: `이름.eqw/` 폴더). `.eqw`로 끝나는 경로를 주면 전처럼 폴더로 쓴다. `eqn.wfopen("이름")`은
+  `이름.equion` · `이름.eqw/`를 차례로 찾는다. 옛 `.eqw/` · `.mmw/` · `.wt/`는 계속 읽는다. `wf.save(…, force=False)` 인자가 더해졌다.
+- `equion convert 옛것 새이름`의 결과가 `.equion` 파일이다(전: `.eqw/` — `.eqw`로 끝나는 새이름을 주면 그대로). 있는 파일 · 폴더는 덮지 않는다(3).
+- 방정식 객체에 `inputs`(추정할 때 입력의 지문), 모델 객체에 `_solved`(시나리오마다 푼 기록과 지문)가 있다 — 옛 `.eqw/`에도 함께 쓴다.
 - **Equion Desk를 그만둔다**(D68): `0.2.0rc3`에서 멈추고 정식판은 내지 않는다. 저장소에서 `desk/` 패키지(uv workspace)·Desk 사용설명서(`docs/desk/`)·
   CI의 Desk 작업 셋을 걷었다 — 코드와 설명서는 태그 `desk-v0.2.0rc3`에 있고, 기획 자료는 `docs/archive/`로 옮겼다.
 - **`equion desk show`와 `Project.desk_show`를 없앴다** — 알릴 앱이 없다. 요청 파일 `work/desk/requests.jsonl`도 쓰지 않는다(옛 파일은 그대로 둬도 된다).

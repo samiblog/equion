@@ -67,7 +67,7 @@ Equion 0.9.1의 공개 API — `docs/make_api.py`가 코드의 서명과 docstri
 | `print_version` | `()` | 버전 정보를 찍는다. |
 | `Workfile` | `클래스(wt, name=None)` | 시계열(시리즈)·표본·객체(방정식·모델·그래프·표)를 담는 작업 단위. |
 | [`wfcreate`](#eqnwfcreate) | `(name, freq, start, end)` | 빈 워크파일을 만든다(모의 실험·가정 경로 만들기). |
-| [`wfopen`](#eqnwfopen) | `(path, freq=None, name=None)` | 워크파일 열기 — 데이터 파일(xlsx·csv), 저장한 워크파일(`.eqw/`, 옛 `.mmw/`), 옛 Work Table 번들(`.wt/`). |
+| [`wfopen`](#eqnwfopen) | `(path, freq=None, name=None)` | 워크파일 열기 — 데이터 파일(xlsx·csv), 저장한 워크파일(`.equion` 파일, 옛 `.eqw/`·`.mmw/` 폴더), 옛 Work Table 번들(`.wt/`). |
 | `show` | `(*objs)` | 출력 객체·워크파일 객체·DataFrame을 실행 환경에 맞게 보이고 스풀에 남긴다. |
 | [`params`](#eqnparams) | `(**defaults)` | 스크립트 매개변수 — 기본값을 주면 명령줄 `--set 이름=값`(또는 환경변수 EQUION_PARAMS의 JSON)이 덮는다. |
 | [`secret`](#eqnsecret) | `(name, default=None)` | 비밀 값(API 키 등)을 환경변수에서 읽는다 — 스크립트·명령줄·보고서에 값을 남기지 않으려고 쓴다. |
@@ -112,14 +112,14 @@ sim.freq, len(sim.data), sim.smpl()
 
 `wfopen(path, freq=None, name=None)`
 
-워크파일 열기 — 데이터 파일(xlsx·csv), 저장한 워크파일(`.eqw/`, 옛 `.mmw/`), 옛 Work Table 번들(`.wt/`).
+워크파일 열기 — 데이터 파일(xlsx·csv), 저장한 워크파일(`.equion` 파일, 옛 `.eqw/`·`.mmw/` 폴더), 옛 Work Table 번들(`.wt/`).
 
 데이터 파일은 첫 열을 날짜(2000-01-01)나 기간 라벨(2000Q1 · 2000M3 · 2000-03 · 2000)로 읽고 주기를 추론한다.  
 빠진 기간은 빈 행(NaN)으로 채우고, 같은 날짜가 두 번이면 오류다. 저장한 워크파일은 재추정 없이 그대로 돌아온다.  
 
 **매개변수**
 
-- `path`: 파일 또는 `.eqw` 폴더 경로
+- `path`: 파일(데이터·`.equion`) 또는 `.eqw` 폴더 경로 — 확장자 없이 주면 `.equion`·`.eqw`를 차례로 찾는다
 - `freq`: 주기를 직접 정할 때 'Q' · 'M' · 'A'
 - `name`: 워크파일 이름(기본: 파일 이름)
 
@@ -416,10 +416,11 @@ wf = eqn.datasets.klein("TableF10-3.csv")
 | [`model`](#workfilemodel) | `(name)` | 모델 객체(없으면 만든다) — 이어서 .merge(추정식) · .append(항등식) · .solve(). |
 | `graph` | `(name, series, kind='line', title=None, start=None, end=None)` | 그래프 객체. series: 이름 목록 또는 공백 구분 문자열(와일드카드 가능). |
 | `table` | `(name, data, title=None)` | 표 객체(DataFrame·출력 객체·방정식 등). |
+| [`text`](#workfiletext) | `(name, md=None)` | 메모 객체 — Markdown 글 하나(분석의 설명·판단·할 일). 워크파일과 함께 저장된다. |
 | [`objects`](#workfileobjects) | `()` | 워크파일 객체 목록 표(종류·이름·요약, 시리즈 수 포함). |
 | `show` | `()` | 워크파일 요약(시리즈·객체 목록)을 보인다. |
-| [`save`](#workfilesave) | `(path=None)` | 워크파일을 `이름.eqw/` 폴더로 저장한다 — 시리즈·표본·메타데이터·페이지와 방정식(계수·잔차)·모델·시나리오· 시스템·VAR·VECM·그래프·표. 다시 열면 재추정 없이 그대로 돌아온다. |
-| [`load`](#workfileload) | `(path)` | 저장한 워크파일(.eqw 폴더)을 연다 — 보통은 `eqn.wfopen(path)`를 쓴다. |
+| [`save`](#workfilesave) | `(path=None, force=False)` | 워크파일을 `.equion` 파일 하나로 저장한다 — 시리즈·표본·메타데이터·페이지와 방정식(계수·잔차)·모델·시나리오·풀이 결과· 시스템·VAR·VECM·그래프·표·메모. 다시 열면 재추정 없이 그대로 돌아온다(D69 — 글 파일, JSON). |
+| [`load`](#workfileload) | `(path)` | 저장한 워크파일(.equion 파일 · 옛 .eqw 폴더)을 연다 — 보통은 `eqn.wfopen(path)`를 쓴다. |
 
 ### Workfile.smpl
 
@@ -1144,6 +1145,29 @@ m.endogenous
 # ['CN', 'I', 'Y']
 ```
 
+### Workfile.text
+
+`text(name, md=None)`
+
+메모 객체 — Markdown 글 하나(분석의 설명·판단·할 일). 워크파일과 함께 저장된다.
+
+md를 주면 그 글로 쓰고(있으면 바꾼다), 주지 않으면 있는 메모를 돌려준다(없으면 빈 메모를 만든다).  
+
+**오류**
+
+- `ValueError`: 그 이름이 시리즈이거나 다른 종류의 객체임
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+wf.text("memo", "# 메모\n\n소비함수는 2SLS로 추정했다.").md.splitlines()[0]
+# '# 메모'
+wf.obj("memo").kind
+# 'text'
+```
+
 ### Workfile.objects
 
 `objects()`
@@ -1163,21 +1187,26 @@ t = wf.objects()
 
 ### Workfile.save
 
-`save(path=None)`
+`save(path=None, force=False)`
 
-워크파일을 `이름.eqw/` 폴더로 저장한다 — 시리즈·표본·메타데이터·페이지와 방정식(계수·잔차)·모델·시나리오· 시스템·VAR·VECM·그래프·표. 다시 열면 재추정 없이 그대로 돌아온다.
+워크파일을 `.equion` 파일 하나로 저장한다 — 시리즈·표본·메타데이터·페이지와 방정식(계수·잔차)·모델·시나리오·풀이 결과· 시스템·VAR·VECM·그래프·표·메모. 다시 열면 재추정 없이 그대로 돌아온다(D69 — 글 파일, JSON).
+
+`.eqw`로 끝나는 경로를 주면 옛 폴더 형식(`.eqw/`)으로 쓴다. 이 워크파일을 그 파일에서 연 뒤 다른 쪽(Lectern·Claude·  
+터미널)이 그 파일을 고쳤으면 덮어쓰지 않는다(ConflictError — force=True면 덮어쓴다).  
 
 **매개변수**
 
-- `path`: 폴더 경로(.eqw는 붙여 준다, 기본: 워크파일 이름)
+- `path`: 파일 경로(확장자가 없으면 .equion을 붙인다, 기본: 워크파일 이름) · `.eqw`로 끝나면 폴더
+- `force`: 다른 쪽이 고친 파일도 덮어쓴다
 
 **돌려주는 것**
 
-저장한 폴더 경로  
+저장한 경로  
 
 **오류**
 
-- `ValueError`: 경로가 이미 파일임
+- `ConflictError`: 연 뒤 다른 쪽이 그 파일을 고쳤음 · ValueError: 기간이 이어지지 않음·경로가 폴더(.equion)나 파일(.eqw)임 ·
+- `ProjectBusy`: 다른 쪽이 그 파일을 쓰는 중이라 기다렸지만 끝나지 않음
 
 **예**
 
@@ -1186,18 +1215,18 @@ t = wf.objects()
 wf = eqn.datasets.load("toy_q")
 _ = wf.equation("eq_i").ls("I c Y(-1) R")
 wf.save("doc_save")
-# 'doc_save.eqw'
-eqn.wfopen("doc_save.eqw").obj("eq_i").coefs.round(2).tolist()
+# 'doc_save.equion'
+eqn.wfopen("doc_save.equion").obj("eq_i").coefs.round(2).tolist()
 # [4.48, 0.15, -0.96]
 ```
 
-**관련** — wfopen
+**관련** — wfopen · docs/reference/formats.md
 
 ### Workfile.load
 
 `load(path)`
 
-저장한 워크파일(.eqw 폴더)을 연다 — 보통은 `eqn.wfopen(path)`를 쓴다.
+저장한 워크파일(.equion 파일 · 옛 .eqw 폴더)을 연다 — 보통은 `eqn.wfopen(path)`를 쓴다.
 
 복원하지 못한 객체(망가진 정의 등)는 건너뛰고 경고한다.  
 
@@ -6144,9 +6173,9 @@ type(eng).__name__, sorted(eng.get_endogenous_variables())
 | 명령 | 옵션 | 설명 |
 |---|---|---|
 | `run` | --dry-run --fail-on --format --from --help --interactive --interval --json --log --manifest-to --no-report --out --params --plotlyjs --project --quiet --redact --replay --run-id --set --smpl --threads --verbose --watch | 스크립트를 실행한다 — .py는 보고서 폴더(out/), Equion 스크립트 .eqs는 실행 기록(work/run/) |
-| `check` | --data --freq --help --json --project --set --smpl --strict | 실행 없이 방정식 파일·스크립트를 검사한다 |
+| `check` | --data --freq --help --json --project --set --smpl --strict | 실행 없이 방정식 파일·스크립트·.equion 파일을 검사한다 |
 | `info` | --all --freq --help --json | 데이터·워크파일·방정식 파일·보고서 폴더 요약(경로 없으면 실행 환경) |
-| `convert` | --allow-pickle --help --name | 옛 저장 형식(레거시 pickle·.wt·.mmw)을 워크파일(.eqw)로 |
+| `convert` | --allow-pickle --help --name | 옛 저장 형식(.eqw·.mmw·.wt·레거시 pickle)과 데이터 파일을 .equion 파일로 |
 | `new` | --bare --force --help --template | 새 프로젝트 폴더(예시 데이터·방정식·스크립트) |
 | `assemble` | --help --json --project | 프로젝트의 모형을 조립해 검사한다(계산 없이 — 내생·외생·겹친 목표·모르는 변수) |
 | `model` | --help | 프로젝트의 모형 정의 — equion.toml의 [model.이름]을 더하거나 고친다 |

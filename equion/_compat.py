@@ -31,7 +31,7 @@ def require_pickle_permission(path: str, allow: bool = False):
     raise PickleNotAllowed(
         f"레거시 pickle 파일은 기본으로 열지 않습니다(열 때 코드가 실행될 수 있음): {path}\n"
         "  믿을 수 있는 파일이면: allow_pickle=True, 또는 명령줄 "
-        "`equion convert <파일> <새 이름> --allow-pickle`로 안전한 워크파일(.eqw)로 바꾸세요.")
+        "`equion convert <파일> <새 이름> --allow-pickle`로 안전한 .equion 파일로 바꾸세요.")
 
 
 def load_pickle(f):

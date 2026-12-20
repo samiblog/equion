@@ -59,7 +59,7 @@ print(m.compare("Y").tail(4).round(1))
 
 m.forecast("2020Q1", "2021Q4", exog_fill="trend", scenario="baseline")      # forecast
 m.stability("2015Q1").show()                                       # eigenvalues of the linearised model
-wf.save("toy")                                                     # → toy.eqw/
+wf.save("toy")                                                     # → toy.equion (one JSON file)
 ```
 
 Every result is a pandas object, so anything else is ordinary Python: loops over scenario grids, scikit-learn

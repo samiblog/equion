@@ -26,9 +26,9 @@ Equion — 방정식 추정·연립 모델 풀이: 스크립트 실행·검사·
 인자:
   명령
     run        스크립트를 실행한다 — .py는 보고서 폴더(out/), Equion 스크립트 .eqs는 실행 기록(work/run/)
-    check      실행 없이 방정식 파일·스크립트를 검사한다
+    check      실행 없이 방정식 파일·스크립트·.equion 파일을 검사한다
     info       데이터·워크파일·방정식 파일·보고서 폴더 요약(경로 없으면 실행 환경)
-    convert    옛 저장 형식(레거시 pickle·.wt·.mmw)을 워크파일(.eqw)로
+    convert    옛 저장 형식(.eqw·.mmw·.wt·레거시 pickle)과 데이터 파일을 .equion 파일로
     new        새 프로젝트 폴더(예시 데이터·방정식·스크립트)
     assemble   프로젝트의 모형을 조립해 검사한다(계산 없이 — 내생·외생·겹친 목표·모르는 변수)
     model      프로젝트의 모형 정의 — equion.toml의 [model.이름]을 더하거나 고친다
@@ -146,7 +146,7 @@ helptext("check", "--help")
                   path
 
 인자:
-  path              방정식 파일(.txt) · 스크립트(.py) · Equion 스크립트(.eqs)
+  path              방정식 파일(.txt) · 스크립트(.py) · Equion 스크립트(.eqs) · .equion 파일(형식과 낡은 결과)
 
 옵션:
   -h, --help        도움말을 보이고 끝낸다
@@ -154,7 +154,7 @@ helptext("check", "--help")
   --freq {Q,M,A}    주기(데이터가 없거나 추론이 안 될 때)
   --smpl S:E        결측 입력을 볼 구간(기본: 데이터 전체)
   --json            결과를 JSON으로
-  --strict          경고도 실패(종료 코드 3)로 본다
+  --strict          경고도 실패(종료 코드 3)로 본다(.equion이면 낡은 결과도)
   --set 이름=값        (.eqs) 매개변수도 검사
   --project, -p 폴더  프로젝트 폴더(기본: 스크립트·지금 폴더에서 위로) — 상대 경로는 지금 폴더에서 없으면 이 폴더에서
 ```
@@ -205,8 +205,8 @@ helptext("convert", "--help")
 사용법: equion convert [-h] [--allow-pickle] [--name NAME] src dst
 
 인자:
-  src             원본: 레거시 pickle 파일 · .wt/ 번들 · .mmw/ · 데이터 파일
-  dst             만들 워크파일 경로(.eqw가 붙는다)
+  src             원본: 워크파일 폴더(.eqw/·.mmw/) · .wt/ 번들 · 레거시 pickle 파일 · 데이터 파일(xlsx·csv)
+  dst             만들 파일(확장자가 없으면 .equion을 붙인다 — .eqw로 끝나면 옛 폴더). 있으면 덮지 않는다
 
 옵션:
   -h, --help      도움말을 보이고 끝낸다

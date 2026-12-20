@@ -21,7 +21,7 @@ The commands used most often. `wf` is a workfile, `eq` an equation object, `m` a
 | Frequency conversion | `wf.convert("Y", "A")` · `pg = wf.page("mon", "M")` → `wf.convert("Y", pg, method="denton")` |
 | Seasonal adjustment | `wf.seas("CNNSA")` → `CNNSA_SA` · `CNNSA_SF` (`method="classical"`) |
 | File input and output | `wf.write("out.xlsx", ["Y"])` · `wf.read("more.csv")` |
-| Save and reopen | `wf.save("work")` → `work.eqw/` · `eqn.wfopen("work.eqw")` |
+| Save and reopen | `wf.save("work")` → `work.equion` (one JSON file) · `eqn.wfopen("work.equion")` |
 
 ## Equations
 
