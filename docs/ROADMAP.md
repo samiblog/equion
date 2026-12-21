@@ -170,6 +170,10 @@ Equion Desk 개발 계획(`DESK_DEVPLAN.md`)의 단계 E. 끝나면 Desk 없이�
 - [x] F5 설치와 등록 (2026-12-20) — `equion lectern install·status·uninstall`, 설치 파일 `installer/`(런타임 + equion + PATH + 등록, `smoke.py`).
       다른 PC 점검은 출시 전에 사람이
 - [x] F6 문서와 출시 준비 (2026-12-20) — 사용설명서·따라하기·설치·명령줄 참조를 Equion 탭 기준으로, equion 0.10.0. 태그·릴리스는 사람이 정할 때
+- [x] 설명서를 함께 설치 (2026-12-21, equion 0.10.1 · Lectern 0.133.0 — D73) — 사용설명서·따라하기를 패키지에, 요청 `docs`, Equion 화면의 '설명서'
+- [x] 화면을 자료로 — 규약 판 2 (2026-12-21, equion 0.11.0 · Lectern 0.134.0 — D74) — 화면 낱말, 요청 `screen`·`form`, 폼의 값으로 실행,
+      요청 글·아이콘·머리 한 줄도 equion이. 첫 쓰임은 새 파일 세 걸음(카드 → 고른 것만 → 미리보기·저절로 정한 이름·둘 곳)과 '예제로 바로 시작'.
+      앞으로 equion의 새 기능은 이 낱말 안에서 — Lectern은 낱말을 늘릴 때만 고친다
 
 ## 하지 않기로 한 것
 

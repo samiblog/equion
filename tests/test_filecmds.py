@@ -152,6 +152,18 @@ def _main(tmp):
     check("B6 자료도 기간도 없으면 · 폴더 선택지와 섞으면 입력 오류(3)",
           code == 3 and "--data" in err and code2 == 3 and code3 == 3 and not os.path.exists(os.path.join(tmp, "folder")),
           f"{err} | {err2} | {err3}")
+    nn = os.path.join(tmp, "이름 없이")
+    os.makedirs(nn)
+    shutil.copy(os.path.join(tmp, "toy_q.csv"), os.path.join(nn, "분기.csv"))
+    c1, o1, e1 = run(["new", "--example", "macro_q"], nn)
+    c2, o2, _ = run(["new", "--example", "macro_q"], nn)
+    c3, _, _ = run(["new", "--data", "분기.csv"], nn)
+    c4, _, _ = run(["new", "--freq", "A", "--start", "2000", "--end", "2010"], nn)
+    c5, _, e5 = run(["new"], nn)
+    made = sorted(x for x in os.listdir(nn) if x.endswith(".equion"))
+    check("B7 이름을 빼면 자료에서(D74 — Lectern 의 새 파일 폼과 같은 규칙): 예제 → 나라 · 있으면 나라-2 · 자료 파일 → 그 이름 · 빈 파일 → 모형 · "
+          "아무것도 없으면 사용법(3)", (c1, c2, c3, c4, c5) == (0, 0, 0, 0, 3) and made == ["나라-2.equion", "나라.equion", "모형.equion", "분기.equion"]
+          and "나라.equion" in o1 and "equion new 나라.equion" in e5, f"{made} {e1} {e5}")
 
     print("\n== C. 보기 ==")
     before = open(f, "rb").read()

@@ -1294,3 +1294,29 @@ D41에서 "터미널은 어느 바탕에서나 어둡다"고 정했던 것을 �
   Lectern 은 `ops` 에 `docs` 가 있을 때만 단추를 보인다(0.10.0 과 함께 쓰면 단추가 없다). D70 의 '규약 판은 꼴이 바뀔 때만' 그대로.
 - **시험**: test_guide F(묶음 · 링크 · force-include · 명령줄), test_serve D6 · D7(ops · docs · 인자 거절), 설치 파일 smoke S8b(설치본의 작업 프로세스가 문서를 낸다 — 휠에 든 것).
 
+
+## D74. 화면을 자료로 — 작업 프로세스 규약 판 2 (2026-12-21, 사용자 지시 "가능한 한 equion이 업데이트되더라도 lectern은 변경을 하지 않는 방안 … 장기적인 개발을 고려하여" → 권고 → "권고대로 진행합니다")
+
+- **까닭**: 0.10.0~0.10.1 동안 equion 을 고칠 때마다 Lectern 도 새 판을 냈다(0.131 탭 · 0.132 원격 · 0.133 설명서, 새 파일 화면도 그 길이었다).
+  파일 동작의 폼은 이미 catalog 로 equion 이 정했지만, 시작 화면 · 새 파일 폼 · 'Claude 에게 맡기기' 글 · 아이콘 · 머리 한 줄 · 받는 요청 목록이
+  Lectern 코드에 박혀 있었다. 당분간 equion 을 자주 올릴 것이라 Lectern 을 함께 고치는 일을 구조로 없앤다.
+- **나눔**: 무엇을 보일지(화면 · 흐름 · 글 · 검사)는 equion 이, 어떻게 그릴지(모양 · 색 · 키 · 창 · 안전)는 Lectern 이. Lectern 은 정한 **화면 낱말**만 안다 —
+  블록(md · form · list · buttons) · 칸(text · textarea · number · check · select · cards · buttons · project-file · project-folder · period) ·
+  명령(open · form · run · view · docs · ask) · 기능(suggest · suffix · more · sections · preview · live · notice) · 아이콘(equation · model · note · chart · table · other).
+  정의는 `equion/cli/ui.py`(VOCAB · BASE · FALLBACK)와 [규약](reference/protocol.md) 4절.
+- **규약 판 2**: hello 에 화면이 낱말(`ui`)을 보내고, equion 은 그 안의 낱말만 쓴다(모르는 것은 대체 낱말 — cards · buttons → select, 파일 · 폴더 · 기간 → text,
+  모르는 블록 → md). 요청 둘을 더한다 — `screen`(시작 화면의 블록) · `form`(동작의 폼 — 값이 바뀔 때마다 다시 불러 처음 값 · 이름 · 미리보기 · 오류를
+  새로). `run` 은 폼의 값(`values`)을 그대로 받아 equion 이 인자로 바꾸고, path 없이 부르면 프로젝트 동작(새 파일). hello 응답에 요청 글(`prompts`),
+  outline 에 객체의 아이콘과 머리 한 줄(`head`).
+- **옛 판과 함께**: equion 0.11 은 판 1 도 그대로 말한다(Lectern 0.131~0.133). Lectern 0.134 는 판 2 로 인사하고, 옛 equion(0.10.x)이 `ui` 를 모르는 인자로
+  거절하면 판 1 로 다시 인사한다. `equion lectern install` 이 등록에 적는 규약 판(2)이 더 낮으면 Lectern 은 그 판으로 먼저 인사한다.
+- **약속(앞으로)**: equion 의 새 기능 · 흐름은 화면 낱말 안에서 만든다. 낱말이 모자랄 때만 Lectern 에 낱말을 더하고(그 판의 결정 기록에), 옛 화면에는 대체
+  낱말을 보낸다. 요청이 늘면 판은 그대로 두고 hello 의 `ops` 로 알린다(D73 과 같다). 규약 판은 요청 · 응답의 꼴이 바뀔 때만 올린다.
+  판 1 을 언제 거둘지는 정하지 않았다(사용자가 정한다).
+- **첫 쓰임 — 새 파일 흐름**(같은 날 사용자 지시 "경로, 파일 이름, 데이터를 한번에 넣으라고 하는 것은 처음 사용자에게 불편"): 시작 화면은 파일이 없으면
+  '예제로 바로 시작'(묻지 않고 나라.equion → 따라하기 1 을 열 알림), 새 파일 폼은 세 걸음 — ① 무엇으로 시작할까요(카드 셋) ② 고른 것만(예제 카드 ·
+  프로젝트의 엑셀 · CSV 목록 · 주기 단추와 그 주기의 처음 값) ③ 미리보기 · 이름(자료에서 저절로 — 예제는 따라하기와 같은 나라 · 월 · 연, 자료 파일은 그 이름,
+  빈 파일은 모형, 겹치면 -2, 시작을 바꾸면 다시 저절로) · 둘 곳(폴더 고르기, 처음 값은 보던 폴더) · 제목(접어 둠). 읽지 못한 표는 미리보기에 까닭과
+  'Claude 에게 맡기기'. 명령줄도 이름을 뺄 수 있다(`equion new --example macro_q` → 나라.equion). 머리 줄이 여러 줄인 엑셀을 화면에서 맞춰 읽는 것은 뒤로 미뤘다.
+- **시험**: test_serve V1~V32(판 2 — 낱말 · 시작 화면 · 새 파일 폼의 갈래 · 만들기 · 파일 동작의 폼 · 값으로 실행 · 모든 화면이 낱말 안 · 낱말을 알리지 않은
+  화면에는 기본 낱말만 · 판 1 화면 그대로), test_filecmds B7(이름 없이 `equion new`). Lectern 쪽은 그 저장소의 D252 · scen_134.

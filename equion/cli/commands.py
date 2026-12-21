@@ -135,7 +135,8 @@ def build_parser() -> argparse.ArgumentParser:
     sn.add_argument("--json", action="store_true", help="결과를 JSON으로")
 
     n = sub.add_parser("new", help="새 .equion 파일 · 새 프로젝트 폴더(예시 데이터·방정식·스크립트)")
-    n.add_argument("path", help="만들 .equion 파일(파일.equion) 또는 폴더")
+    n.add_argument("path", nargs="?", help="만들 .equion 파일(파일.equion) 또는 폴더 — .equion 은 빼도 된다: 자료에서 이름을 정한다"
+                   "(예제 macro_q·macro_m·macro_a → 나라·월·연, 자료 파일 → 그 이름, 빈 파일 → 모형, 있으면 -2)")
     n.add_argument("--data", metavar="파일", help="(.equion) 자료 파일(xlsx·csv)에서 — 첫 열이 시점")
     n.add_argument("--example", metavar="이름", help="(.equion) 예제 자료에서(설명·단위 포함) — macro_q·macro_m·macro_a(가상 나라) · toy_q·toy_a·toy_m · klein_like")
     n.add_argument("--freq", choices=("Q", "M", "A"), help="(.equion) 자료 없이 만들 때 주기(또는 자료 주기를 직접)")
@@ -742,6 +743,15 @@ def cmd_guide(args) -> int:
 
 
 def cmd_new(args) -> int:
+    if not args.path:                                     # 이름을 빼면 자료에서 (Lectern 의 새 파일 폼과 같은 규칙 — D74)
+        from . import ui as U
+        src = "example" if args.example else "data" if args.data else "empty" if (args.freq or args.start or args.end) else None
+        if src is None or args.template or args.bare:
+            fail("만들 .equion 파일이나 폴더 이름을 주세요 — 예: equion new 나라.equion --example macro_q · "
+                 "equion new --example macro_q(이름은 자료에서) · equion new demo(예시 프로젝트 폴더)")
+            return EXIT_INPUT
+        stem = U.stem_for(src, example=args.example, data=args.data)
+        args.path = U.suggest_name(os.getcwd(), "", stem) + ".equion"
     if args.path.lower().endswith(".equion"):
         if args.template or args.bare:
             fail("--template·--bare는 폴더에서만 씁니다 — .equion 파일은 --data 또는 --freq·--start·--end")

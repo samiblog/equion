@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""작업 프로세스 — `equion serve --stdio [폴더]` (D70, 규약 판 1). Lectern의 Equion 탭이 띄워 두고 표준 입출력으로 JSON 한 줄씩 주고받는다.
+"""작업 프로세스 — `equion serve --stdio [폴더]` (D70, 규약 판 1·2). Lectern의 Equion 탭이 띄워 두고 표준 입출력으로 JSON 한 줄씩 주고받는다.
 
-Lectern은 equion을 불러오지 않는다 — 등록된 equion 실행 파일을 전체 경로로 띄우고, 돌려받은 글(Lectern 문서 md와 폼 모양 JSON)만 그린다.
+Lectern은 equion을 불러오지 않는다 — 등록된 equion 실행 파일을 전체 경로로 띄우고, 돌려받은 글(Lectern 문서 md와 화면 자료 JSON)만 그린다.
 규약의 정의는 docs/reference/protocol.md.
 
-- 뜨면 한 줄: `{"ready": true, "protocol": 1, "equion": 판, "root": 폴더, "pid": …, "seconds": …}` (폴더가 없으면 `ready: false`와 끝, 종료 코드 3)
-- 요청 아홉 가지(hello · list · outline · catalog · view · run · new · check · docs). 늘어난 요청은 규약 판을 올리지 않고 hello 의 ops 로 알린다(0.10.1 의 docs).
+- 뜨면 한 줄: `{"ready": true, "protocol": 2, "equion": 판, "root": 폴더, "pid": …, "seconds": …}` (폴더가 없으면 `ready: false`와 끝, 종료 코드 3)
+- 판 1(Lectern 0.131~0.133): 요청 아홉 가지(hello · list · outline · catalog · view · run · new · check · docs).
+- 판 2(D74 — Lectern 0.134~): 화면은 hello 에 아는 화면 낱말(`ui`)을 알리고, 시작 화면(screen)·폼(form)을 화면 자료로 받는다. run 은 폼의 값
+  그대로(values) — 칸·처음 값·이름 후보·요청 글을 모두 equion 이 정하므로 기능·흐름이 늘어도 화면은 그대로다(낱말은 cli/ui.py).
 - 요청 `{"id": …, "op": 이름, "args": {…}}` → 응답 `{"id": …, "ok": true, "result": …, "seconds": …, "said": …}`
   또는 `{"id": …, "ok": false, "error": 글, "kind": input·denied·busy·conflict·internal, "seconds": …, "said": …}`
 - 한 번에 하나씩 한다. 표준 입력이 닫히거나 `bye`면 끝난다(종료 코드 0). 취소는 프로세스를 끝내는 것 — 파일은 임시 파일에 쓴 뒤
@@ -27,8 +29,8 @@ import time
 import traceback
 from typing import Any, Dict, List, Optional
 
-PROTOCOL = 1
-SUPPORTED = (1,)
+PROTOCOL = 2
+SUPPORTED = (1, 2)
 EXTENSION = ".equion"
 SKIP_DIRS = {"node_modules", "__pycache__", "venv", "env", "site-packages", "work", "out", "WT", "HS", "dist", "build"}
 MAX_LIST = 2000
@@ -160,27 +162,39 @@ class Server:
     """폴더 하나의 작업 프로세스. `handle(요청 dict) → 응답 dict` — 표준 입출력 없이도 시험할 수 있다."""
 
     def __init__(self, root: str, who: str = "lectern"):
+        from . import ui
         self.root = os.path.abspath(root)
         self.who = who
+        self.protocol = 1                                  # hello 로 정한 판 (그 전에는 판 1)
+        self.ui = ui.UI()                                  # 화면이 아는 낱말 (판 2 의 hello 로)
+        self._cache: dict = {}                             # 예제 자료·읽어 본 자료 파일 (폼을 다시 부를 때 빠르게)
         self.ops = {"hello": self.hello, "list": self.list, "outline": self.outline, "catalog": self.catalog,
-                    "view": self.view, "run": self.run, "new": self.new, "check": self.check, "docs": self.docs}
+                    "view": self.view, "run": self.run, "new": self.new, "check": self.check, "docs": self.docs,
+                    "screen": self.screen, "form": self.form}
 
     # -- 요청마다 ------------------------------------------------------------
-    def hello(self, protocol: int = PROTOCOL, client: str = "lectern", client_version: str = None) -> dict:
+    def hello(self, protocol: int = PROTOCOL, client: str = "lectern", client_version: str = None, ui: dict = None) -> dict:
         import equion
+        from . import ui as U
         try:
             want = int(protocol)
         except (TypeError, ValueError):
             want = -1
         ok = want in SUPPORTED
+        if ok:
+            self.protocol = want
+            self.ui = U.UI(ui) if want >= 2 else U.UI()
         msg = None
         if not ok:
             newer = want > max(SUPPORTED)
             msg = (f"{client}의 규약 판 {protocol}을(를) 이 equion({equion.__version__} — 규약 판 {', '.join(map(str, SUPPORTED))})은 모릅니다 — "
                    + ("equion을 새 판으로 올리세요(uv tool upgrade equion 또는 Equion 설치 파일)" if newer else f"{client}을(를) 새 판으로 올리세요"))
-        return {"equion": equion.__version__, "protocol": PROTOCOL, "supported": list(SUPPORTED), "compatible": ok, "message": msg,
-                "python": sys.version.split()[0], "root": self.root, "extension": EXTENSION, "who": self.who,
-                "ops": list(self.ops)}   # 0.10.1 — 화면이 쓸 수 있는 요청 (docs 처럼 늘어난 것이 있는지 본다)
+        out = {"equion": equion.__version__, "protocol": want if ok else PROTOCOL, "supported": list(SUPPORTED), "compatible": ok,
+               "message": msg, "python": sys.version.split()[0], "root": self.root, "extension": EXTENSION, "who": self.who,
+               "ops": list(self.ops)}   # 0.10.1 — 화면이 쓸 수 있는 요청 (docs 처럼 늘어난 것이 있는지 본다)
+        if ok and want >= 2:                               # 판 2 — 쓸 낱말(화면이 아는 것 안에서)과 Claude 에게 줄 요청 글
+            out.update({"ui": self.ui.used(), "prompts": dict(U.PROMPTS)})
+        return out
 
     def list(self, folder: str = None) -> dict:
         base = self.root if not folder or folder.strip() in (".", "./") else inside(self.root, folder, suffix="/")
@@ -229,6 +243,11 @@ class Server:
             objs.append(row)
         data["objects"] = objs
         data["path"] = _rel(self.root, full)
+        if self.protocol >= 2:                             # 판 2 — 아이콘(낱말)과 머리 한 줄도 equion 이
+            from . import ui as U
+            for row in objs:
+                row["icon"] = U.icon(row.get("kind", ""), self.ui)
+            data["head"] = U.head_text(data)
         return data
 
     def catalog(self) -> dict:
@@ -249,7 +268,7 @@ class Server:
         groups = list(dict.fromkeys(a["group"] for a in acts))
         from .. import datasets
         examples = [{"name": n, "desc": datasets.describe(n).splitlines()[0].split(". ")[0]} for n in datasets.names()]   # 새 파일 폼의 예제 자료
-        return {"actions": acts, "groups": groups, "examples": examples, "protocol": PROTOCOL}
+        return {"actions": acts, "groups": groups, "examples": examples, "protocol": self.protocol}
 
     def view(self, path: str, name: str = None, charts: bool = True) -> dict:
         from ..workfile import actions as A
@@ -257,10 +276,25 @@ class Server:
         res = A.run_action(full, "show", {"target": name} if name else {}, who=self.who, charts=bool(charts))
         return {"title": res.title, "md": res.md, "data": res.data}
 
-    def run(self, path: str, action: str, args: dict = None, opts: dict = None, charts: bool = True,
-            revision: int = None) -> dict:
+    def run(self, action: str, path: str = None, args: dict = None, opts: dict = None, charts: bool = True,
+            revision: int = None, values: dict = None, context: dict = None) -> dict:
         from ..workfile import actions as A
         from ..workfile import eqfile
+        from . import ui as U
+        if not path:                                       # 판 2 — 프로젝트 동작(새 파일): 폼의 값 그대로
+            if action not in U.PROJECT_FORMS:
+                raise Denied(f"파일 없이 하는 동작이 아닙니다: {action} — 할 수 있는 것: {', '.join(U.PROJECT_FORMS)}")
+            if args or opts:
+                raise ValueError(f"{action}: 파일 없이 하는 동작은 values 로 줍니다")
+            res = U.run_new(self.root, values, context, who=self.who, ui=self.ui, cache=self._cache)
+            res["outline"] = self.outline(res["path"])
+            return res
+        if values is not None:                             # 판 2 — 폼의 값 → 인자 (칸을 정한 쪽이 바꾼다)
+            if args or opts:
+                raise ValueError(f"{action}: values 와 args·opts 는 함께 주지 않습니다")
+            if action not in A.ACTIONS:
+                raise Denied(f"모르는 동작입니다: {action} — 할 수 있는 것: {', '.join(A.ACTIONS)}")
+            args, opts = U.request(action, values)
         full = inside(self.root, path)
         if revision is not None:                           # 폼을 채운 때 본 판 — 그사이 터미널(Claude)이 고쳤으면 알린다
             now = _head(full)["revision"]
@@ -304,6 +338,42 @@ class Server:
         with contextlib.chdir(self.root):
             res = A.new_file(full, data=src, example=example, freq=freq, start=start, end=end, title=title, force=False, who=self.who)
         return {"title": res.title, "md": res.md, "data": res.data, "path": _rel(self.root, full), "outline": self.outline(path)}
+
+    def screen(self, name: str = "start", context: dict = None) -> dict:
+        """판 2 — 화면 하나의 자료. 지금은 시작 화면(start)뿐: 파일이 없으면 '예제로 바로 시작', 새 파일 폼, 이 프로젝트의 Equion 파일."""
+        import equion
+        from . import ui as U
+        if name != "start":
+            raise ValueError(f"모르는 화면입니다: {name} — 있는 것: start")
+        return U.start_screen(self.list()["files"], equion.__version__, self.ui)
+
+    def form(self, action: str, path: str = None, values: dict = None, changed: str = None, context: dict = None) -> dict:
+        """판 2 — 폼 하나(칸 · 처음 값 · 이름 후보 · 오류 · 미리보기 · 단추의 글). 값이 바뀔 때 다시 부르면 그 값에 맞게 고쳐 준다.
+        path 가 있으면 그 파일의 동작, 없으면 프로젝트 동작(new). 파일을 바꾸지 않는다."""
+        from ..workfile import actions as A
+        from ..workfile import eqfile
+        from . import ui as U
+        if values is not None and not isinstance(values, dict):
+            raise ValueError("values 는 JSON 객체여야 합니다")
+        if context is not None and not isinstance(context, dict):
+            raise ValueError("context 는 JSON 객체여야 합니다")
+        if not path:
+            if action not in U.PROJECT_FORMS:
+                raise Denied(f"파일 없이 하는 동작이 아닙니다: {action} — 할 수 있는 것: {', '.join(U.PROJECT_FORMS)}")
+            ctx = dict(context or {})
+            if ctx.get("folder"):                          # 지금 보던 폴더 — 폴더 안이고 있을 때만 처음 값으로
+                try:
+                    inside(self.root, U.clean_folder(ctx["folder"]), suffix="/")
+                except (Denied, FileNotFoundError):
+                    ctx.pop("folder")
+            return U.PROJECT_FORMS[action](self.root, values, changed, ctx, self.ui, self._cache)
+        if action not in A.ACTIONS:
+            raise Denied(f"모르는 동작입니다: {action} — 할 수 있는 것: {', '.join(A.ACTIONS)}")
+        full = inside(self.root, path)
+        wf = eqfile.read(full)
+        out = U.file_form(wf, action, values, changed, context, self.ui)
+        out["revision"] = (wf._source or {}).get("revision")
+        return out
 
     def docs(self) -> dict:
         """함께 설치된 사람용 문서(사용설명서·따라하기) — Equion 탭의 '설명서' 창 (0.10.1, D73)"""

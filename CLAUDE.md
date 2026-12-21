@@ -16,7 +16,7 @@ Simulation(HS)·전망·시나리오를 수행한다. **방정식(회귀 체계)
 - **이름(D16)**: 패키지·import·명령 `equion`(별칭 `import equion as eqn`), 파일 `.equion`(D69). 데스크톱 앱 Equion Desk는
   그만뒀다(D68 — 코드는 태그 `desk-v0.2.0rc3`). 0.5.0에서 `macromodel` → `equion`으로 바꿨다 —
   옛 `.mmw` 워크파일·`macromodel-run` 보고서·레거시 pickle(`macromodel.*` 경로)·`MACROMODEL_PARAMS`는 계속 읽는다.
-- Equion **0.10.1** (2026-12-21, 공개 버전 하나 — 엔진 형식 표시 `ENGINE_VERSION`은 내부 값). 결정 D1~D73(`docs/DECISIONS.md`),
+- Equion **0.11.0** (2026-12-21, 공개 버전 하나 — 엔진 형식 표시 `ENGINE_VERSION`은 내부 값). 결정 D1~D74(`docs/DECISIONS.md`),
   진행 `docs/ROADMAP.md`, 바뀐 점 `CHANGELOG.md`. 사용자 문서 첫 페이지 `docs/README.md`(D27), 문서 검사 `docs/build_docs.py`.
 - **방향(D68, 2026-12-20 — 제안서 `docs/LECTERN.md`)**: 인터페이스는 둘 — ① **명령줄**: 사람도 쓰지만 주로 AI(Claude Code)가 안내
   문서(`equion guide`·스킬)를 받고 사람과 대화하며 친다 ② **Lectern 추가 기능**: Lectern 사이드바의 'Equion' 탭과 메인 화면(D70 —
@@ -61,8 +61,8 @@ uv run python tests/test_100_equations.py     # 100/100
 uv run python tests/test_error_equations.py   # 에러 검증 시각화
 uv run python tests/test_journeys.py          # 사용자 관점 시나리오 65/65 (docs/TEST_SCENARIOS.md — 한 해 운영·협업·실패와 회복·적대적 입력·이식성·명령줄·규모·2차판 J8·여러 달 운영·끊김과 동시 실행·낯선 받은 파일·풀리지 않는 모형 J9~J12)
 uv run python tests/test_guide.py             # Claude용 안내·스킬 34/34 (자동 표가 코드와 같음·예시 명령이 모두 읽힘·방정식 예·guide 명령·예제 CLAUDE.md·파일로 일하기·함께 설치하는 문서)
-uv run python tests/test_filecmds.py          # 파일 명령 54/54 (등록·새 파일·보기·고치기·다시 돌리기·오류·분석·차트 색·함께 쓰기·대화 장면·snapshot)
-uv run python tests/test_serve.py            # 작업 프로세스 규약·Lectern 등록 82/82 (뜨기·목록·개요·폼·설명서·고치기·거절(폴더 밖·숨김·모르는 요청)·함께 쓰기(conflict)·견고함·탭과 터미널의 하루)
+uv run python tests/test_filecmds.py          # 파일 명령 55/55 (등록·새 파일(이름 없이도)·보기·고치기·다시 돌리기·오류·분석·차트 색·함께 쓰기·대화 장면·snapshot)
+uv run python tests/test_serve.py            # 작업 프로세스 규약·Lectern 등록 116/116 (뜨기·목록·개요·폼·설명서·고치기·거절(폴더 밖·숨김·모르는 요청)·함께 쓰기(conflict)·견고함·탭과 터미널의 하루·판 2 화면 자료 V)
 uv run python tests/test_file_journeys.py     # 파일 시나리오 43/43 (FJ1~FJ13 — 가상 나라 자료: 주기 실수·계절성·위기·넘겨받기·git 차이·손으로 고친 파일·엇갈린 저장·장기 전망·AI의 실수·규모·한글 경로·읽기 전용·낡음)
 uv run python tests/test_script.py            # 스크립트·재연 87/87 (문법·값 바꿔 넣기·허용 목록·받은 원자료·실행 기록·expect·Python 단계·미리보기·검사·재연·초안·Python으로·명령줄·완료 기준)
 uv run python tests/test_analysis.py          # 분석·노트·보고서 139/139 (등록부·보는 분석 = 엔진·남기기(정의·후보)·노트(블록 더하기)·보고서·명령줄·분석 시나리오 A1~A5·기초 통계 분석·요인 나누기)
@@ -111,7 +111,7 @@ uv run pytest                                 # 위 묶음을 한 번에(파일�
 | `script/` | **Equion 스크립트(D36, E5)**: `language.py`(`.eqs` 문법 — 주석·`##`·`param`·`{이름}`·`expect`·`run` 포함·`py`, 허용 목록 검사) · `session.py`(`Session` — 단계를 같은 프로세스에서 명령줄 그대로, 단계 기록·`expect` 지표·`--fail-on`, 내보낸 Python도 이것) · `record.py`(실행 기록 `work/run/<이름>/` — `script.eqs`·`src/`·`defs/`·`steps/`·카드) · `runner.py`(실행·미리보기·검사·재연 — 프로젝트 사본에서 다시 돌려 숫자 비교) · `export.py`(작업 기록 → 초안, `.eqs` → Python). `eqn.script` |
 | `help/` | **Claude용 안내(E6)**: `guide.md`(모형 작업 안내 — `claude.md`라 하지 않는다: 대소문자를 가리지 않는 OS에서 CLAUDE.md로 읽힌다) · `skill/SKILL.md`(Claude Code 스킬 초안) · `__init__.py`(`guide_text`·`skill_text`·`install_skill`, `<!-- equion:auto … -->` 표를 명령줄·등록부에서 — `make_api.py`가 맞춘다 · 함께 설치하는 사람용 문서 `docs`·`doc_text` — 원본 `docs/manual`·`docs/follow`를 휠의 force-include가 `help/docs/`로, D73). `equion guide [docs]`, `eqn.help` |
 | `registry.py` | **등록부(D37)** — 분석(이름·대상 종류·받는 수 `count`·옵션·결과·만드는 것)과 노트·스크립트가 부를 수 있는 명령의 허용 목록. 명령줄 옵션·도움말이 여기서 나온다(`eqn.registry`) |
-| `cli/` | **명령줄(2단계)**: `commands.py`(argparse·`run`/`check`/`info`/`new`/`assemble`/`ident`/`data`/`model`/`milestone`/`bundle`/`block`(`define`·`add`·`remove`)/`group`·`--threads` 재실행·`--watch`) · `runner.py`(스크립트 실행기·로그·종료 코드·`--fail-on`) · `report.py`(보고서 폴더·`manifest.json`·`report.html`) · `workcmds.py`(`est`·`adopt`·`compare`·`hs`·`sim`·`propose`·`export`·`work`·`history`) · `ancmds.py`(`an`·`note`·`report` — 등록부에서 옵션) · `scriptcmds.py`(`run x.eqs`·`--replay`·`check x.eqs`·`script new·export`) · `filecmds.py`(**파일 명령** `equion 파일.equion 동작`·`new 파일.equion` — 동작 등록에서 선택지, D68 F2) · `serve.py`(**작업 프로세스** `equion serve --stdio 폴더` — 규약 판 1, 요청 아홉 가지(0.10.1의 `docs` — 늘어난 요청은 hello의 `ops`로), 폴더 안 경로만, D70 F3 — `docs/reference/protocol.md`) · `lectern.py`(**Lectern에 등록** `equion lectern install·status·uninstall` — Lectern 설정 폴더의 `addons\equion.json`에 실행 파일의 전체 경로·판·규약 판, D70 F5) · `errors.py`(오류 알리기 — `--json`이면 `{"error": …}` JSON 하나) · `line.py`(명령 한 줄 실행기 `run_line`·명령 목록 `catalog` — D52, Lectern 작업 프로세스(D70)가 쓴다) · `check.py` · `info.py` · `new.py`. `python -m equion` = `equion/__main__.py`. 실행 기록은 `workfile/runtime.py`의 `RunRecord` |
+| `cli/` | **명령줄(2단계)**: `commands.py`(argparse·`run`/`check`/`info`/`new`/`assemble`/`ident`/`data`/`model`/`milestone`/`bundle`/`block`(`define`·`add`·`remove`)/`group`·`--threads` 재실행·`--watch`) · `runner.py`(스크립트 실행기·로그·종료 코드·`--fail-on`) · `report.py`(보고서 폴더·`manifest.json`·`report.html`) · `workcmds.py`(`est`·`adopt`·`compare`·`hs`·`sim`·`propose`·`export`·`work`·`history`) · `ancmds.py`(`an`·`note`·`report` — 등록부에서 옵션) · `scriptcmds.py`(`run x.eqs`·`--replay`·`check x.eqs`·`script new·export`) · `filecmds.py`(**파일 명령** `equion 파일.equion 동작`·`new 파일.equion` — 동작 등록에서 선택지, D68 F2) · `serve.py`(**작업 프로세스** `equion serve --stdio 폴더` — 규약 판 1·2, 요청 열한 가지(0.10.1의 `docs`, 0.11.0의 `screen`·`form` — 늘어난 요청은 hello의 `ops`로), 폴더 안 경로만, D70 F3 — `docs/reference/protocol.md`) · `ui.py`(**화면 자료(D74)** — 화면 낱말 `VOCAB`·`BASE`·대체 낱말, 시작 화면 `start_screen`, 폼 `file_form`·새 파일 `new_form`·`run_new`, 폼의 값 → 인자 `request`, 이름 저절로 `suggest_name`, 요청 글 `PROMPTS` — **equion의 새 기능·흐름은 이 낱말 안에서 만든다**: Lectern은 낱말을 늘릴 때만 고친다) · `lectern.py`(**Lectern에 등록** `equion lectern install·status·uninstall` — Lectern 설정 폴더의 `addons\equion.json`에 실행 파일의 전체 경로·판·규약 판, D70 F5) · `errors.py`(오류 알리기 — `--json`이면 `{"error": …}` JSON 하나) · `line.py`(명령 한 줄 실행기 `run_line`·명령 목록 `catalog` — D52, Lectern 작업 프로세스(D70)가 쓴다) · `check.py` · `info.py` · `new.py`. `python -m equion` = `equion/__main__.py`. 실행 기록은 `workfile/runtime.py`의 `RunRecord` |
 | `worktable/worktable.py` | (엔진 수준) `WorkTable`/`Workspace` 세션: 주기·표본, `hs(start='auto')`, `forecast`·`extend`·`simulate`·`blocks`, 번들 v3 저장/복원(v2 읽기) |
 | `worktable/freq.py` · `_serial.py` | 주기 유틸·방정식 파일 파서(분류는 parser) / 번들 JSON 헬퍼 |
 | `datasets/` | **예제 자료(D27)**: `toy_q`·`toy_a`·`toy_m`·`klein_like`(참 모형을 아는 가상 자료, 만드는 코드 `_make.py`·고정 시드) · 가상 나라 `macro_q`·`macro_m`·`macro_a`(공개 통계를 조금씩 바꾼 분기·월·연 — D71, `_make_macro.py`) · `load`·`describe`·`path`·`klein(path)`(사용자가 구한 실제 Klein 자료). 문서·docstring·시험 예제는 이것만 쓴다 |
@@ -201,6 +201,9 @@ uv run pytest                                 # 위 묶음을 한 번에(파일�
   단계: F0 결정·정리(Desk 걷기) → F1 `.equion` 판 1 → F2 파일 중심 명령줄 → F3 작업 프로세스 규약(`equion serve --stdio`) →
   F4 Lectern Equion 탭(Lectern 저장소 `D:\Works\lectern` — 그쪽 CLAUDE.md의 원칙·시험을 따르고 결정 기록에 원칙 1·5의 예외를 적는다) →
   F5 설치·등록(`equion lectern install`) → F6 문서·출시. **F0~F6 모두 마침(2026-12-20, equion 0.10.0 · Lectern 0.131.0 — Lectern D249)**.
+  **화면을 자료로(D74, 2026-12-21 — equion 0.11.0 · Lectern 0.134.0 · Lectern D252)**: 그 뒤로 equion의 새 기능·흐름(화면·폼·미리보기·알림·요청 글)은
+  `equion/cli/ui.py`의 화면 낱말 안에서 만들고 Lectern은 고치지 않는다. 낱말이 모자라면 Lectern에 낱말을 더하는 결정 기록과 함께, 옛 화면에는 대체 낱말.
+  Lectern이 새 equion과 맞는지는 `installer/lectern_check.py`(옆 저장소의 Equion 화면 점검을 이 equion으로).
   Lectern의 화면 시험은 그 저장소의 `tools/edges/equion.py`·`scen_131.py`(실제 equion을 `EQUION_EXE` → PATH → 옆 저장소 `.venv` 차례로 찾는다).
   CI는 2026-11-12부터 꺼 두었다(사용자 지시 — 로컬 시험으로 확인).
 - **그만둔 것**: 데스크톱 앱 Equion Desk(D28~D67의 화면 부분) — `0.2.0rc3`(사전 릴리스)에서 멈춤, 코드는 태그 `desk-v0.2.0rc3`.

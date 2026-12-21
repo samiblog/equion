@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-test_serve.py — 작업 프로세스 규약 판 1(D70 F3): `equion serve --stdio 폴더` — Lectern 없이 규약만 시험한다.
+test_serve.py — 작업 프로세스 규약 판 1·2(D70 F3 · D74): `equion serve --stdio 폴더` — Lectern 없이 규약만 시험한다.
 
 실행: uv run python tests/test_serve.py   (종료코드 = 실패 수)
 
@@ -14,6 +14,8 @@ test_serve.py — 작업 프로세스 규약 판 1(D70 F3): `equion serve --stdi
   G. 함께 쓰기: 터미널(Claude)이 고치면 다음 개요에 보인다 · 본 판이 낡으면 conflict(아무것도 안 바꿈) · 동시에 고쳐도 둘 다
   H. 견고함: 표준 출력은 JSON 줄만(엔진이 찍는 글은 said) · 예상 못 한 오류도 프로세스는 산다 · NaN은 null · 한글 경로
   I. 장면: 사람이 Lectern 탭에서, Claude가 터미널에서 같은 파일로 하루 — 만들기 → 추정 → 모형 → 풀기 → 시나리오 → 메모
+  V. 판 2(D74): 화면 낱말 알리기 · 시작 화면 · 새 파일 폼(예제·자료 파일·빈 파일 — 이름 저절로·미리보기·오류) · 만들기 · 파일 동작의 폼 ·
+     폼의 값으로 실행 · 낱말 밖을 쓰지 않는다(옛 화면에는 대체 낱말) · 판 1 화면과 함께
 """
 
 import contextlib
@@ -165,12 +167,12 @@ def _main(tmp) -> int:
     print("== A. 뜨기 ==")
     w = Worker(root)
     r = w.ready
-    check("A1 첫 줄 ready — 규약 판·equion 판·폴더", r and r["ready"] and r["protocol"] == PROTOCOL == 1
+    check("A1 첫 줄 ready — 규약 판·equion 판·폴더", r and r["ready"] and r["protocol"] == PROTOCOL == 2
           and r["equion"] == eqn.__version__ and os.path.samefile(r["root"], root), f"{r}")
     h = w.ok("hello", protocol=1, client="lectern", client_version="0.131.0")
     check("A2 hello — 맞는 판이면 compatible · 확장자 .equion", h["compatible"] and h["message"] is None
-          and h["extension"] == ".equion" and h["supported"] == [1])
-    h2 = w.ok("hello", protocol=2, client="Lectern")
+          and h["extension"] == ".equion" and h["supported"] == [1, 2] and h["protocol"] == 1 and "ui" not in h)
+    h2 = w.ok("hello", protocol=3, client="Lectern")
     check("A3 모르는 새 판 — compatible false · equion을 올리라고", not h2["compatible"] and "equion을 새 판으로" in h2["message"],
           h2["message"])
     h0 = w.ok("hello", protocol=0, client="Lectern")
@@ -419,6 +421,182 @@ def _main(tmp) -> int:
     check("I5 log --script — 탭에서 한 일도 다시 칠 명령으로", c == 0 and "solve nara" in o_ and "est eq_cp" in o_, o_[:300])
     chk = w.ok("check", path="경제.equion")
     check("I6 형식 검사 — 문제 없음 · 낡은 결과 없음", chk["ok"] and chk["stale"] == [], f"{chk['problems']} {chk['stale']}")
+    w.close()
+
+    print("[V] 판 2 — 화면 자료 (D74)")
+    from equion.cli import ui as U
+    v2 = os.path.join(tmp, "판2 폴더")
+    os.makedirs(os.path.join(v2, "자료"))
+    os.makedirs(os.path.join(v2, "분석"))
+    with open(os.path.join(v2, "자료", "분기 자료.csv"), "w", encoding="utf-8") as f:
+        f.write("date,Y,CN\n2000Q1,1,2\n2000Q2,2,3\n2000Q3,3,4\n2000Q4,4,5\n")
+    with open(os.path.join(v2, "자료", "통계표.csv"), "w", encoding="utf-8") as f:
+        f.write("국민계정 통계표\n단위: 십억원\n,Y,CN\n2000Q1,1,2\n")
+    full = {k: list(v) for k, v in U.VOCAB.items()}
+    w = Worker(v2)
+    h = w.ok("hello", protocol=2, client="Lectern", client_version="0.134.0", ui=full)
+    check("V1 hello 판 2 — 맞음 · 쓸 낱말은 화면이 알린 것 · Claude 에게 줄 요청 글", h["compatible"] and h["protocol"] == 2
+          and set(h["ui"]["fields"]) == set(U.VOCAB["fields"]) and set(h["prompts"]) == {"start", "file", "object"}
+          and "screen" in h["ops"] and "form" in h["ops"], f"{h}")
+    sc = w.ok("screen")
+    kinds = [b["type"] for b in sc["blocks"]]
+    check("V2 시작 화면(파일 없음) — '예제로 바로 시작' · 새 파일 폼 · 파일 목록(비었다고)", kinds == ["buttons", "form", "list"]
+          and sc["blocks"][0]["items"][0]["do"] == {"run": "new", "values": {"source": "example", "example": "macro_q"}}
+          and sc["blocks"][2]["items"] == [] and sc["blocks"][2]["empty"], f"{sc}")
+
+    def form(values=None, changed=None, context=None, path=None, action="new"):
+        args = {"action": action, "values": values or {}, "changed": changed, "context": context or {}}
+        if path:
+            args["path"] = path
+        return w.ok("form", **args)
+
+    f = form()
+    check("V3 새 파일 폼 — 처음엔 '무엇으로 시작할까요' 하나(카드) · 만들 수 없음과 까닭", [x["name"] for x in f["fields"]] == ["source"]
+          and f["fields"][0]["kind"] == "cards" and len(f["fields"][0]["choices"]) == 3 and not f["ready"] and "고르세요" in f["why"], f"{f}")
+    f = form({"source": "example"}, "source")
+    names = [x["name"] for x in f["fields"]]
+    check("V4 예제 — 예제 카드 · 미리보기(기간·시리즈) · 이름은 따라하기와 같이(나라) · 둘 곳 맨 위 · 단추 '나라.equion 만들기'",
+          names == ["source", "example", "name", "folder", "title"] and f["values"]["name"] == "나라" and f["values"]["folder"] == ""
+          and f["ready"] and f["submit"] == "나라.equion 만들기" and "시리즈 15개" in f["preview"]["md"]
+          and f["preview"]["before"] == "name" and next(x for x in f["fields"] if x["name"] == "name")["suffix"] == ".equion"
+          and next(x for x in f["fields"] if x["name"] == "title").get("more") is True, f"{names} {f['values']}")
+    vals = dict(f["values"], example="macro_m")
+    f = form(vals, "example")
+    check("V5 예제를 바꾸면 저절로 정한 이름도 바뀐다(월)", f["values"]["name"] == "월" and f["submit"] == "월.equion 만들기", f"{f['values']}")
+    vals = dict(f["values"], name="내 연습", example="macro_a")
+    f = form(vals, "example")
+    check("V6 사람이 고쳐 적은 이름은 그대로", f["values"]["name"] == "내 연습" and f["ready"], f"{f['values']}")
+    fs = form(dict(f["values"], source="empty"), "source")
+    check("V6b 무엇으로 시작할지를 바꾸면 이름은 다시 저절로(모형)", fs["values"]["name"] == "모형", f"{fs['values']}")
+    fd = form(dict(fs["values"], name="고친 이름", source="data"), "source")
+    fd = form(dict(fd["values"], data="자료/분기 자료.csv"), "data")
+    check("V6c 자료 파일로 바꾸고 고르면 — 전에 적은 이름 대신 그 파일 이름", fd["values"]["name"] == "분기 자료", f"{fd['values']}")
+    f = form(dict(f["values"], name="a/b"), "name")
+    check("V7 쓸 수 없는 이름 — 그 칸에 까닭 · 만들 수 없음", not f["ready"] and "쓸 수 없습니다" in next(x for x in f["fields"] if x["name"] == "name")["error"])
+    f = form({"source": "example", "folder": "없는 폴더"}, "folder")
+    check("V8 없는 폴더 — 둘 곳 칸에 까닭", not f["ready"] and "폴더가 없습니다" in f["errors"]["folder"], f"{f['errors']}")
+    f = form({"source": "example"}, "source", {"folder": "분석"})
+    f2 = form({"source": "example"}, "source", {"folder": "../밖"})
+    check("V9 보던 폴더가 처음 값 — 폴더 밖이면 맨 위", f["values"]["folder"] == "분석" and f2["values"]["folder"] == "", f"{f2['values']}")
+    f = form({"source": "data"}, "source")
+    fd = next(x for x in f["fields"] if x["name"] == "data")
+    check("V10 자료 파일 — 프로젝트 파일 고르기(엑셀·CSV) · 없을 때의 안내 · 아직 만들 수 없음", fd["kind"] == "project-file"
+          and fd["accept"] == [".csv", ".xlsx"] and "탐색기" in fd["empty"] and not f["ready"], f"{fd}")
+    f = form({"source": "data", "data": "자료/분기 자료.csv"}, "data")
+    check("V11 읽히는 표 — 미리보기(주기·기간·시리즈) · 이름은 그 파일 이름", f["ready"] and f["values"]["name"] == "분기 자료"
+          and "분기 2000Q1~2000Q4" in f["preview"]["md"] and "시리즈 2개" in f["preview"]["md"], f"{f['preview']} {f['errors']}")
+    f = form({"source": "data", "data": "자료/통계표.csv"}, "data")
+    ask = (f["preview"] or {}).get("actions", [{}])[0].get("do", {}).get("ask", "")
+    check("V12 읽지 못한 표 — 미리보기에 까닭 · 'Claude 에게 맡기기'(그 파일의 요청 글) · 만들 수 없음", not f["ready"] and f["preview"]["bad"]
+          and "@자료/통계표.csv" in ask and "equion guide" in ask, f"{f}")
+    f = form({"source": "data", "data": "../밖.csv"}, "data")
+    check("V13 폴더 밖 자료 파일 — 그 칸에 까닭", not f["ready"] and "폴더 밖" in f["errors"]["data"], f"{f['errors']}")
+    f = form({"source": "empty"}, "source")
+    check("V14 빈 파일 — 주기 단추 · 그 주기의 처음 값(2000Q1~2030Q4) · 미리보기 124기 · 이름 모형",
+          next(x for x in f["fields"] if x["name"] == "freq")["kind"] == "buttons" and f["values"]["start"] == "2000Q1"
+          and f["values"]["end"] == "2030Q4" and "124기" in f["preview"]["md"] and f["values"]["name"] == "모형", f"{f['values']}")
+    f = form(dict(f["values"], freq="M"), "freq")
+    check("V15 주기를 바꾸면 기간도 그 주기 꼴로(2000M1~2030M12)", f["values"]["start"] == "2000M1" and f["values"]["end"] == "2030M12"
+          and next(x for x in f["fields"] if x["name"] == "start")["kind"] == "period", f"{f['values']}")
+    f = form(dict(f["values"], start="2000Q1"), "start")
+    check("V16 주기와 맞지 않는 기간 — 그 칸에 까닭", not f["ready"] and "월" in f["errors"]["start"], f"{f['errors']}")
+    r = w.ok("run", action="new", values={"source": "example", "example": "macro_q"})
+    check("V17 '예제로 바로 시작' — 이름 없이 만들기 → 나라.equion · 열 파일 · 개요 · 따라하기 1 알림 · 같은 명령",
+          r["open"] == "나라.equion" and os.path.exists(os.path.join(v2, "나라.equion")) and r["outline"]["freq"] == "Q"
+          and r["notice"]["do"] == {"docs": "follow-01-quarterly.md"} and r["command"].startswith("new ")
+          and doc(os.path.join(v2, "나라.equion"))["title"] == "가상 나라 분기 모형", f"{r.get('notice')} {r.get('command')}")
+    f = form({"source": "example"}, "source")
+    check("V18 같은 이름이 있으면 저절로 정한 이름은 -2", f["values"]["name"] == "나라-2" and f["ready"], f"{f['values']}")
+    r = w.call("run", action="new", values={"source": "example", "example": "macro_q", "name": "나라"})
+    check("V19 같은 이름을 적어 만들면 input — 덮지 않는다", r["ok"] is False and r["kind"] == "input" and "이미 있습니다" in r["error"], f"{r}")
+    r = w.ok("run", action="new", values={"source": "data", "data": "자료/분기 자료.csv", "folder": "분석", "title": "내 자료"})
+    d = doc(os.path.join(v2, "분석", "분기 자료.equion"))
+    check("V20 자료 파일로 — 고른 폴더에 · 제목 · 한 일에는 폴더 안 상대 경로", r["open"] == "분석/분기 자료.equion" and d["title"] == "내 자료"
+          and "자료/분기 자료.csv" in d["log"][-1]["cmd"], f"{r.get('open')} {d['log'][-1]}")
+    r = w.call("run", action="new", values={"source": "data", "data": "자료/통계표.csv"})
+    r2 = w.call("run", action="rm", values={})
+    check("V21 읽지 못하는 표로 만들기 — input · 파일 없이 하는 동작이 아닌 것 — denied", r["ok"] is False and r["kind"] == "input"
+          and r2["ok"] is False and r2["kind"] == "denied", f"{r} {r2}")
+    sc = w.ok("screen")
+    check("V22 파일이 생긴 뒤 시작 화면 — '바로 시작' 없이 · 목록의 행을 누르면 그 파일을 연다",
+          [b["type"] for b in sc["blocks"]] == ["form", "list"]
+          and {x["label"] for x in sc["blocks"][1]["items"]} == {"나라.equion", "분석/분기 자료.equion"}
+          and sc["blocks"][1]["items"][0]["do"] == {"open": sc["blocks"][1]["items"][0]["label"]}, f"{sc['blocks'][-1]}")
+    f = form(path="나라.equion", action="est")
+    kinds = {x["name"]: x["kind"] for x in f["fields"]}
+    check("V23 파일 동작의 폼(est) — 등록 그대로의 칸 · 고치는 동작의 단추 글 · 그 파일의 고친 차례",
+          kinds == {"a:name": "text", "a:spec": "text", "o:method": "select", "o:cov": "select", "o:lags": "number"}
+          and f["submit"] == "실행 — 파일을 고칩니다" and f["revision"] == 1 and f["scope"] == "file", f"{kinds}")
+    r = w.ok("run", path="나라.equion", action="est", values={"a:name": "eq_cp", "a:spec": "dlog(CP) c dlog(Y) dlog(CP(-1))"},
+             revision=f["revision"])
+    check("V24 폼의 값 그대로 실행 — args 로 한 것과 같은 명령 · 새 개요(아이콘 · 머리 한 줄)",
+          r["changed"] and r["command"] == "est eq_cp 'dlog(CP) c dlog(Y) dlog(CP(-1))'"
+          and r["outline"]["objects"][0]["icon"] == "equation" and r["outline"]["head"].startswith("나라.equion · 분기"), f"{r.get('command')}")
+    r = w.call("run", path="나라.equion", action="est", values={"a:name": "eq_x"})
+    check("V25 꼭 적을 칸이 비면 input — 어느 칸인지", r["ok"] is False and r["kind"] == "input" and "꼭 적을 칸" in r["error"], f"{r}")
+    from equion import registry as REG
+    pick = next(n for n in A.file_analyses() if REG.get(n).options)
+    f = form(path="나라.equion", action="an", values={"a:analysis": pick, "a:target": "Y"}, changed="a:analysis")
+    xs = [x["name"] for x in f["fields"] if x["name"].startswith("x:")]
+    check("V26 분석 폼 — 분석을 고르면 그 분석의 선택지가 붙는다 · 도움말도 그 분석",
+          xs == [f"x:{o.name}" for o in REG.get(pick).options] and f["help"].startswith(REG.get(pick).label), f"{pick} {xs} {f['help']}")
+    f0 = form(path="나라.equion", action="an", values={"a:analysis": "stats", "a:target": "Y"})
+    f1 = form(path="나라.equion", action="an", values={"a:analysis": "stats", "a:target": "Y", "o:keep": "메모1"}, changed="o:keep")
+    check("V27 --keep 을 적으면 단추가 '파일을 고칩니다'로", not f0["changes"] and f1["changes"] and f1["submit"] == "실행 — 파일을 고칩니다")
+    f = form(path="나라.equion", action="show", context={"name": "eq_cp"})
+    f2 = form(path="나라.equion", action="solve", context={"name": "eq_cp"})
+    check("V28 보던 이름을 첫 칸에 — 모형 칸은 모형일 때만", f["values"].get("a:target") == "eq_cp" and "a:model" not in f2["values"], f"{f['values']} {f2['values']}")
+    r = w.call("form", action="est", path="나라.equion", values="글")
+    r2 = w.call("form", action="new", path=None, values={}, changed=None, context={"folder": "C:/Windows"})
+    check("V29 폼의 값이 객체가 아님 — input · 폴더 밖 문맥은 버린다", r["ok"] is False and r["kind"] == "input"
+          and r2["ok"] and r2["result"]["values"].get("folder") in (None, ""), f"{r} {r2.get('result', {}).get('values')}")
+
+    def walk_kinds(ui_):
+        """모든 화면·폼(새 파일의 갈래마다, 파일 동작마다)에서 쓴 낱말"""
+        sv = Server(v2)
+        sv.handle({"id": 1, "op": "hello", "args": {"protocol": 2, "ui": ui_}})
+        used = {"blocks": set(), "fields": set(), "commands": set()}
+
+        def cmd(d):
+            if isinstance(d, dict):
+                used["commands"].update(k for k in d if k != "values")
+
+        def res(x):
+            assert x["ok"], x
+            return x["result"]
+        for b in res(sv.handle({"id": 2, "op": "screen", "args": {}}))["blocks"]:
+            used["blocks"].add(b["type"])
+            for it in b.get("items", []):
+                cmd(it.get("do"))
+        states = [{}, {"source": "example"}, {"source": "data"}, {"source": "data", "data": "자료/분기 자료.csv"},
+                  {"source": "data", "data": "자료/통계표.csv"}, {"source": "empty"}]
+        forms = [res(sv.handle({"id": 3, "op": "form", "args": {"action": "new", "values": st}})) for st in states]
+        for a in A.ACTIONS:
+            forms.append(res(sv.handle({"id": 4, "op": "form", "args": {"action": a, "path": "나라.equion"}})))
+        forms.append(res(sv.handle({"id": 5, "op": "form", "args": {"action": "an", "path": "나라.equion", "values": {"a:analysis": "var"}}})))
+        for fm in forms:
+            used["fields"].update(x["kind"] for x in fm["fields"])
+            for a_ in ((fm.get("preview") or {}).get("actions") or []):
+                cmd(a_.get("do"))
+        o = res(sv.handle({"id": 6, "op": "outline", "args": {"path": "나라.equion"}}))
+        used["icons"] = {x["icon"] for x in o["objects"]}
+        return used
+
+    used = walk_kinds(full)
+    bad = {k: sorted(v - set(U.VOCAB[k])) for k, v in used.items() if v - set(U.VOCAB[k])}
+    check("V30 모든 화면·폼(새 파일 갈래마다 · 파일 동작마다)이 낱말 안의 것만 쓴다", not bad, f"{bad}")
+    used = walk_kinds({})
+    bad = {k: sorted(v - set(U.BASE[k])) for k, v in used.items() if k != "commands" and v - set(U.BASE[k])}
+    check("V31 낱말을 알리지 않은 화면에는 기본 낱말만(카드 → 고르기, 프로젝트 파일 → 글 칸 …)", not bad, f"{bad}")
+    w.close()
+
+    w = Worker(v2)                                         # 판 1 화면(Lectern 0.131~0.133)은 그대로
+    h = w.ok("hello", protocol=1, client="Lectern", client_version="0.133.0")
+    o = w.ok("outline", path="나라.equion")
+    r = w.ok("run", path="나라.equion", action="memo", args={"name": "memo_v1", "text": "옛 화면에서"})
+    n = w.ok("new", path="옛것.equion", example="toy_q")
+    check("V32 판 1 화면 — hello 에 낱말·요청 글 없음 · 개요에 아이콘·머리 없음 · run(args)·new 그대로", h["protocol"] == 1 and "ui" not in h
+          and "head" not in o and "icon" not in (o["objects"] or [{}])[0] and r["changed"] and n["path"] == "옛것.equion", f"{h.get('protocol')}")
     w.close()
 
     print("[J] Lectern에 등록 — equion lectern install · status · uninstall (F5)")

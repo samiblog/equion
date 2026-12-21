@@ -310,10 +310,11 @@ helptext("convert", "--help")
 ```text
 사용법: equion new [-h] [--data 파일] [--example 이름] [--freq {Q,M,A}] [--start 기간] [--end 기간] [--title 글]
                 [--json] [--template {script,project,desk}] [--bare] [--force]
-                path
+                [path]
 
 인자:
-  path                  만들 .equion 파일(파일.equion) 또는 폴더
+  path                  만들 .equion 파일(파일.equion) 또는 폴더 — .equion 은 빼도 된다: 자료에서 이름을 정한다(예제
+                        macro_q·macro_m·macro_a → 나라·월·연, 자료 파일 → 그 이름, 빈 파일 → 모형, 있으면 -2)
 
 옵션:
   -h, --help            도움말을 보이고 끝낸다
