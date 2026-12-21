@@ -21,9 +21,10 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 VOCAB: Dict[str, Tuple[str, ...]] = {
     "blocks": ("md", "form", "list", "buttons"),
     "fields": ("text", "textarea", "number", "check", "select", "cards", "buttons", "project-file", "project-folder", "period"),
-    "commands": ("open", "form", "run", "view", "docs", "ask"),
-    "features": ("suggest", "suffix", "more", "sections", "preview", "live", "notice"),
-    "icons": ("equation", "model", "note", "chart", "table", "other"),
+    "commands": ("open", "form", "run", "view", "docs", "ask", "object"),
+    "features": ("suggest", "suffix", "more", "sections", "preview", "live", "notice",
+                 "objects", "multi", "verbs", "object-screen", "quickline"),      # 0.12.0 — 객체 중심(D76)
+    "icons": ("equation", "model", "note", "chart", "table", "other", "series", "group", "scenario"),
 }
 BASE: Dict[str, Tuple[str, ...]] = {
     "blocks": ("md", "form"),
@@ -68,9 +69,10 @@ PROMPTS = {
     "start": "Equion 으로 일해 줘 — 먼저 equion guide 를 읽고: ",
     "file": "Equion 파일 @{path} 로 일해 줘 — 먼저 equion guide 를 읽고, equion {path} show 로 지금 상태를 본 뒤: ",
     "object": "Equion 파일 @{path} 의 {name} 을(를) 다뤄 줘 — 먼저 equion guide 를 읽고, equion {path} show {name} 으로 지금 상태를 본 뒤: ",
+    "objects": "Equion 파일 @{path} 의 {names} 로 일해 줘 — 먼저 equion guide 를 읽고, equion {path} verbs {names} 로 할 수 있는 일을 본 뒤: ",
 }
 ICONS = {"equation": "equation", "model": "model", "system": "model", "var": "model", "vecm": "model", "graph": "chart",
-         "table": "table", "text": "note"}
+         "table": "table", "text": "note", "series": "series", "result": "series", "group": "group", "scenario": "scenario"}
 
 
 def icon(kind: str, ui: UI) -> str:
@@ -219,6 +221,18 @@ def _analysis(name: Any):
     return reg.get(str(name))
 
 
+ANALYSIS_GROUPS = ("자료 살펴보기", "기초 통계", "단위근·공적분", "인과·동학", "식", "모형", "부품을 내는 분석", "예측")
+
+
+def _analyses_by_group() -> List[str]:
+    """파일에서 돌 수 있는 분석 — 갈래 차례(자료 살펴보기 → 기초 통계 → 단위근·공적분 → 인과·동학 → 식 → 모형 → …)로."""
+    from .. import registry as reg
+    from ..workfile import actions as A
+    names = A.file_analyses()
+    order = {g: i for i, g in enumerate(ANALYSIS_GROUPS)}
+    return sorted(names, key=lambda n: (order.get(reg.get(n).group, len(order)), names.index(n)))
+
+
 def _option_field(prefix: str, o, values: dict, ui: UI, live: bool = False, label: Optional[str] = None) -> dict:
     key = f"{prefix}{o.name}"
     raw = values.get(key)
@@ -275,9 +289,10 @@ def file_form(wf, action: str, values: Optional[dict] = None, changed: Optional[
         label = g.metavar or g.name
         if g.kind == "analysis":
             choices = [{"value": "", "label": "— 고르기 —"}]
-            for n in A.file_analyses():
+            for n in _analyses_by_group():
                 an = _analysis(n)
-                choices.append({"value": n, "label": f"{an.label} ({n})", "desc": an.help})
+                choices.append({"value": n, "label": f"{an.label} ({n})", "group": an.group,
+                                "desc": f"{an.group} — {an.help}" if an.help else an.group})
             fields.append(_field(key, label, "select", ui, choices=choices, value=text, help=g.help, required=need, live=True))
         elif g.kind == "text":
             fields.append(_field(key, label, "textarea", ui, value=text, help=g.help, required=need, rows=5))

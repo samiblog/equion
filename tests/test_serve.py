@@ -16,6 +16,10 @@ test_serve.py — 작업 프로세스 규약 판 1·2(D70 F3 · D74): `equion se
   I. 장면: 사람이 Lectern 탭에서, Claude가 터미널에서 같은 파일로 하루 — 만들기 → 추정 → 모형 → 풀기 → 시나리오 → 메모
   V. 판 2(D74): 화면 낱말 알리기 · 시작 화면 · 새 파일 폼(예제·자료 파일·빈 파일 — 이름 저절로·미리보기·오류) · 만들기 · 파일 동작의 폼 ·
      폼의 값으로 실행 · 낱말 밖을 쓰지 않는다(옛 화면에는 대체 낱말) · 판 1 화면과 함께
+  W. 객체 중심(D76): 객체 목록(묶음·접기·시나리오) · 할 수 있는 일(종류·수·섞임·명령 줄이 다시 읽힌다·모든 할 일이 돈다) ·
+     객체 화면(머리·보기·할 일·첫 보기) · 빠른 실행 줄(줄이기·dry·도움말·틀린 줄·한 일에 명령) · 옛 화면 그대로 · 그룹과 형식 판
+  X. 명령 줄의 제안(D76): 동작·이름·식 안의 이름·함수·선택지·고를 값·기간·파일 · 흐린 글자(앞서 친 줄 → 첫 제안)와 받으면 바꿀 곳 ·
+     지금 칠 것의 설명 · 빈 줄은 기록 · 동작 하나의 설명서(? est) · 한 일로 된 기록(history) · 거절 · 파일 그대로
 """
 
 import contextlib
@@ -438,7 +442,7 @@ def _main(tmp) -> int:
     w = Worker(v2)
     h = w.ok("hello", protocol=2, client="Lectern", client_version="0.134.0", ui=full)
     check("V1 hello 판 2 — 맞음 · 쓸 낱말은 화면이 알린 것 · Claude 에게 줄 요청 글", h["compatible"] and h["protocol"] == 2
-          and set(h["ui"]["fields"]) == set(U.VOCAB["fields"]) and set(h["prompts"]) == {"start", "file", "object"}
+          and set(h["ui"]["fields"]) == set(U.VOCAB["fields"]) and set(h["prompts"]) == {"start", "file", "object", "objects"}
           and "screen" in h["ops"] and "form" in h["ops"], f"{h}")
     sc = w.ok("screen")
     kinds = [b["type"] for b in sc["blocks"]]
@@ -601,6 +605,9 @@ def _main(tmp) -> int:
           and "head" not in o and "icon" not in (o["objects"] or [{}])[0] and r["changed"] and n["path"] == "옛것.equion", f"{h.get('protocol')}")
     w.close()
 
+    _objects_section(tmp)
+    _complete_section(tmp)
+
     print("[J] Lectern에 등록 — equion lectern install · status · uninstall (F5)")
     from equion.cli import lectern as L
     cfg = os.path.join(tmp, "lectern-config")
@@ -699,6 +706,264 @@ def _main(tmp) -> int:
     if FAIL:
         print("실패:", FAIL)
     return len(FAIL)
+
+
+def _objects_section(tmp):
+    print("[W] 객체 중심 — 객체 목록 · 할 수 있는 일 · 객체 화면 · 빠른 실행 줄 (D76)")
+    from equion.cli import objects as O
+    from equion.cli import quick as Q
+    from equion.cli import ui as U
+    root = os.path.join(tmp, "객체 폴더")
+    os.makedirs(root)
+    full = {k: list(v) for k, v in U.VOCAB.items()}
+    w = Worker(root)
+    h = w.ok("hello", protocol=2, client="Lectern", client_version="0.137.0", ui=full)
+    check("W1 hello — 새 요청(objects·verbs·line)과 낱말(objects·multi·verbs·object-screen·quickline) · 빠른 실행 줄의 안내 글",
+          {"objects", "verbs", "line"} <= set(h["ops"]) and {"objects", "multi", "verbs", "object-screen", "quickline"} <= set(h["ui"]["features"])
+          and "object" in h["ui"]["commands"] and h.get("quick", {}).get("placeholder") and "objects" in h["prompts"], f"{h.get('quick')} {h['ops']}")
+    w.ok("run", action="new", values={"source": "example", "example": "macro_q"})
+    w.ok("run", action="new", values={"source": "example", "example": "macro_a"})
+    F = "나라.equion"
+
+    # 빠른 실행 줄
+    def line(text, **kw):
+        return w.call("line", path=F, text=text, **kw)
+
+    r1 = line("smpl 1985Q1 2019Q4")
+    r2 = line("YD = Y - G")
+    r3 = line("ls eq_cp dlog(CP) c dlog(Y) dlog(CP(-1))")
+    r4 = line("est eq_i dlog(I) c dlog(Y) dlog(I(-1)) d(R(-1))")
+    r5 = line("tsls eq_cp2 dlog(CP) c dlog(Y) dlog(CP(-1)) @inst dlog(G) dlog(X) dlog(CP(-1)) dlog(Y(-1))")
+    check("W2 빠른 실행 줄 — 동작 그대로 · '이름 = 식'은 genr · 'ls 이름 식'은 est --method ls · 따옴표 없이 친 식은 한 덩어리",
+          all(r and r["ok"] and r["result"]["changed"] for r in (r1, r2, r3, r4, r5))
+          and r2["result"]["command"] == "genr 'YD = Y - G'" and r3["result"]["command"] == "est eq_cp 'dlog(CP) c dlog(Y) dlog(CP(-1))' --method ls"
+          and r4["result"]["command"] == "est eq_i 'dlog(I) c dlog(Y) dlog(I(-1)) d(R(-1))'" and r5["result"]["command"].endswith("--method tsls"),
+          f"{[(r or {}).get('error') or (r or {}).get('result', {}).get('command') for r in (r1, r2, r3, r4, r5)]}")
+    log = eqfile.read(os.path.join(root, F))._log
+    check("W3 친 줄은 한 일에 그 명령으로(누가 lectern) — log --script 로 다시 돌릴 수 있는 꼴",
+          [x["cmd"] for x in log[-5:]] == [r["result"]["command"] for r in (r1, r2, r3, r4, r5)] and log[-1]["who"] == "lectern",
+          f"{[x['cmd'] for x in log[-5:]]}")
+    d = line("ls eq9 CP c Y", dry=True)
+    rev = eqfile.read(os.path.join(root, F))._source["revision"]
+    check("W4 dry — 돌리지 않고 읽은 명령만(칠 때 미리보기) · 파일 그대로",
+          d["ok"] and d["result"]["command"] == "est eq9 'CP c Y' --method ls" and d["result"]["changes"] is True
+          and "eq9" not in eqfile.read(os.path.join(root, F))._objects and rev == eqfile.read(os.path.join(root, F))._source["revision"], f"{d}")
+    hp = line("?")
+    check("W5 ? — 칠 수 있는 꼴(문서 모양)", hp["ok"] and hp["result"]["help"] and md_shape(hp["result"]["md"]) is None, md_shape(hp["result"]["md"]) or "")
+    bad = [line("foo bar"), line("ls eq_bad"), line("est"), line("나라.equion show"), line("an nosuch Y"), line("smpl 1985Q1 2019Q4 extra"),
+           line("equion show Y")]
+    check("W6 틀린 줄 — 입력 오류로 까닭과 꼴(프로세스는 산다) · 앞의 equion 은 빼고 읽는다",
+          all(not r["ok"] and r["kind"] == "input" and r["error"] for r in bad[:6]) and "모르는 명령" in bad[0]["error"]
+          and "파일 이름은 빼고" in bad[3]["error"] and bad[6]["ok"], f"{[(r.get('kind'), (r.get('error') or '')[:60]) for r in bad]}")
+    for t in ("group g1 dlog(Y) dlog(CP) dlog(I)", "est eq_m dlog(M) c dlog(Y) dlog(M(-1))",
+              'model nara --add eq_cp2 --add eq_i --add eq_m --identity "Y = CP + I + G + X - M + SD"', "solve nara --start 2010Q1 --end 2019Q4",
+              "scenario nara s1 --shock G=+5%@2015Q1:2019Q4", "memo m1 소비가 늘었다", "ls eq_pdl dlog(I) c pdl(dlog(Y), 4, 2)"):
+        r = line(t)
+        if not (r and r["ok"]):
+            check(f"W7 준비: {t}", False, (r or {}).get("error", ""))
+    g = eqfile.read(os.path.join(root, F))._objects.get("g1")
+    check("W7 그룹 — 빠른 실행 줄로 만들고 구성원은 식 그대로", g is not None and g.kind == "group" and g.members == ["dlog(Y)", "dlog(CP)", "dlog(I)"],
+          f"{g}")
+
+    # 객체 목록
+    o = w.ok("objects", path=F)
+    secs = {x["kind"]: x for x in o["sections"]}
+    check("W8 객체 목록 — 묶음 차례(시리즈 → 풀이 결과 → 그룹 → 식 → 모형 → 시나리오 → 메모) · 풀이 결과는 접어 둠 · 시나리오는 '모형:이름'",
+          [x["kind"] for x in o["sections"]] == ["series", "result", "group", "equation", "model", "scenario", "text"]
+          and secs["result"]["folded"] and not secs["series"]["folded"] and secs["scenario"]["items"][0]["name"] == "nara:s1"
+          and secs["series"]["count"] == len(secs["series"]["items"]) and o["head"] and o["revision"], f"{[(x['kind'], x['count']) for x in o['sections']]}")
+    check("W9 객체 목록의 줄 — 이름·종류·아이콘(낱말 안)·한 줄 설명 · 시리즈 설명에 단위·기간",
+          all(set(it) >= {"name", "kind", "icon", "info"} and it["icon"] in U.VOCAB["icons"] for x in o["sections"] for it in x["items"])
+          and any("단위" in it["info"] for it in secs["series"]["items"]), "")
+
+    # 할 수 있는 일
+    def verbs(*names):
+        return w.ok("verbs", path=F, names=list(names))
+
+    cases = {(): ["file.show"], ("Y",): ["series.show", "series.unitroot", "series.seas", "series.est"],
+             ("Y", "CP", "I"): ["many.values", "many.corr", "many.granger", "many.var", "many.group"],
+             ("g1",): ["group.show", "many.corr", "many.granger", "group.edit"], ("eq_cp",): ["eq.show", "eq.wald", "eq.omitted", "eq.resid"],
+             ("eq_cp", "eq_i"): ["eqs.system", "eqs.model"], ("nara",): ["model.show", "model.solve", "model.stability"],
+             ("nara:s1",): ["scen.solve", "scen.edit"], ("m1",): ["obj.show", "text.edit"], ("Y", "CP"): ["many.xcorr", "many.ecm"]}
+    miss = {}
+    for names, want in cases.items():
+        ids = [x["id"] for x in verbs(*names)["items"]]
+        lost = [x for x in want if x not in ids]
+        if lost:
+            miss[names] = lost
+    check("W10 고른 것에 맞는 할 일 — 파일 · 시리즈 · 여럿 · 그룹 · 식 · 식 여럿 · 모형 · 시나리오 · 메모 · 둘", not miss, f"{miss}")
+    v3 = [x["id"] for x in verbs("Y", "CP", "I")["items"]]
+    vp = [x["id"] for x in verbs("eq_pdl")["items"]]
+    vc = [x["id"] for x in verbs("eq_cp")["items"]]
+    check("W11 맞지 않는 것은 빼고 — 셋이면 교차상관(둘) 없음 · pdl 이 있는 식에만 시차 분포 · 그룹 하나에는 '그룹으로 저장' 없음",
+          "many.xcorr" not in v3 and "eq.lags" in vp and "eq.lags" not in vc and "many.group" not in [x["id"] for x in verbs("g1")["items"]], "")
+    mix = verbs("Y", "eq_cp")
+    sg = verbs("Y", "g1")
+    check("W12 섞어 고르면 할 일 없이 까닭 · 시리즈와 그룹은 함께(구성원으로 센다)",
+          not mix["items"] and "섞여" in (mix["message"] or "") and "many.corr" in [x["id"] for x in sg["items"]], f"{mix['message']}")
+    r = w.call("verbs", path=F, names=["없는것"])
+    check("W13 없는 이름 — 입력 오류", not r["ok"] and r["kind"] == "input" and "없는것" in r["error"], f"{r}")
+    allv = []
+    for names in cases:
+        allv += [(names, x) for x in verbs(*names)["items"]]
+    bad_cmd = []
+    for names, x in allv:
+        if x["command"]:
+            try:
+                Q.parse(x["command"].split(" ", 2)[2], F)
+            except Exception as e:  # noqa: BLE001
+                bad_cmd.append((names, x["id"], str(e)[:80]))
+    check("W14 할 일의 명령 줄은 빠른 실행 줄·터미널에서 그대로 읽힌다(같은 표에서 세 길)", not bad_cmd and sum(1 for _, x in allv if x["command"]) > 30,
+          f"{bad_cmd[:4]}")
+    shape = all(set(x) >= {"id", "label", "group", "tip", "do", "changes", "form"} and x["group"] in ("보기", "할 일")
+                and (("form" in x["do"]) == x["form"]) for _, x in allv)
+    check("W15 할 일의 꼴 — 이름표·갈래(보기·할 일)·도움말·누르면 할 명령(do: form 이나 run)·파일을 고치나", shape, "")
+    rev0 = eqfile.read(os.path.join(root, F))._source["revision"]
+    ran, failed = 0, []
+    for names, x in allv:
+        if x["form"]:
+            r = w.call("form", action=x["action"], path=F, values=x["do"]["values"])
+        else:
+            r = w.call("run", action=x["action"], path=F, values=x["do"]["values"])
+            ran += 1
+        if not (r and r["ok"]):
+            failed.append((names, x["id"], (r or {}).get("error", "")[:80]))
+    rev1 = eqfile.read(os.path.join(root, F))._source["revision"]
+    check("W16 모든 할 일이 돈다 — 바로 하는 것은 run 으로(파일을 고치지 않는 보기), 폼은 처음 값으로 form 이 열린다",
+          not failed and ran > 15 and rev0 == rev1, f"{failed[:5]} {rev0}->{rev1}")
+
+    # 객체 화면
+    def screen(*names):
+        return w.ok("screen", name="object", context={"path": F, "names": list(names)})
+
+    sy = screen("Y")
+    types = [b["type"] for b in sy["blocks"]]
+    view = sy["blocks"][-1]
+    check("W17 객체 화면 — 머리(md) · 보기 단추 · 할 일 단추 · 첫 보기(id view — 시리즈 개요)",
+          types == ["md", "buttons", "buttons", "md"] and view.get("id") == "view" and view["md"].startswith("# Y")
+          and sy["blocks"][1]["title"] == "보기" and sy["blocks"][2]["title"] == "할 일" and sy["names"] == ["Y"] and sy["kinds"] == ["series"],
+          f"{types} {view.get('md', '')[:40]}")
+    b = sy["blocks"][1]["items"]
+    check("W18 보기 단추 — 첫 보기는 primary · 바로 하는 보기는 into view(결과를 아래 자리에) · 폼이 필요한 것은 into 없이",
+          b[0].get("primary") and all(x.get("into") == "view" for x in b if "run" in x["do"]) and all("into" not in x for x in b if "form" in x["do"]), "")
+    se = screen("eq_cp")
+    sm = screen("Y", "CP", "I")
+    sn = screen()
+    sx = screen("Y", "eq_cp")
+    check("W19 식 · 여럿 · 파일 전체 · 섞임 — 첫 보기는 결과표 · 값과 흐름 · 개요 · 까닭",
+          "계수 추정값" in se["blocks"][-1]["md"] and "흐름" in sm["blocks"][-1]["md"] and sn["blocks"][-1]["md"].startswith("# 나라.equion")
+          and any("섞여" in x.get("md", "") for x in sx["blocks"]), "")
+    old = Server(root)
+    old.handle({"id": 1, "op": "hello", "args": {"protocol": 2, "ui": {"blocks": ["md", "form"]}}})
+    so = old.handle({"id": 2, "op": "screen", "args": {"name": "object", "context": {"path": F, "names": ["Y"]}}})
+    check("W20 단추를 모르는 화면 — 보기·할 일은 글(md)로(대체 낱말)", so["ok"] and all(x["type"] in ("md", "form") for x in so["result"]["blocks"]), "")
+    r = w.call("screen", name="object", context={"path": "../밖.equion", "names": ["Y"]})
+    r2 = w.call("screen", name="object", context={"names": ["Y"]})
+    check("W21 객체 화면도 폴더 밖은 거절 · path 가 없으면 입력 오류", not r["ok"] and r["kind"] == "denied" and not r2["ok"] and r2["kind"] == "input", "")
+
+    # 판 1 · 옛 화면
+    o1 = Server(root)
+    a = o1.handle({"id": 1, "op": "hello", "args": {"protocol": 1}})
+    ol = o1.handle({"id": 2, "op": "outline", "args": {"path": F}})
+    kinds = {x["kind"] for x in ol["result"]["objects"]}
+    check("W22 옛 화면(판 1) — 개요에 그룹 객체가 이름표 '그룹'으로(아이콘 없이) · 새 요청은 쓰지 않아도 된다",
+          a["ok"] and ol["ok"] and "group" in kinds and any(x["label"] == "그룹" for x in ol["result"]["objects"])
+          and "icon" not in ol["result"]["objects"][0], f"{kinds}")
+    doc = json.load(open(os.path.join(root, F), encoding="utf-8"))
+    doc_a = json.load(open(os.path.join(root, "연.equion"), encoding="utf-8"))
+    check("W23 형식 판 — 그룹이 든 파일은 2 · 없는 파일은 1(옛 equion 도 연다)", doc["format_version"] == 2 and doc_a["format_version"] == 1, "")
+    w.close()
+    _ = O
+
+
+def _complete_section(tmp):
+    print("[X] 명령 줄의 제안 · 설명 · 기록 (D76)")
+    from equion.cli import ui as U
+    root = os.path.join(tmp, "제안 폴더")
+    os.makedirs(os.path.join(root, "자료"))
+    with open(os.path.join(root, "자료", "연간.csv"), "w", encoding="utf-8") as f:
+        f.write("date,Y\n2000,1\n")
+    os.makedirs(os.path.join(root, ".숨김"))
+    with open(os.path.join(root, ".숨김", "x.csv"), "w", encoding="utf-8") as f:
+        f.write("date,Y\n2000,1\n")
+    w = Worker(root)
+    h = w.ok("hello", protocol=2, client="Lectern", client_version="0.137.0", ui={k: list(v) for k, v in U.VOCAB.items()})
+    check("X1 hello — 요청 complete · history, 명령 줄 안내에 제안 · 기록", {"complete", "history"} <= set(h["ops"])
+          and h["quick"].get("complete") is True and h["quick"].get("history") is True, f"{h.get('quick')}")
+    w.ok("run", action="new", values={"source": "example", "example": "macro_q"})
+    F = "나라.equion"
+    for t in ("est eq_cp dlog(CP) c dlog(Y)", "est eq_i dlog(I) c dlog(Y)", "group g1 Y CP",
+              'model nara --add eq_cp --add eq_i --identity "Y = CP + I + G + X - M + SD"', "scenario nara s1 --shock G=+5%@2015Q1:2019Q4"):
+        w.ok("line", path=F, text=t)
+    rev = eqfile.read(os.path.join(root, F))._source["revision"]
+
+    def co(text, **kw):
+        return w.ok("complete", path=F, text=text, **kw)
+
+    def ins(r):
+        return [x["insert"] for x in r["items"]]
+
+    a, b = co("e"), co("gro", history=[])
+    check("X2 첫 낱말 — 동작(이름표와 함께) · 흐린 글자는 앞서 친 줄의 나머지(없으면 첫 제안의 나머지)",
+          ins(a)[:2] == ["est", "eqview"] and a["items"][0]["detail"] == "식 추정" and a["ghost"] == "st"
+          and b["ghost"] == "up g1 Y CP" and b.get("ghost_from") == "history" and b["accept"] == {"from": 0, "to": 3, "text": "group g1 Y CP"},
+          f"{ins(a)} {a['ghost']!r} {b['ghost']!r}")
+    c = co("est eq_c", history=["est eq_cp dlog(CP) c dlog(Y) dlog(CP(-1))"])
+    check("X3 화면이 기억한 줄이 파일의 한 일보다 먼저", c["ghost"] == "p dlog(CP) c dlog(Y) dlog(CP(-1))", f"{c['ghost']!r}")
+    d = co("ls CP c dlog(C")
+    check("X4 식 안 — 치는 이름만 바꾼다(시리즈 · 함수) · 받으면 그 낱말 자리만",
+          ins(d) == ["CP", "CPI"] and d["accept"] == {"from": 13, "to": 14, "text": "CP"} and d["ghost"] == "P"
+          and "dlog(" in ins(co("YD = dl")) and "@pc(" in ins(co("YD = @p")), f"{ins(d)} {d['accept']}")
+    e = {t: ins(co(t)) for t in ("wald ", "solve ", "solve nara --scenario ", "an stability ", "show eq", "verbs n", "series g")}
+    check("X5 자리마다 맞는 것만 — wald 는 식 · solve 는 모형 · --scenario 는 그 모형의 시나리오 · 안정성은 모형 · show 는 모두 · 시나리오는 모형:이름 · 그룹",
+          e["wald "] == ["eq_cp", "eq_i"] and e["solve "] == ["nara"] and e["solve nara --scenario "] == ["s1"] and e["an stability "] == ["nara"]
+          and e["show eq"] == ["eq_cp", "eq_i"] and "nara:s1" in e["verbs n"] and e["series g"] == ["g1"], f"{e}")
+    f1, f2, f3 = co("est x CP c Y --me"), co("an unitroot Y --trend "), co("an gr")
+    check("X6 선택지 이름 · 고를 값 · 분석 이름 — 지금 칠 것의 설명(now)",
+          ins(f1) == ["--method"] and f1["hint"]["now"]["name"] == "--method" and ins(f2) == ["n", "c", "ct"]
+          and "결정항" in f2["hint"]["now"]["help"] and f2["hint"]["usage"].startswith("an unitroot 대상…") and ins(f3) == ["granger"],
+          f"{ins(f1)} {ins(f2)} {f2['hint']}")
+    g = co("smpl 2015")
+    check("X7 기간 — 해를 치면 그 해의 분기 · 자료와 표본의 처음 · 끝, smpl 은 all 도", ins(g) == ["2015Q1", "2015Q2", "2015Q3", "2015Q4"]
+          and g["ghost"] == "Q1" and ins(co("smpl "))[:3] == ["all", "1980Q1", "2024Q4"], f"{ins(g)}")
+    hh = co("est eq1 ")["hint"]
+    cur = [x["text"] for x in hh["parts"] if x.get("current")]
+    hl = co("ls ")["hint"]
+    check("X8 지금 칠 것의 설명 — 꼴의 칸(지금 칠 칸 표시) · 이름표 · 도움말 · 예 · 고치는가 · ls 의 꼴에는 --method 없음",
+          hh["usage"].startswith("est 이름 식 [--method") and cur == ["식"] and hh["label"] == "식 추정" and hh["changes"] is True and hh["example"]
+          and "--method" not in hl["usage"] and hl["label"].startswith("식 추정"), f"{hh} {hl['usage']}")
+    fi = ins(co("import "))
+    check("X9 경로 칸 — 폴더 안의 자료 파일(상대 경로) · 숨김 폴더는 빼고", "자료/연간.csv" in fi and F in fi and not any("숨김" in x for x in fi), f"{fi}")
+    em = co("", history=["show Y", "an corr Y CP"])
+    check("X10 빈 줄 — 기록(이 화면에서 친 줄 먼저, 그다음 파일의 한 일)", em["state"] == "history" and ins(em)[:2] == ["show Y", "an corr Y CP"]
+          and em["items"][0]["detail"] == "이 화면에서" and em["items"][2]["detail"] == "한 일"
+          and ins(em)[2].startswith("scenario nara s1"), f"{ins(em)}")
+    t1 = w.ok("line", path=F, text="? est")
+    t2 = w.ok("line", path=F, text="granger ?")
+    t3 = w.ok("line", path=F, text="? 없는것")
+    t4 = w.call("line", path=F, text="? 없는것", dry=True)
+    t5 = w.ok("line", path=F, text="help ls")
+    check("X11 동작 하나의 설명서 — ? est · granger ? · help ls (문서 모양 · 자리와 선택지 표) · 모르는 이름은 까닭과 꼴(미리보기는 입력 오류)",
+          t1["help"] and t1["md"].startswith("# est — 식 추정") and "표 2. 선택지" in t1["md"] and md_shape(t1["md"]) is None
+          and t2["md"].startswith("# an granger") and "--lags" in t2["md"] and "동작도 분석도 아닙니다" in t3["md"]
+          and not t4["ok"] and t4["kind"] == "input" and t5["md"].startswith("# ls —"), f"{md_shape(t1['md'])} {t3['md'][:80]}")
+    hi = w.ok("history", path=F, limit=3)
+    check("X12 history — 이 파일의 한 일(새것 먼저 · 명령 · 누가 · 언제 · 결과) · limit", len(hi["items"]) == 3
+          and hi["items"][0]["cmd"].startswith("scenario nara s1") and hi["items"][0]["who"] == "lectern" and hi["items"][0]["at"]
+          and hi["items"][0]["summary"], f"{hi}")
+    bad = [w.call("complete", path=F, text="x", history="nope"), w.call("complete", path=F, text=3), w.call("complete", path="../밖.equion", text="x"),
+           w.call("history", path="없음.equion")]
+    check("X13 거절 — 기록이 글 목록이 아님 · text 가 글이 아님(입력 오류) · 폴더 밖(denied) · 없는 파일",
+          [r["kind"] for r in bad] == ["input", "input", "denied", "input"], f"{[(r.get('kind'), r.get('error')) for r in bad]}")
+    t0 = time.time()
+    for i in range(20):
+        co("an granger Y C")
+    took = (time.time() - t0) / 20
+    check("X14 제안은 파일을 바꾸지 않고 빠르다(같은 파일은 다시 읽지 않는다 — 한 번에 0.2초 안)",
+          eqfile.read(os.path.join(root, F))._source["revision"] == rev + 0 and took < 0.2, f"{took:.3f}초")
+    w.ok("line", path=F, text="YD = Y - G")
+    check("X15 파일이 바뀌면 새 이름도 제안한다(기억한 것을 버리고 다시 읽음)", "YD" in ins(co("show Y")), f"{ins(co('show Y'))}")
+    w.close()
 
 
 def test_suite():

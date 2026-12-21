@@ -1938,6 +1938,36 @@ class TextObject:
         spool.show(self.output())
 
 
+class GroupObject:
+    """그룹 — 시리즈·식 여럿에 붙인 이름(상관·Granger·VAR·함께 그리기의 대상, D76). 값은 갖지 않고 이름만 둔다 — 시리즈가
+    바뀌면 그룹도 따라간다. 워크파일과 함께 저장된다(그룹이 든 .equion 은 형식 판 2)."""
+
+    kind = "group"
+
+    def __init__(self, wf, name: str, members: Sequence[str] = ()):
+        self._wf = wf
+        self.name = name
+        self.members = [str(m) for m in members]
+
+    def __repr__(self):
+        return f"<그룹 {self.name}: {' '.join(self.members)}>"
+
+    def frame(self) -> pd.DataFrame:
+        """구성원의 값(기간 × 구성원 — 식이면 계산한 값)."""
+        return pd.DataFrame({m: self._wf._eval_series(m) for m in self.members}, index=self._wf.index)
+
+    def output(self) -> TableOutput:
+        """표본 구간의 값 표(TableOutput)."""
+        s, e = self._wf._bounds()
+        df = self.frame().iloc[s:e + 1]
+        df.index = [self._wf._label(t) for t in df.index]
+        return TableOutput(df, title=f"그룹 {self.name}", name=self.name)
+
+    def show(self):
+        """값 표를 보인다."""
+        spool.show(self.output())
+
+
 class TableObject:
     kind = "table"
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-test_file_journeys.py — `.equion` 파일로 일하는 사람의 관점에서 본 시나리오(FJ1~FJ13, docs/TEST_SCENARIOS.md).
+test_file_journeys.py — `.equion` 파일로 일하는 사람의 관점에서 본 시나리오(FJ1~FJ15, docs/TEST_SCENARIOS.md).
 
 실행: uv run python tests/test_file_journeys.py   (종료코드 = 실패 수)
 
@@ -21,6 +21,8 @@ J1~J12(test_journeys)는 프로젝트 폴더의 운영을 본다. 여기서는 �
   FJ11 한글·공백 경로와 제목 — 남긴 명령으로 다른 폴더에서 다시
   FJ12 읽기 전용 파일
   FJ13 식을 다시 추정하면 그 식을 쓴 풀이가 낡는다
+  FJ14 객체를 골라 일하는 분석가 — 목록에서 고르고 오른쪽 메뉴 · 빠른 실행 줄 · 한 일로 다시 만든다(D76)
+  FJ15 다른 프로그램 습관으로 친 줄 — 이름을 뺀 식 · series 이름 = 식 · 틀린 줄의 안내 · 파일은 그대로
 """
 
 import contextlib
@@ -460,6 +462,105 @@ def fj13(tmp):
     check("FJ13.2 다시 풀면 낡음이 사라진다", not c2.get("stale"), c2.get("stale"))
 
 
+def fj14(tmp):
+    print("\n[FJ14] 객체를 골라 일하는 분석가 — 목록 · 오른쪽 메뉴 · 빠른 실행 줄 · 한 일로 다시 만든다")
+    from equion.cli.serve import Server
+    run(["new", os.path.join(tmp, "나라.equion"), "--example", "macro_q"])
+    srv = Server(tmp, who="lectern")
+    seq = [0]
+
+    def ask(op, **args):
+        seq[0] += 1
+        return srv.handle({"id": seq[0], "op": op, "args": args})
+
+    from equion.cli import ui as U
+    ask("hello", protocol=2, client="Lectern", ui={k: list(v) for k, v in U.VOCAB.items()})
+    f = "나라.equion"
+    lines = ["smpl 1985Q1 2019Q4", "YD = Y - G", "group demand dlog(CP) dlog(I) dlog(Y)"]
+    rs = [ask("line", path=f, text=t) for t in lines]
+    ko = ask("line", path=f, text="group 수요 CP I")
+    o = ask("objects", path=f)["result"]
+    grp = next((x for x in o["sections"] if x["kind"] == "group"), {"items": []})["items"]
+    check("FJ14.1 빠른 실행 줄로 표본·새 시리즈·그룹 — 목록에 그룹이 보인다 · 한글 객체 이름은 고칠 꼴을 알린다",
+          all(r["ok"] for r in rs) and [x["name"] for x in grp] == ["demand"] and not ko["ok"] and "영문자" in ko["error"],
+          [r.get("error") for r in rs + [ko]])
+    v = ask("verbs", path=f, names=["demand"])["result"]
+    gr = next((x for x in v["items"] if x["id"] == "many.granger"), None)
+    vals = dict(gr["do"]["values"], **{"x:lags": 4}) if gr else {}
+    r = ask("run", action="an", path=f, values=vals) if gr else {"ok": False}
+    md = r["result"]["md"] if r["ok"] else ""
+    check("FJ14.2 그룹을 고르고 오른쪽 메뉴의 Granger 인과(시차 4) — 쌍마다 결과", gr is not None and gr["form"] and r["ok"]
+          and "dlog(CP)" in md and "dlog(I)" in md, (r.get("error") or "")[:200])
+    v = ask("verbs", path=f, names=["CP"])["result"]
+    est = next(x for x in v["items"] if x["id"] == "series.est")
+    vals = dict(est["do"]["values"], **{"a:spec": "dlog(CP) c dlog(YD) dlog(CP(-1))"})
+    r = ask("run", action="est", path=f, values=vals)
+    check("FJ14.3 시리즈 CP 를 고르고 '식 추정' — 이름은 저절로(eq_cp) · 식을 고쳐 실행", r["ok"] and est["do"]["values"]["a:name"] == "eq_cp"
+          and "eq_cp" in eqn.wfopen(os.path.join(tmp, f))._objects, (r.get("error") or "")[:200])
+    for t in ("ls dlog(I) c dlog(Y) dlog(I(-1))", "ls dlog(M) c dlog(Y) dlog(M(-1))"):
+        ask("line", path=f, text=t)
+    v = ask("verbs", path=f, names=["eq_cp", "eq_i", "eq_m"])["result"]
+    mdl = next(x for x in v["items"] if x["id"] == "eqs.model")
+    r = ask("run", action="model", path=f, values=dict(mdl["do"]["values"], **{"o:identity": ["Y = CP + I + G + X - M + SD", "YD = Y - G"]}))
+    name = mdl["do"]["values"]["a:name"]
+    r2 = ask("line", path=f, text=f"solve {name} --start 2010Q1 --end 2019Q4")
+    check("FJ14.4 식 셋을 함께 고르고 '모형 만들기'(이름 m1) → 빠른 실행 줄로 풀기 — 실패 없음",
+          r["ok"] and r2["ok"] and name == "m1" and r2["result"]["data"]["counts"]["failed"] == 0,
+          (r.get("error") or "") + (r2.get("error") or ""))
+    sc = ask("screen", name="object", context={"path": f, "names": [name]})["result"]
+    labels = [b["label"] for blk in sc["blocks"] if blk["type"] == "buttons" for b in blk["items"]]
+    check("FJ14.5 모형 화면 — 구조(첫 보기)와 할 일(풀기·시나리오·전망·안정성)", "구조" in labels and "풀기" in labels and "시나리오 만들기" in labels
+          and "동태 안정성" in labels and "m1" in sc["blocks"][-1]["md"], f"{labels}")
+    r = ask("line", path=f, text=f"scenario {name} s1 --override G=G*1.05@2015Q1:2019Q4")
+    r2 = ask("line", path=f, text=f"solve {name} --scenario s1 --start 2010Q1 --end 2019Q4")
+    w = eqn.wfopen(os.path.join(tmp, f))
+    gap = float((w["Y_1"] - w["Y_0"]).dropna().iloc[-1]) if r["ok"] and r2["ok"] else 0.0
+    check("FJ14.6 시나리오(정부지출 5% — 식으로 쓴 외생 경로) → 생산이 늘어난다", gap > 0, (r.get("error") or "") + (r2.get("error") or ""))
+    code, out, _ = run([os.path.join(tmp, f), "log", "--script"])
+    script = [ln for ln in out.splitlines() if ln.startswith("equion ")]
+    redo = os.path.join(tmp, "다시")
+    os.makedirs(redo)
+    bad = []
+    for ln in script:
+        words = shlex.split(ln)
+        c, _, e = run(words[1:], redo)
+        if c != 0:
+            bad.append((ln, e[:120]))
+    a, b = coefs(os.path.join(tmp, f), "eq_cp"), coefs(os.path.join(redo, f), "eq_cp")
+    same = a is not None and b is not None and all(abs(a[k] - b[k]) < 1e-10 for k in a)
+    check("FJ14.7 화면·빠른 실행 줄로 한 일이 명령으로 남아, 새 폴더에서 차례로 치면 같은 파일(계수·풀이)",
+          code == 0 and not bad and same and len(script) >= 10, f"{bad[:3]} {len(script)}")
+
+
+def fj15(tmp):
+    print("\n[FJ15] 다른 프로그램 습관으로 친 줄 — 이름을 뺀 식 · series 이름 = 식 · 틀린 줄의 안내")
+    from equion.cli.serve import Server
+    run(["new", os.path.join(tmp, "나라.equion"), "--example", "macro_q"])
+    srv = Server(tmp, who="lectern")
+    f = "나라.equion"
+
+    def line(t, **kw):
+        return srv.handle({"id": 1, "op": "line", "args": {"path": f, "text": t, **kw}})
+
+    r1, r2 = line("ls CP c Y"), line("ls CP c Y G")
+    check("FJ15.1 이름을 뺀 식 — 목표변수로 이름(eq_cp · 두 번째는 eq_cp2) · 앞의 식을 덮지 않는다",
+          r1["ok"] and r2["ok"] and r1["result"]["command"].startswith("est eq_cp ") and r2["result"]["command"].startswith("est eq_cp2 "),
+          f"{r1.get('error')} {r2.get('error')}")
+    r = line("series YD = Y - G")
+    check("FJ15.2 series 이름 = 식 — 새 시리즈(genr)로", r["ok"] and r["result"]["command"] == "genr 'YD = Y - G'", r.get("error"))
+    rev = doc(os.path.join(tmp, f))["revision"]
+    tries = {"equation eq1.ls CP c Y": "모르는 명령", "ls": "ls 이름 식", "smpl 1985Q1": "끝 기간", "show NOPE": "NOPE",
+             "an granger": "", "scenario m9 s1": "m9"}
+    got = {t: line(t) for t in tries}
+    ok = all(not r["ok"] and r["kind"] == "input" and want in r["error"] for (t, want), r in zip(tries.items(), got.values()))
+    check("FJ15.3 틀린 줄은 까닭과 고칠 꼴을 알리고 파일은 그대로", ok and doc(os.path.join(tmp, f))["revision"] == rev,
+          f"{[(t, r.get('error', '')[:60]) for t, r in got.items() if r['ok'] or not r.get('error')]}"
+          + f" {[(t, r.get('error', '')[:70]) for t, r in got.items()]}")
+    d = line("ls CP c Y X", dry=True)
+    check("FJ15.4 칠 때 미리보기(dry) — 읽은 명령과 지을 이름(eq_cp3) · 파일 그대로",
+          d["ok"] and d["result"]["command"].startswith("est eq_cp3 ") and doc(os.path.join(tmp, f))["revision"] == rev, f"{d}")
+
+
 def test_suite():
     assert main() == 0
 
@@ -470,7 +571,7 @@ def main():
     tmp = tempfile.mkdtemp(prefix="equion_fj_")
     t0 = time.time()
     try:
-        for fn in (fj1, fj2, fj3, fj4, fj5, fj6, fj7, fj8, fj9, fj10, fj11, fj12, fj13):
+        for fn in (fj1, fj2, fj3, fj4, fj5, fj6, fj7, fj8, fj9, fj10, fj11, fj12, fj13, fj14, fj15):
             sub = os.path.join(tmp, fn.__name__)
             os.makedirs(sub)
             try:

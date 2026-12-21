@@ -11,7 +11,7 @@
 **방향(2026-12-20)**: 인터페이스는 명령줄(주로 Claude 등 AI와의 대화로)과 문서 앱 Lectern의 'Equion' 탭 둘이고, 작업 단위는 `.equion` 파일 하나(JSON —
 EViews 워크파일처럼 자료·식·모형·결과를 한 파일에)입니다. 만드는 중 — [방향 전환 제안](docs/LECTERN.md). 독립 데스크톱 앱 Equion Desk는 그만두었습니다(0.2.0rc3에서 멈춤).
 
-- 버전: Equion **0.11.1** (2026-12-21)
+- 버전: Equion **0.12.0** (2026-12-22)
 - 스택: Python 3.12+ · numpy · pandas · scipy · openpyxl · tomlkit (회귀·검정은 자체 구현, 그래프는 내장 plotly.js)
 - 라이선스: [MIT](LICENSE)
 - **문서: [docs/README.md](docs/README.md)** — 설치 · [30분 첫 모델](docs/start/first-model.md) · 튜토리얼 9편 · 레시피 · 해설 · 참조 ·

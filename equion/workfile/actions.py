@@ -14,6 +14,7 @@
 
 import json
 import os
+import re
 import shlex
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
@@ -365,7 +366,9 @@ def _series_rows(wf) -> List[dict]:
 
 
 def _object_info(o) -> str:
-    from .objects import EquationObject, GraphObject, ModelObject, TableObject, TextObject
+    from .objects import EquationObject, GraphObject, GroupObject, ModelObject, TableObject, TextObject
+    if isinstance(o, GroupObject):
+        return " ".join(o.members)
     if isinstance(o, EquationObject):
         if o.eq is None:
             return "(추정 전)"
@@ -428,7 +431,7 @@ def _overview_md(wf, fname: str, limit: int = 40) -> str:
 
 
 _KIND_KO = {"equation": "식", "model": "모형", "system": "시스템", "var": "VAR", "vecm": "VECM", "graph": "그래프",
-            "table": "표", "text": "메모"}
+            "table": "표", "text": "메모", "group": "그룹"}
 _WHO_KO = {"terminal": "터미널", "claude": "Claude", "lectern": "Lectern", "python": "Python", "script": "스크립트"}
 
 
@@ -506,9 +509,11 @@ def _show_series(wf, col: str, fname: str) -> Result:
 
 
 def _show_object(wf, o, fname: str) -> Result:
-    from .objects import EquationObject, GraphObject, ModelObject, TableObject, TextObject
+    from .objects import EquationObject, GraphObject, GroupObject, ModelObject, TableObject, TextObject
     T = _Tables()
     title = f"{o.name} — {fname}"
+    if isinstance(o, GroupObject):
+        return _show_group(wf, o, title, T)
     if isinstance(o, TextObject):
         body = o.md.strip()
         if body.startswith("# "):              # 메모가 제목을 가지면 그 제목을 쓴다
@@ -533,6 +538,19 @@ def _show_object(wf, o, fname: str) -> Result:
     text = out.text() if out is not None else repr(o)
     return Result(o.name, _doc(title, f"{_KIND_KO.get(o.kind, o.kind)} 객체.", [("결과", "```text\n" + text + "\n```")]),
                   data={"name": o.name, "kind": o.kind, "text": text})
+
+
+def _show_group(wf, o, title, T) -> Result:
+    s0, e0 = wf._bounds()
+    frame = o.frame().iloc[s0:e0 + 1]
+    tail = frame.dropna(how="all").tail(8)
+    df = pd.DataFrame({"기간": [wf._label(t) for t in tail.index], **{m: tail[m].to_numpy() for m in o.members}})
+    lead = (f"구성원 {len(o.members)}개: {', '.join(o.members)} · 표본 {wf._label(frame.index[0])}~{wf._label(frame.index[-1])}."
+            if len(frame) else f"구성원 {len(o.members)}개: {', '.join(o.members)}.")
+    secs = [("끝 8기", T.table(f"그룹 {o.name} 값(끝 8기)", df))]
+    if len(frame):
+        secs.append(("흐름", T.chart(f"그룹 {o.name}", _line_spec(frame, wf))))
+    return Result(o.name, _doc(title, lead, secs), data={"name": o.name, "kind": "group", "members": list(o.members)})
 
 
 def _show_equation(wf, o, title, T) -> Result:
@@ -603,9 +621,10 @@ def _show_model(wf, o, title, T) -> Result:
                    help="시리즈 값 표(기간 × 시리즈)", example="equion toy.equion series Y CN --last 8"))
 def _series(wf, ctx, names, start=None, end=None, last=None):
     T = _Tables()
-    cols = _need_series(wf, names)
+    cols = _series_frame_cols(wf, _expand_groups(wf, names))
     s0, e0 = _span(wf, start, end)
-    frame = wf.data[cols].iloc[s0:e0 + 1]
+    full = pd.DataFrame({c: (wf.data[c] if wf._col(c) == c else wf._eval_series(c)) for c in cols}, index=wf.index)
+    frame = full.iloc[s0:e0 + 1]
     if last:
         frame = frame.tail(int(last))
     labels = [wf._label(t) for t in frame.index]
@@ -613,8 +632,38 @@ def _series(wf, ctx, names, start=None, end=None, last=None):
     df = pd.DataFrame({"기간": labels, **{(f"{c}({units[c]})" if units[c] else c): frame[c].to_numpy() for c in cols}})
     rng = f"{labels[0]}~{labels[-1]}" if labels else "(빈 구간)"
     data = {"periods": labels, "series": {c: [_num(v) for v in frame[c].to_numpy()] for c in cols}}
-    return Result("값", _doc(f"{', '.join(cols)} — {os.path.basename(ctx.path)}", f"{rng} · {len(labels)}기.",
-                             [("값", T.table(f"{', '.join(cols)} 값", df))]), data=data)
+    secs = [("값", T.table(f"{', '.join(cols)} 값", df))]
+    if 1 < len(cols) <= 8 and len(frame) > 1:              # 여럿을 함께 볼 때는 흐름도(그룹·여러 시리즈를 고른 객체 화면)
+        secs.append(("흐름", T.chart(f"{', '.join(cols)}", _line_spec(frame, wf))))
+    return Result("값", _doc(f"{', '.join(cols)} — {os.path.basename(ctx.path)}", f"{rng} · {len(labels)}기.", secs), data=data)
+
+
+def _series_frame_cols(wf, names) -> List[str]:
+    """값 보기의 열 — 시리즈는 그 표기대로, 식(dlog(Y) 처럼 그룹 구성원)은 계산할 수 있을 때 그대로."""
+    out, miss = [], []
+    for n in names:
+        c = wf._col(n)
+        if c is not None:
+            out.append(c)
+            continue
+        try:
+            wf._eval_series(n)
+            out.append(str(n))
+        except Exception:  # noqa: BLE001 — 없는 이름·틀린 식
+            miss.append(str(n))
+    if miss:
+        raise ActionError(f"없는 시리즈: {', '.join(miss)} — 있는 시리즈는 show로 봅니다")
+    return out
+
+
+def _expand_groups(wf, words) -> List[str]:
+    """그룹 이름을 구성원으로 펼친다(D76 — 나머지 낱말은 그대로)."""
+    from .objects import GroupObject
+    out = []
+    for w in words or ():
+        o = wf._objects.get(str(w).lower())
+        out += list(o.members) if isinstance(o, GroupObject) else [w]
+    return out
 
 
 @action(FileAction("log", "한 일", "보기", False,
@@ -821,10 +870,17 @@ def _parse_when(token: str, wf) -> Tuple[str, Optional[str]]:
                    options=[Opt("shock", "list", help="충격 — 변수=크기[%]@처음[:끝](예: G=+10%@2020Q1:2020Q4 — 외생은 경로, 식의 목표는 조정항)",
                                 metavar="충격"),
                             Opt("exclude", "list", help="식 대신 실측으로 고정할 내생변수(여러 번)", metavar="변수"),
+                            Opt("override", "list", help="외생 경로 바꾸기 — 변수=값@처음[:끝] 또는 변수=시리즈(예: G=120@2020Q1:2020Q4 · G=G_ALT)",
+                                metavar="경로"),
+                            Opt("addfactor", "list", help="식 조정항(좌변 단위) — 목표변수=값@처음[:끝] 또는 =시리즈(예: CP=0.01@2020Q1:2020Q4)",
+                                metavar="조정항"),
+                            Opt("control", "list", help="목표 맞추기 — 목표=수단:경로시리즈(예: Y=G:Y_T — 풀 때 Y 가 Y_T 를 따르게 G 를 함께 푼다)",
+                                metavar="목표"),
                             Opt("alias", help="결과 시리즈 꼬리(기본 _1·_2 …)", metavar="_a"),
                             Opt("clear", "bool", False, help="이 시나리오를 비우고 다시")],
-                   help="시나리오를 만들거나 고친다 — 충격·고정", example='equion toy.equion scenario m high_g --shock G=+10%@2015Q1:2019Q4'))
-def _scenario(wf, ctx, model, name, shock=(), exclude=(), alias=None, clear=False):
+                   help="시나리오를 만들거나 고친다 — 충격·고정·외생 경로·조정항·목표 맞추기",
+                   example='equion toy.equion scenario m high_g --shock G=+10%@2015Q1:2019Q4'))
+def _scenario(wf, ctx, model, name, shock=(), exclude=(), override=(), addfactor=(), control=(), alias=None, clear=False):
     from ..projects.scenarios import SHOCK_RE
     from .objects import ModelObject
     m = wf._objects.get(model.lower())
@@ -850,12 +906,74 @@ def _scenario(wf, ctx, model, name, shock=(), exclude=(), alias=None, clear=Fals
             raise ActionError(f"충격 {text!r}: {e}") from None
     for v in exclude:
         sc.exclude(v)
+    for text in override:
+        var, path = _path_arg(wf, text, "외생 경로")
+        try:
+            sc.override(var, path)
+        except (ValueError, KeyError) as e:
+            raise ActionError(f"외생 경로 {text!r}: {e}") from None
+    for text in addfactor:
+        var, path = _path_arg(wf, text, "조정항")
+        try:
+            sc.add_factor(var, path)
+        except (ValueError, KeyError) as e:
+            raise ActionError(f"조정항 {text!r}: {e}") from None
+    for text in control:
+        mm = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*([A-Za-z_][A-Za-z0-9_]*)\s*$", str(text))
+        if not mm:
+            raise ActionError(f"목표 맞추기 {text!r} — 목표=수단:경로시리즈 꼴(예: Y=G:Y_T)")
+        if wf._col(mm[3]) is None:
+            raise ActionError(f"목표 맞추기 {text!r}: 경로 시리즈 {mm[3]}이(가) 없습니다 — 먼저 genr 로 만드세요")
+        try:
+            sc.control(mm[1], mm[2], wf._col(mm[3]))
+        except (ValueError, KeyError) as e:
+            raise ActionError(f"목표 맞추기 {text!r}: {e}") from None
     res = _show_model(wf, m, f"{m.name} · 시나리오 {sc.name} — {os.path.basename(ctx.path)}", _Tables())
     c = sc._sc
-    res.summary = f"{m.name}·{sc.name}({sc.alias}) — 충격 {len(c.shocks)} · 고정 {len(c.excludes)}"
+    more = [f"{k} {n}" for k, n in (("외생 경로", len(c.exo_overrides)), ("조정항", len(c.add_factors)),
+                                    ("목표", len(getattr(c, "controls", None) or ()))) if n]
+    res.summary = f"{m.name}·{sc.name}({sc.alias}) — 충격 {len(c.shocks)} · 고정 {len(c.excludes)}" + "".join(f" · {x}" for x in more)
     res.data.update({"scenario": sc.name, "alias": sc.alias})
     res.changed = True
     return res
+
+
+_PATH_RE = None
+
+
+def _path_arg(wf, text: str, what: str):
+    """'변수=값@처음[:끝]' · '변수=값'(모든 기간) · '변수=시리즈' · '변수=식[@처음[:끝]]'(예: G=G*1.05@2020Q1:2020Q4) → (변수, 경로)
+    — 시나리오의 외생 경로·조정항."""
+    global _PATH_RE
+    if _PATH_RE is None:
+        _PATH_RE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*(?:\([^()]*\))?)\s*=\s*([^@]+?)\s*(?:@\s*([^:\s]+)\s*(?::\s*(\S+))?)?\s*$")
+    mm = _PATH_RE.match(str(text))
+    if not mm:
+        raise ActionError(f"{what} {text!r} — 변수=값@처음[:끝] 또는 변수=시리즈 꼴(예: G=120@2020Q1:2020Q4)")
+    var, val, a, b = mm[1], mm[2].strip(), mm[3], mm[4]
+    try:
+        num = float(val)
+    except ValueError:
+        num = None
+    if num is None:
+        col = wf._col(val)
+        if col is not None and not a:
+            return var, col
+        try:                                             # 식(예: G*1.05) — 그 값의 시리즈, 기간을 주면 그 기간만
+            ser = wf._eval_series(val)
+        except Exception as e:  # noqa: BLE001 — 식을 읽지 못하면 무엇이 틀렸는지
+            raise ActionError(f"{what} {text!r}: 값도 시리즈 이름도 읽을 수 있는 식도 아닙니다 — {val} ({e})") from None
+        if not a:
+            return var, ser.dropna()
+        s0, e0 = _span(wf, a, b or a)
+        out = {wf._label(wf.index[i]): float(ser.iloc[i]) for i in range(s0, e0 + 1) if pd.notna(ser.iloc[i])}
+        if not out:
+            raise ActionError(f"{what} {text!r}: 그 기간에 {val}의 값이 없습니다")
+        return var, out
+    if not a:
+        return var, num
+    s0, e0 = _span(wf, a, b or a)
+    return var, {wf._label(wf.index[i]): num for i in range(s0, e0 + 1)}
 
 
 def _solve_md(wf, m, r, fname: str, kind: str) -> Result:
@@ -957,6 +1075,7 @@ def _memo(wf, ctx, name, text, append=False):
                    options=[Opt("title", help="제목", metavar="글"), Opt("start", help="처음 기간", metavar="기간"), Opt("end", help="끝 기간", metavar="기간")],
                    help="그래프 객체(선) — show로 본다", example="equion toy.equion graph g_y Y Y_0 --title 국민소득"))
 def _graph(wf, ctx, name, series, title=None, start=None, end=None):
+    series = _expand_groups(wf, series)
     _need_series(wf, [s for s in series if "*" not in s and "?" not in s])
     try:
         g = wf.graph(name, list(series), title=title, start=start, end=end)
@@ -1103,7 +1222,7 @@ def _an(wf, ctx, analysis, target, smpl=None, keep=None, options=None):
             if why:
                 raise ActionError(f"{a.label}: {why}")
             opts[k] = v
-    tgt = " ".join(str(t) for t in target)
+    tgt = " ".join(str(t) for t in _expand_groups(wf, target))
     p = _FileProject(wf, ctx.path)
     old = wf._smpl
     try:
@@ -1178,3 +1297,409 @@ def catalog() -> List[dict]:
                     "options": [{"name": o.name, "type": o.type, "default": o.default, "choices": list(o.choices),
                                  "help": o.help} for o in a.options]})
     return out
+
+
+# ---------------------------------------------------------------------------
+# 0.12.0 — 그룹·계절조정·낮은 주기 나누기·식 검정·시스템·예측 평가·할 수 있는 일 (D76)
+# ---------------------------------------------------------------------------
+def view_action(wf, path: str, name: str, args: dict = None, opts: dict = None, who: str = None, charts: bool = True) -> Result:
+    """읽어 둔 워크파일에 보는 동작 하나(파일을 고치지 않는 것만) — 객체 화면의 기본 보기가 파일을 다시 읽지 않게."""
+    a = get(name)
+    args, opts = dict(args or {}), {**a.defaults(), **{k: v for k, v in (opts or {}).items() if v is not None}}
+    if a.changing(opts):
+        raise ActionError(f"{name}은(는) 파일을 고치는 동작입니다 — run_action 으로")
+    ctx = Ctx(path=os.path.abspath(path), who=who or "lectern", command=command_text(name, args, opts), charts=charts)
+    _CHARTS[0] = charts
+    old = verbose()
+    verbose(0)
+    try:
+        return a.run(wf, ctx, **args, **opts)
+    finally:
+        verbose(old)
+
+
+@action(FileAction("group", "그룹 만들기", "자료", True,
+                   args=[Arg("name", "그룹 이름(객체 — 시리즈 이름과 겹치면 안 된다)", kind="object", metavar="이름"),
+                         Arg("members", "구성원 — 시리즈·식(여럿, 예: Y CP dlog(I))", nargs="+", kind="series", metavar="구성원")],
+                   help="시리즈·식 여럿에 이름을 붙인다 — 상관·Granger·VAR·함께 보기의 대상으로 다시 쓴다(같은 이름이면 바꾼다)",
+                   example="equion toy.equion group g_dem CN I G"))
+def _group(wf, ctx, name, members):
+    if wf._col(name) is not None:
+        raise ActionError(_name_clash(wf, name, "그룹", f"g_{name.lower()}"))
+    items = _expand_groups(wf, members)
+    try:
+        g = wf.group(name, *items)
+    except ValueError as e:
+        raise ActionError(str(e)) from None
+    res = _show_object(wf, g, os.path.basename(ctx.path))
+    res.summary, res.changed = f"그룹 {g.name}: {' '.join(g.members)}", True
+    return res
+
+
+@action(FileAction("seas", "계절조정", "자료", True,
+                   args=[Arg("series", "시리즈(분기·월 파일)", kind="series", metavar="시리즈")],
+                   options=[Opt("method", "choice", "stl", ("stl", "classical"), help="stl(기본 — 계절 모양이 천천히 바뀌어도) · classical(고전 분해)"),
+                            Opt("model", "choice", "additive", ("additive", "multiplicative"),
+                                help="additive(가법 — 계절 차이) · multiplicative(승법 — 계절 요인, 로그에서 분해)"),
+                            Opt("name", help="결과 이름의 앞부분(기본: 그 시리즈) — 이름_SA(조정 계열)·이름_SF(계절 성분)", metavar="이름")],
+                   help="계절 성분을 떼어 조정 계열(이름_SA)과 계절 성분(이름_SF)을 만든다 — 표본 안의 관측 구간",
+                   example="equion 월.equion seas IP --model multiplicative"))
+def _seas(wf, ctx, series, method="stl", model="additive", name=None):
+    col = _need_series(wf, [series])[0]
+    if wf.freq not in ("Q", "M"):
+        raise ActionError(f"계절조정은 분기·월 파일에서 합니다 — 이 파일은 {FREQ_KO.get(wf.freq, wf.freq)}")
+    base = (name or col).strip()
+    for suf in ("_SA", "_SF"):
+        o = wf._objects.get((base + suf).lower())
+        if o is not None:
+            raise ActionError(f"'{base}{suf}'은(는) 이미 {_KIND_KO.get(o.kind, o.kind)} 객체 이름입니다 — --name 으로 다른 앞부분을")
+    try:
+        r = wf.seas(col, method=method, model=model, name=base)
+    except ValueError as e:
+        raise ActionError(f"계절조정({col}): {e}") from None
+    T = _Tables()
+    tab = r.table
+    tail = tab.tail(8)
+    df = pd.DataFrame({"기간": [wf._label(t) for t in tail.index], **{str(c): tail[c].to_numpy() for c in tab.columns}})
+    frame = tab[[c for c in ("실측", "조정") if c in tab.columns]]
+    how = f"{'STL' if method == 'stl' else '고전 분해'} · {'가법' if model == 'additive' else '승법'}"
+    lead = (f"{col}을(를) {how}으로 조정했습니다({wf._label(tab.index[0])}~{wf._label(tab.index[-1])}) — "
+            f"조정 계열 {base}_SA · 계절 성분 {base}_SF.")
+    secs = [("끝 8기", T.table("계절조정 결과(끝 8기)", df)), ("흐름", T.chart(f"{col} 실측과 조정", _line_spec(frame, wf)))]
+    return Result("계절조정", _doc(f"{col} 계절조정 — {os.path.basename(ctx.path)}", lead, secs),
+                  data={"series": col, "made": [f"{base}_SA", f"{base}_SF"], "method": method, "model": model},
+                  summary=f"{col} 계절조정({how}) → {base}_SA · {base}_SF", changed=True)
+
+
+_FREQ_RANK = {"A": 0, "Q": 1, "M": 2}
+
+
+@action(FileAction("disagg", "낮은 주기 자료 나누기", "자료", True,
+                   args=[Arg("file", "낮은 주기 자료가 든 파일(.equion·xlsx·csv — 이 프로젝트 안)", kind="path", metavar="파일"),
+                         Arg("series", "그 파일의 시리즈 이름", kind="str", metavar="시리즈")],
+                   options=[Opt("name", help="이 파일에 쓸 이름(기본: 같은 이름 — 이 파일에 이미 있으면 이름_Q·이름_M, 있던 시리즈를 덮지 않는다)", metavar="이름"),
+                            Opt("method", "choice", "denton", ("denton", "chow-lin", "linear", "constant", "split"),
+                                help="denton(기본 — 지표의 흐름을 따라 매끄럽게) · chow-lin(지표에 회귀) · linear · constant(반복) · split(합을 나눔)"),
+                            Opt("indicator", help="이 파일의 지표 시리즈(denton 은 있으면 따라가고, chow-lin 은 꼭 필요)", metavar="시리즈"),
+                            Opt("conversion", "choice", None, ("sum", "average", "first", "last"),
+                                help="낮은 주기 값이 무엇인가(기본: 그 시리즈의 집계가 sum 이면 sum, 아니면 average)"),
+                            Opt("start", help="나눌 낮은 주기의 처음(기본: 지표·이 파일이 다 덮는 첫 해)", metavar="기간"),
+                            Opt("end", help="나눌 낮은 주기의 끝(기본: 낮은 주기 자료의 끝 — 지표가 짧으면 거기까지)", metavar="기간")],
+                   help="연간 자료를 분기·월로(분기를 월로) 나눠 이 파일에 둔다 — 낮은 주기 값을 정확히 지키면서 지표를 따라",
+                   example="equion 나라.equion disagg 연.equion Y --name Y_AQ --indicator Y"))
+def _disagg(wf, ctx, file, series, name=None, method="denton", indicator=None, conversion=None, start=None, end=None):
+    from .workfile import wfopen
+    if not os.path.isfile(file):
+        raise ActionError(f"파일이 없습니다: {file}")
+    if os.path.normcase(os.path.abspath(file)) == os.path.normcase(os.path.abspath(ctx.path)):
+        raise ActionError("다른 파일의 낮은 주기 자료를 고르세요 — 이 파일 자신입니다")
+    base = os.path.basename(file)
+    try:
+        src = eqfile.read(file) if file.lower().endswith(eqfile.EXT) else wfopen(file)
+    except (ValueError, KeyError, OSError) as e:
+        raise ActionError(f"{base}을(를) 읽지 못했습니다: {e}") from None
+    if _FREQ_RANK.get(src.freq, -1) >= _FREQ_RANK.get(wf.freq, -1):
+        raise ActionError(f"{base}은(는) {FREQ_KO.get(src.freq, src.freq)} 자료입니다 — 이 파일({FREQ_KO.get(wf.freq, wf.freq)})보다 "
+                          "낮은 주기여야 나눕니다(높은 주기를 낮추려면 an convert)")
+    col = src._col(series)
+    if col is None:
+        have = ", ".join(str(c) for c in list(src.data.columns)[:20])
+        raise ActionError(f"{base}에 시리즈 {series}이(가) 없습니다 — 있는 것: {have}")
+    new = (name or (col if wf._col(col) is None else f"{col}_{wf.freq}")).strip()   # 이름을 주지 않으면 있던 시리즈를 덮지 않는다
+    o = wf._objects.get(new.lower())
+    if o is not None:
+        raise ActionError(f"'{new}'은(는) 이 파일의 {_KIND_KO.get(o.kind, o.kind)} 객체 이름입니다 — --name 으로 다른 이름을")
+    if method == "chow-lin" and not indicator:
+        raise ActionError("chow-lin 은 지표(--indicator — 이 파일의 높은 주기 시리즈)가 있어야 합니다")
+    ind = _need_series(wf, [indicator])[0] if indicator else None
+    if start is None or end is None:
+        a0, b0 = _covered(src, col, wf, ind)
+        start, end = start or a0, end or b0
+        if start is None:
+            raise ActionError(f"{base}의 {col}과(와) 이 파일{(' 지표 ' + ind) if ind else ''}이(가) 함께 덮는 기간이 없습니다")
+    try:
+        out = src.convert(col, wf, method=method, name=new, indicator=ind, conversion=conversion, start=start, end=end)
+    except (ValueError, KeyError) as e:
+        raise ActionError(f"나누기({base} {col} → {new}): {e.args[0] if isinstance(e, KeyError) and e.args else e}") from None
+    T = _Tables()
+    ok = wf.data[wf._col(new)].dropna()
+    info = getattr(out, "attrs", {}).get("convert") or {}
+    conv = info.get("conversion") or conversion or ""
+    lead = (f"{base}의 {col}({FREQ_KO.get(src.freq, src.freq)})을(를) {method}" + (f"·지표 {ind}" if ind else "")
+            + f"로 나눠 {new}에 두었습니다 — 값 {len(ok)}개" + (f"({wf._label(ok.index[0])}~{wf._label(ok.index[-1])})" if len(ok) else "")
+            + (f" · 낮은 주기 값은 {conv}" if conv else "") + ".")
+    tail = ok.tail(8)
+    secs = [("끝 8기", T.table(f"{new}(끝 8기)", pd.DataFrame({"기간": [wf._label(t) for t in tail.index], new: tail.to_numpy()})))]
+    s0, e0 = wf._bounds()
+    frame = wf.data[[wf._col(new)] + ([ind] if ind else [])].iloc[s0:e0 + 1]
+    if frame.notna().any().any():
+        secs.append(("흐름", T.chart(f"{new}" + (f"와 지표 {ind}" if ind else ""), _line_spec(frame, wf))))
+    return Result("나누기", _doc(f"{new} — {os.path.basename(ctx.path)}", lead, secs),
+                  data={"name": new, "source": base, "series": col, "method": method, "indicator": ind, "n": int(len(ok))},
+                  summary=f"{base} {col} → {new}({method}" + (f"·{ind}" if ind else "") + ")", changed=True)
+
+
+def _covered(src, col: str, wf, ind: Optional[str]):
+    """나눌 수 있는 낮은 주기 구간 — 낮은 주기 값이 있고, 그 기간의 높은 주기가 이 파일에 다 있고(지표가 있으면 지표 값도) 있는 처음~끝.
+    끝은 지표가 더 길면 낮은 주기 끝까지(그 뒤는 convert 가 지표로 늘린다)."""
+    low = src.data[col]
+    idx = src.index
+    have = wf.data[ind].notna() if ind else pd.Series(True, index=wf.index)
+    ok = []
+    for i, t in enumerate(idx):
+        if pd.isna(low.iloc[i]):
+            ok.append(False)
+            continue
+        nxt = idx[i + 1] if i + 1 < len(idx) else t + (idx[i] - idx[i - 1] if i else pd.DateOffset(years=1))
+        sub = have[(have.index >= t) & (have.index < nxt)]
+        need = {"A": {"Q": 4, "M": 12}, "Q": {"M": 3}}.get(src.freq, {}).get(wf.freq, 0)
+        ok.append(bool(need) and len(sub) == need and bool(sub.all()))
+    good = [i for i, v in enumerate(ok) if v]
+    if not good:
+        return None, None
+    return src._label(idx[good[0]]), src._label(idx[good[-1]])
+
+
+def _eq_obj(wf, name):
+    from .objects import EquationObject
+    o = wf._objects.get(str(name).lower())
+    if not isinstance(o, EquationObject):
+        raise ActionError(f"'{name}'은(는) 이 파일의 식이 아닙니다 — 먼저 est 로 만드세요")
+    if o.eq is None:
+        raise ActionError(f"식 {o.name}은(는) 아직 추정 전입니다 — est 로 추정하세요")
+    return o
+
+
+def _fmt(v) -> str:
+    v = _num(v)
+    if v is None:
+        return "–"
+    if isinstance(v, float):
+        return f"{v:.4g}" if abs(v) >= 1e-3 or v == 0 else f"{v:.3e}"
+    return str(v)
+
+
+def _test_md(wf, ctx, o, r, what: str) -> Result:
+    """검정 결과(TestResult) → 결과 문서 — 한 줄 판정, 표, 머리의 설명."""
+    T = _Tables()
+    rej = r.reject()
+    verdict = "" if rej is None else (" → 5%에서 기각" if rej else " → 5%에서 기각 못 함")
+    lead = f"{r.name}: 통계량 {_fmt(r.statistic)} · p값 {_fmt(r.pvalue)}{verdict}." + (f" 귀무가설: {r.null}." if r.null else "")
+    secs = []
+    body = r.table if r.table is not None else r.frame()
+    secs.append(("결과", T.table(r.name, body, index=not isinstance(body.index, pd.RangeIndex))))
+    if r.rows:
+        secs.append(("함께 본 통계", "\n".join(f"- {k}: {_fmt(v) if not isinstance(v, str) else v}" for k, v in r.rows.items())))
+    notes = [f"{k}: {v if isinstance(v, str) else _fmt(v)}" for k, v in r.info.items()] + [str(x) for x in r.notes]
+    if notes:
+        secs.append(("설명", "\n".join(f"- {x}" for x in notes)))
+    data = {"equation": o.name, "test": r.name, "statistic": _num(r.statistic), "pvalue": _num(r.pvalue), "null": r.null,
+            "reject": rej, "rows": {k: _num(v) for k, v in r.rows.items()}}
+    return Result(what, _doc(f"{o.name} {what} — {os.path.basename(ctx.path)}", lead, secs), data=data)
+
+
+@action(FileAction("wald", "Wald 계수 제약", "추정", False,
+                   args=[Arg("equation", "식 이름", kind="object", metavar="식"),
+                         Arg("restrictions", "제약 — c(n)은 식에 쓴 항 순서(상수항 c 가 c(1)), 여럿은 쉼표로(예: c(2)=1, c(3)=0)",
+                             kind="expr", metavar="제약")],
+                   help="계수 제약이 맞는가 — F·카이제곱(추정 때의 공분산 그대로 — 강건 표준오차면 강건 Wald)",
+                   example='equion toy.equion wald eq_cn "c(2)+c(3)=1"'))
+def _wald(wf, ctx, equation, restrictions):
+    o = _eq_obj(wf, equation)
+    try:
+        r = o.wald(restrictions)
+    except (ValueError, KeyError) as e:
+        raise ActionError(f"Wald({o.name}): {e}") from None
+    return _test_md(wf, ctx, o, r, "Wald 계수 제약")
+
+
+@action(FileAction("omitted", "누락 변수 검정", "추정", False,
+                   args=[Arg("equation", "식 이름", kind="object", metavar="식"),
+                         Arg("terms", "더해 볼 항(여럿 — 예: dlog(G) R(-1))", nargs="+", kind="expr", metavar="항")],
+                   help="항들을 더하면 설명력이 유의하게 느는가 — F·LR(두 식을 공통 표본에서 다시 추정)",
+                   example='equion toy.equion omitted eq_cn "R(-1)"'))
+def _omitted(wf, ctx, equation, terms):
+    o = _eq_obj(wf, equation)
+    try:
+        r = o.omitted(*terms)
+    except (ValueError, KeyError) as e:
+        raise ActionError(f"누락 변수 검정({o.name}): {e}") from None
+    return _test_md(wf, ctx, o, r, "누락 변수 검정")
+
+
+@action(FileAction("redundant", "불필요 변수 검정", "추정", False,
+                   args=[Arg("equation", "식 이름", kind="object", metavar="식"),
+                         Arg("terms", "빼 볼 항 — 식에 쓴 그대로(상수항은 c)", nargs="+", kind="expr", metavar="항")],
+                   help="식의 항들을 빼도 되는가(계수가 함께 0) — F·LR",
+                   example='equion toy.equion redundant eq_cn "CN(-1)"'))
+def _redundant(wf, ctx, equation, terms):
+    o = _eq_obj(wf, equation)
+    try:
+        r = o.redundant(*terms)
+    except (ValueError, KeyError) as e:
+        raise ActionError(f"불필요 변수 검정({o.name}): {e}") from None
+    return _test_md(wf, ctx, o, r, "불필요 변수 검정")
+
+
+@action(FileAction("eqview", "식의 다른 보기", "추정", False,
+                   args=[Arg("equation", "식 이름", kind="object", metavar="식")],
+                   options=[Opt("what", "choice", "resid", ("resid", "recursive", "lags"),
+                                help="resid(실측·적합·잔차) · recursive(재귀 계수 — 계수가 시간에 따라 안정한가) · lags(pdl 항의 시차 분포)")],
+                   help="식의 실측·적합·잔차, 재귀 계수, 시차 분포(PDL)", example="equion toy.equion eqview eq_cn --what recursive"))
+def _eqview(wf, ctx, equation, what="resid"):
+    o = _eq_obj(wf, equation)
+    T = _Tables()
+    fname = os.path.basename(ctx.path)
+    if what == "resid":
+        a, f, r = o.actual, o.fitted, o.resid
+        frame = pd.DataFrame({"실측": a, "적합": f, "잔차": r}).dropna()
+        if not len(frame):
+            raise ActionError(f"식 {o.name}의 잔차가 없습니다 — 다시 추정하세요")
+        tail = frame.tail(8)
+        df = pd.DataFrame({"기간": [wf._label(t) for t in tail.index], **{c: tail[c].to_numpy() for c in frame.columns}})
+        big = frame["잔차"].abs()
+        sd = float(frame["잔차"].std()) if len(frame) > 1 else float("nan")
+        out = frame.index[big > 2 * sd] if np.isfinite(sd) and sd > 0 else []
+        lead = (f"목표변수 {o.eq.dependent_var} · {wf._label(frame.index[0])}~{wf._label(frame.index[-1])} · 잔차 표준편차 {_fmt(sd)}"
+                + (f" · 2 표준편차 밖 {len(out)}기({', '.join(wf._label(t) for t in out[:6])}{' …' if len(out) > 6 else ''})" if len(out) else "") + ".")
+        secs = [("끝 8기", T.table("실측·적합·잔차(끝 8기)", df)),
+                ("실측과 적합", T.chart(f"{o.eq.dependent_var} 실측과 적합", _line_spec(frame[["실측", "적합"]], wf))),
+                ("잔차", T.chart("잔차", _line_spec(frame[["잔차"]], wf)))]
+        return Result("잔차", _doc(f"{o.name} 실측·적합·잔차 — {fname}", lead, secs),
+                      data={"equation": o.name, "sd": _num(sd), "outliers": [wf._label(t) for t in out]})
+    if what == "recursive":
+        try:
+            rc = o.recursive()
+        except (ValueError, KeyError) as e:
+            raise ActionError(f"재귀 계수({o.name}): {e}") from None
+        rc = rc.dropna(how="all")
+        tail = rc.tail(8)
+        df = pd.DataFrame({"기간": [wf._label(t) for t in tail.index], **{str(c): tail[c].to_numpy() for c in rc.columns}})
+        lead = f"처음 관측치로 시작해 한 기씩 늘려 다시 추정한 계수 — {wf._label(rc.index[0])}~{wf._label(rc.index[-1])} · 계수 {rc.shape[1]}개."
+        secs = [("끝 8기", T.table("재귀 계수(끝 8기)", df))]
+        for c in list(rc.columns)[:6]:
+            secs.append((f"{c}", T.chart(f"재귀 계수 {c}", _line_spec(rc[[c]], wf))))
+        return Result("재귀 계수", _doc(f"{o.name} 재귀 계수 — {fname}", lead, secs), data={"equation": o.name, "coefficients": list(map(str, rc.columns))})
+    terms = getattr(o.eq, "pdl_terms", None) or []
+    if not terms:
+        raise ActionError(f"식 {o.name}에 pdl 항이 없습니다 — 시차 분포는 pdl(X, 시차, 차수) 항이 있을 때")
+    secs, info = [], []
+    for i in range(len(terms)):
+        t = o.lag_distribution(i)
+        head = " · ".join(t.head) if getattr(t, "head", None) else ""
+        secs.append((t.title, (head + "\n\n" if head else "") + T.table(t.title, t.data, index=True)))
+        info.append(terms[i].get("term"))
+    return Result("시차 분포", _doc(f"{o.name} 시차 분포 — {fname}", f"pdl 항 {len(terms)}개: {', '.join(map(str, info))}.", secs),
+                  data={"equation": o.name, "pdl": info})
+
+
+_SYS_METHODS = ("sur", "ols", "tsls", "3sls", "fiml")
+
+
+@action(FileAction("system", "시스템 추정", "추정", True,
+                   args=[Arg("name", "시스템 이름(객체)", kind="object", metavar="이름")],
+                   options=[Opt("add", "list", help="넣을 식 객체(여러 번 — 둘 이상)", metavar="식"),
+                            Opt("method", "choice", "sur", _SYS_METHODS, help="sur(기본 — 오차의 상관) · ols · tsls · 3sls(동시성) · fiml"),
+                            Opt("inst", help="도구변수(tsls·3sls — 비우면 식들의 @inst 를 모아서)", metavar="변수들"),
+                            Opt("shared", "bool", False, help="같은 c(n) 번호를 식 사이에 같은 계수로(식 사이 제약 — c(n) 식일 때)")],
+                   help="식 여럿을 함께 추정한다(SUR·3SLS·FIML — 오차의 상관과 동시성) — 결과는 시스템 객체로",
+                   example="equion 나라.equion system sys1 --add eq_cp --add eq_i --method 3sls"))
+def _system(wf, ctx, name, add=(), method="sur", inst=None, shared=False):
+    from ..projects.analyses import _renumber, _tokens
+    from .objects import EquationObject
+    from .runtime import quiet
+    names = list(dict.fromkeys(add or ()))
+    if len(names) < 2:
+        raise ActionError("시스템에는 식이 둘 이상 들어갑니다 — --add 식이름 을 두 번 이상")
+    if wf._col(name) is not None:
+        raise ActionError(_name_clash(wf, name, "시스템", f"sys_{name.lower()}"))
+    old = wf._objects.get(name.lower())
+    if old is not None and old.kind != "system":
+        raise ActionError(f"'{name}'은(는) {_KIND_KO.get(old.kind, old.kind)} 객체입니다 — 시스템 이름을 다르게")
+    exprs, insts = [], []
+    for n in names:
+        o = wf._objects.get(str(n).lower())
+        if not isinstance(o, EquationObject) or not o.spec:
+            raise ActionError(f"'{n}'은(는) 이 파일의 식이 아닙니다 — est 로 만든 식 이름을")
+        parts = re.split(r"(?i)\s@inst\s", " " + o.spec + " ", maxsplit=1)
+        exprs.append(parts[0].strip())
+        if len(parts) > 1:
+            insts += _tokens(re.split(r"\s@", " " + parts[1])[0])
+    if inst is None and method in ("tsls", "3sls") and insts:
+        inst = " ".join(dict.fromkeys(insts))
+    if method in ("tsls", "3sls") and not inst:
+        raise ActionError(f"{method} 는 도구변수가 필요합니다 — --inst 나 식의 @inst")
+    exprs, moved = _renumber(exprs, shared)
+    if old is not None:
+        quiet(wf.delete, name)
+    s = wf.system(name)
+    try:
+        s.append(*exprs)
+        if inst:
+            s.append("@inst " + " ".join(_tokens(inst.replace(",", " "))))
+        fn = {"ols": s.ols, "sur": s.sur, "tsls": s.tsls, "3sls": s.three_sls, "fiml": s.fiml}[method]
+        quiet(fn)
+    except (ValueError, KeyError, RuntimeError, np.linalg.LinAlgError) as e:
+        wf._objects.pop(name.lower(), None)
+        raise ActionError(f"시스템 추정({method}): {e.args[0] if isinstance(e, KeyError) and e.args else e}") from None
+    T = _Tables()
+    out = s.output()
+    secs = [("계수", T.table(f"시스템 {name} — {method.upper()}", out.data, index=True)),
+            ("식마다", T.table("식마다", s.equation_stats(), index=True))]
+    notes = []
+    if s.nonlinear:
+        notes.append("계수에 비선형인 식이 있어 비선형 추정(시작값은 식 끝의 @start, 없으면 0)")
+    if moved:
+        notes.append("c(n)은 식마다 따로 — 시스템에서는 번호를 이어 붙였다(같은 계수로 묶으려면 --shared)")
+    if inst:
+        notes.append(f"도구변수: {inst}")
+    if notes:
+        secs.append(("알아서 한 것", "\n".join(f"- {x}" for x in notes)))
+    lead = f"{method.upper()}{' · 비선형' if s.nonlinear else ''} · 식 {len(names)}개: {', '.join(names)}."
+    return Result("시스템 추정", _doc(f"시스템 {name} — {os.path.basename(ctx.path)}", lead, secs),
+                  data={"name": name, "method": method, "equations": names, "inst": inst, "nonlinear": bool(s.nonlinear)},
+                  summary=f"시스템 {name} {method.upper()} — 식 {', '.join(names)}", changed=True)
+
+
+@action(FileAction("fcsteval", "예측 평가", "모형", False,
+                   args=[Arg("actual", "실측 — 시리즈·식", kind="series", metavar="실측"),
+                         Arg("forecasts", "예측들 — 시리즈·식(여럿, 예: Y_0 Y_1)", nargs="+", kind="series", metavar="예측")],
+                   options=[Opt("start", help="처음 기간(기본: 표본)", metavar="기간"), Opt("end", help="끝 기간(기본: 표본)", metavar="기간"),
+                            Opt("h", "int", 1, help="몇 기 앞 예측인가(Diebold-Mariano 의 오차 구조)", metavar="N")],
+                   help="RMSE·MAE·MAPE·Theil U — 예측이 둘이면 Diebold-Mariano 검정(두 예측의 정확도가 같은가)",
+                   example="equion 나라.equion fcsteval Y Y_0 Y_1 --start 2015Q1 --end 2019Q4"))
+def _fcsteval(wf, ctx, actual, forecasts, start=None, end=None, h=1):
+    T = _Tables()
+    fs = _expand_groups(wf, forecasts)
+    _span(wf, start, end)
+    try:
+        tab = wf.forecast_eval(actual, *fs, start=start, end=end)
+    except (ValueError, KeyError) as e:
+        raise ActionError(f"예측 평가: {e.args[0] if isinstance(e, KeyError) and e.args else e}") from None
+    secs = [("평가", T.table(tab.title, tab.data, index=True))]
+    lines = list(getattr(tab, "head", None) or [])
+    data = {"actual": actual, "forecasts": fs, "table": json.loads(tab.data.to_json(orient="split", force_ascii=False))}
+    if len(fs) == 2:
+        try:
+            r = wf.dm_test(actual, fs[0], fs[1], h=int(h or 1), start=start, end=end)
+            rej = r.reject()
+            lines.append(f"Diebold-Mariano({fs[0]} 대 {fs[1]}, h={int(h or 1)}): 통계량 {_fmt(r.statistic)} · p값 {_fmt(r.pvalue)}"
+                         + ("" if rej is None else (" → 정확도가 다르다(5%)" if rej else " → 정확도가 같다고 볼 수 있다(5%)"))
+                         + (f" · 음수면 {fs[0]} 이 더 정확" if np.isfinite(r.statistic) else ""))
+            data["dm"] = {"statistic": _num(r.statistic), "pvalue": _num(r.pvalue), "h": int(h or 1)}
+        except (ValueError, KeyError) as e:
+            lines.append(f"Diebold-Mariano 는 하지 못했습니다: {e}")
+    foot = list(getattr(tab, "foot", None) or [])
+    if foot:
+        secs.append(("읽는 법", "\n".join(f"- {x}" for x in foot)))
+    lead = f"실측 {actual} · 예측 {', '.join(fs)}." + ("" if not lines else "\n\n" + "\n".join(f"- {x}" for x in lines))
+    return Result("예측 평가", _doc(f"예측 평가 — {os.path.basename(ctx.path)}", lead, secs), data=data)
+
+
+@action(FileAction("verbs", "할 수 있는 일", "보기", False,
+                   args=[Arg("names", "고른 이름 — 시리즈·그룹·식·모형 …(여럿, 없으면 파일)", nargs="*", kind="name", metavar="이름")],
+                   help="고른 것으로 할 수 있는 일과 그 명령 — Lectern 의 오른쪽 메뉴·객체 화면과 같은 표(D76)",
+                   example="equion 나라.equion verbs Y CP I"))
+def _verbs(wf, ctx, names=()):
+    from ..cli import objects as O
+    return O.verbs_result(wf, ctx.path, list(names or ()))

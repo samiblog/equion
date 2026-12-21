@@ -32,11 +32,11 @@ import numpy as np
 import pandas as pd
 
 FORMAT = "equion"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2      # 읽을 수 있는 가장 새 판. 판 2 = 그룹 객체(D76) — 그룹이 없는 파일은 판 1 로 쓴다(옛 equion 도 연다)
 EXT = ".equion"
 SCHEMA_FILE = os.path.join(os.path.dirname(__file__), "equion.schema.json")
 
-OBJECT_TYPES = ("equation", "model", "system", "var", "vecm", "graph", "table", "text")
+OBJECT_TYPES = ("equation", "model", "system", "var", "vecm", "graph", "table", "text", "group")
 LOG_WHO = ("terminal", "claude", "lectern", "python", "script")
 _INLINE_WIDTH = 100
 _TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -332,11 +332,20 @@ def _body(wf) -> dict:
     return body
 
 
+def needed_version(wf) -> int:
+    """이 워크파일을 쓰는 데 필요한 형식 판 — 그룹 객체가 있으면(페이지 안도) 2, 아니면 1(옛 equion 도 연다, D76)."""
+    def has_group(w) -> bool:
+        if any(getattr(o, "kind", None) == "group" for o in w._objects.values()):
+            return True
+        return any(has_group(p) for p in getattr(w, "_pages", {}).values())
+    return 2 if has_group(wf) else 1
+
+
 def to_document(wf, revision: int = 1, created: str = None, modified: str = None) -> dict:
     """워크파일 → 문서(dict). 머리의 시각은 주지 않으면 지금."""
     from ..version import project_version
     t = modified or now_iso()
-    head = {"format": FORMAT, "format_version": FORMAT_VERSION, "revision": int(revision),
+    head = {"format": FORMAT, "format_version": needed_version(wf), "revision": int(revision),
             "written_by": f"equion {project_version()}", "created": created or t, "modified": t,
             "title": wf.title or wf.name, "note": wf.note or ""}
     head.update(_body(wf))
@@ -458,6 +467,9 @@ def _check_body(b: dict, where: str, deep: bool) -> List[str]:
         if not isinstance(nm, str) or not _NAME.match(nm):
             out.append(f"{where}objects[{i}]({o['type']})의 이름이 올바르지 않습니다: {nm!r}")
             continue
+        if o["type"] == "group" and (not isinstance(o.get("members"), list) or not o["members"]
+                                     or not all(isinstance(x, str) and x.strip() for x in o["members"])):
+            out.append(f"{where}그룹 {nm}의 members가 글 목록이 아닙니다")
         if nm.lower() in onames:
             out.append(f"{where}객체 {nm}이(가) 두 번 나옵니다")
         if nm.lower() in names:

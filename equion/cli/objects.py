@@ -1,0 +1,452 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""객체 중심 (D76) — 사이드바의 객체 목록, 고른 것에 맞는 '할 수 있는 일'(오른쪽 메뉴·객체 화면), 객체 화면의 자료.
+
+인터페이스 셋이 이 표 하나에서 나온다 — 이름표와 명령 줄이 세 길에서 같다.
+
+- 메뉴: Lectern 의 위쪽 묶음 단추(동작 등록 그대로 — workfile/actions.py).
+- 객체: 사이드바에서 고른 시리즈·그룹·식·모형 … 에 맞는 할 일(`VERBS`) — 오른쪽 메뉴와 객체 화면의 단추.
+- AI: `equion 파일.equion verbs 이름…` 이 같은 표를 명령 줄과 함께 보인다(Claude 가 사람이 본 메뉴 그대로 고른다).
+
+할 일 하나는 파일 동작 하나와 폼의 처음 값이다. 새 할 일은 `VERBS` 에 한 줄 — Lectern 은 고치지 않는다(D74).
+"""
+
+import os
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+SECTIONS: Tuple[Tuple[str, str], ...] = (
+    ("series", "시리즈"), ("result", "풀이 결과"), ("group", "그룹"), ("equation", "식"), ("system", "시스템"), ("var", "VAR"),
+    ("vecm", "VECM"), ("model", "모형"), ("scenario", "시나리오"), ("graph", "그래프"), ("table", "표"), ("text", "메모"))
+KIND_KO = dict(SECTIONS)
+FOLD_SERIES = 30                       # 시리즈가 이보다 많으면 묶음을 접어 둔다(찾기 칸으로 거른다)
+SERIESLIKE = ("series", "result", "group")
+
+
+# ---------------------------------------------------------------------------
+# 고른 것
+# ---------------------------------------------------------------------------
+def kind_of(wf, name: str) -> Optional[str]:
+    """이름 하나의 종류 — 시리즈(풀이 결과는 result)·객체 종류·시나리오('모형:시나리오')."""
+    from ..workfile.objects import ModelObject
+    name = str(name)
+    if ":" in name:
+        m, _, sc = name.partition(":")
+        o = wf._objects.get(m.lower())
+        return "scenario" if isinstance(o, ModelObject) and sc.lower() in o._scenarios else None
+    o = wf._objects.get(name.lower())
+    if o is not None:
+        return o.kind
+    col = wf._col(name)
+    if col is not None:
+        return "result" if col.lower() in wf._results else "series"
+    return None
+
+
+def _canon(wf, name: str) -> str:
+    """이름을 파일의 표기대로(시리즈는 그 대소문자, 객체는 그 이름)."""
+    if ":" in name:
+        m, _, sc = name.partition(":")
+        o = wf._objects.get(m.lower())
+        s = o._scenarios.get(sc.lower()) if o is not None else None
+        return f"{o.name}:{s.name}" if s is not None else name
+    o = wf._objects.get(name.lower())
+    if o is not None:
+        return o.name
+    return wf._col(name) or name
+
+
+def _members(wf, names: Sequence[str]) -> List[str]:
+    from ..workfile.objects import GroupObject
+    out = []
+    for n in names:
+        o = wf._objects.get(str(n).lower())
+        out += list(o.members) if isinstance(o, GroupObject) else [n]
+    return out
+
+
+def _unique(wf, base: str) -> str:
+    """파일에 없는 이름 — base, base2, base3 …(시리즈·객체가 함께 쓰는 이름)."""
+    def taken(n):
+        return wf._col(n) is not None or n.lower() in wf._objects
+    if not taken(base):
+        return base
+    i = 2
+    while taken(f"{base}{i}"):
+        i += 1
+    return f"{base}{i}"
+
+
+def _ident(name: str) -> str:
+    import re
+    s = re.sub(r"[^A-Za-z0-9_]", "_", str(name)).strip("_") or "x"
+    return s if (s[0].isalpha() or s[0] == "_") else f"x_{s}"
+
+
+# ---------------------------------------------------------------------------
+# 할 일 표
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Verb:
+    """할 일 하나 — 대상(종류·수) · 이름표 · 갈래(보기 = 파일을 고치지 않음 · 할 일) · 파일 동작과 폼의 처음 값 · 폼을 띄우나."""
+
+    id: str
+    label: str
+    group: str                                  # "보기" · "할 일"
+    kinds: Tuple[str, ...]                      # 고른 것의 종류(모두 이 안이어야) — 파일 자체는 ("file",)
+    count: str                                  # one · two · many(둘 이상) · file
+    action: str
+    values: Callable[[Any, List[str]], Dict[str, Any]]
+    form: bool = False                          # 선택지를 고르게 폼으로(아니면 바로 한다)
+    tip: str = ""
+    default: bool = False                       # 객체 화면의 첫 보기
+    when: Optional[Callable[[Any, List[str]], bool]] = None
+
+
+def _an(analysis: str, target: Callable[[Any, List[str]], Any] = None):
+    return lambda wf, ns: {"a:analysis": analysis, "a:target": target(wf, ns) if target else list(ns)}
+
+
+def _one(wf, ns):
+    return ns[0]
+
+
+def _is_single_group(wf, ns) -> bool:
+    return len(ns) == 1 and kind_of(wf, ns[0]) == "group"
+
+
+def _not_single_group(wf, ns) -> bool:
+    return not _is_single_group(wf, ns)
+
+
+def _has_pdl(wf, ns) -> bool:
+    o = wf._objects.get(ns[0].lower())
+    return bool(o is not None and getattr(o, "eq", None) is not None and getattr(o.eq, "pdl_terms", None))
+
+
+def _seasonal(wf, ns) -> bool:
+    return wf.freq in ("Q", "M")
+
+
+def _scen(ns):
+    m, _, s = ns[0].partition(":")
+    return m, s
+
+
+S1 = ("series", "result")
+MANY = SERIESLIKE
+VERBS: Tuple[Verb, ...] = (
+    # 파일(아무것도 고르지 않았을 때)
+    Verb("file.show", "개요", "보기", ("file",), "file", "show", lambda wf, ns: {}, default=True, tip="시리즈·객체·낡은 결과·최근에 한 일"),
+    Verb("file.log", "한 일", "보기", ("file",), "file", "log", lambda wf, ns: {}, tip="누가·언제·무엇을 했나"),
+    Verb("file.check", "검사", "보기", ("file",), "file", "check", lambda wf, ns: {}, tip="형식과 낡은 결과"),
+    Verb("file.genr", "새 시리즈(식으로)", "할 일", ("file",), "file", "genr", lambda wf, ns: {}, form=True),
+    Verb("file.import", "자료 가져오기", "할 일", ("file",), "file", "import", lambda wf, ns: {}, form=True),
+    Verb("file.disagg", "낮은 주기 자료 나누기", "할 일", ("file",), "file", "disagg", lambda wf, ns: {}, form=True,
+         when=lambda wf, ns: wf.freq != "A"),
+    Verb("file.smpl", "표본", "할 일", ("file",), "file", "smpl", lambda wf, ns: {}, form=True),
+    Verb("file.title", "제목", "할 일", ("file",), "file", "title", lambda wf, ns: {"a:text": wf.title or ""}, form=True),
+
+    # 시리즈 하나
+    Verb("series.show", "개요", "보기", S1, "one", "show", lambda wf, ns: {"a:target": ns[0]}, default=True, tip="요약 통계·끝 8기·흐름"),
+    Verb("series.values", "값 표", "보기", S1, "one", "series", lambda wf, ns: {"a:names": [ns[0]]}),
+    Verb("series.stats", "기술 통계", "보기", S1, "one", "an", _an("stats")),
+    Verb("series.hist", "히스토그램", "보기", S1, "one", "an", _an("hist")),
+    Verb("series.acf", "자기상관", "보기", S1, "one", "an", _an("acf")),
+    Verb("series.unitroot", "단위근", "보기", S1, "one", "an", _an("unitroot"), form=True, tip="ADF·KPSS — 추세·시차를 고른다"),
+    Verb("series.convert", "낮은 주기로 바꿔 보기", "보기", S1, "one", "an", _an("convert"), form=True,
+         when=lambda wf, ns: wf.freq != "A"),
+    Verb("series.log", "로그로 새 시리즈", "할 일", ("series",), "one", "genr",
+         lambda wf, ns: {"a:expr": f"{_unique(wf, ns[0] + '_L')} = log({ns[0]})"}, form=True),
+    Verb("series.diff", "차분으로 새 시리즈", "할 일", ("series",), "one", "genr",
+         lambda wf, ns: {"a:expr": f"{_unique(wf, ns[0] + '_D')} = d({ns[0]})"}, form=True),
+    Verb("series.growth", "증가율(%)로 새 시리즈", "할 일", ("series",), "one", "genr",
+         lambda wf, ns: {"a:expr": f"{_unique(wf, ns[0] + '_G')} = @pc({ns[0]})"}, form=True),
+    Verb("series.seas", "계절조정", "할 일", ("series",), "one", "seas", lambda wf, ns: {"a:series": ns[0]}, form=True, when=_seasonal),
+    Verb("series.est", "식 추정(이것을 목표로)", "할 일", ("series",), "one", "est",
+         lambda wf, ns: {"a:name": _unique(wf, "eq_" + _ident(ns[0]).lower()), "a:spec": f"{ns[0]} c "}, form=True),
+    Verb("series.meta", "설명·단위", "할 일", ("series",), "one", "meta", lambda wf, ns: {"a:name": ns[0]}, form=True),
+    Verb("series.delete", "지우기", "할 일", S1, "one", "delete", lambda wf, ns: {"a:names": list(ns)}, form=True),
+
+    # 그룹 하나 (아래 '여럿' 의 할 일도 그룹의 구성원으로 함께 나온다)
+    Verb("group.show", "개요", "보기", ("group",), "one", "show", lambda wf, ns: {"a:target": ns[0]}, default=True, tip="구성원의 끝 8기·흐름"),
+    Verb("group.edit", "구성원 바꾸기", "할 일", ("group",), "one", "group",
+         lambda wf, ns: {"a:name": ns[0], "a:members": list(wf._objects[ns[0].lower()].members)}, form=True),
+    Verb("group.delete", "지우기", "할 일", ("group",), "one", "delete", lambda wf, ns: {"a:names": list(ns)}, form=True),
+
+    # 시리즈 여럿(또는 그룹 — 구성원이 둘 이상)
+    Verb("many.values", "값과 흐름", "보기", MANY, "many", "series", lambda wf, ns: {"a:names": list(ns)}, default=True,
+         when=_not_single_group),
+    Verb("many.corr", "상관", "보기", MANY, "many", "an", _an("corr")),
+    Verb("many.xcorr", "교차상관", "보기", MANY, "two", "an", _an("xcorr"), form=True, tip="두 시리즈 — 시차를 고른다"),
+    Verb("many.granger", "Granger 인과", "보기", MANY, "many", "an", _an("granger"), form=True, tip="쌍마다 — 시차를 고른다"),
+    Verb("many.coint", "공적분", "보기", MANY, "many", "an", _an("coint"), form=True, tip="Johansen · Engle-Granger"),
+    Verb("many.stats", "기술 통계", "보기", MANY, "many", "an", _an("stats")),
+    Verb("many.fcsteval", "예측 평가(첫째가 실측)", "보기", MANY, "many", "fcsteval",
+         lambda wf, ns: {"a:actual": _members(wf, ns)[0], "a:forecasts": _members(wf, ns)[1:]}, form=True,
+         tip="RMSE·MAE·Theil U — 둘이면 Diebold-Mariano"),
+    Verb("many.group", "그룹으로 저장", "할 일", MANY, "many", "group",
+         lambda wf, ns: {"a:name": _unique(wf, "grp1"), "a:members": _members(wf, ns)}, form=True, when=_not_single_group),
+    Verb("many.var", "VAR", "할 일", MANY, "many", "an", _an("var"), form=True),
+    Verb("many.vecm", "VECM", "할 일", MANY, "many", "an", _an("vecm"), form=True),
+    Verb("many.ecm", "오차수정모형(첫째가 목표)", "할 일", MANY, "two", "an", _an("ecm"), form=True),
+    Verb("many.est", "식 추정(첫째가 목표)", "할 일", MANY, "many", "est",
+         lambda wf, ns: {"a:name": _unique(wf, "eq_" + _ident(_members(wf, ns)[0]).lower()),
+                         "a:spec": " ".join([_members(wf, ns)[0], "c"] + _members(wf, ns)[1:])}, form=True),
+    Verb("many.graph", "그래프로 저장", "할 일", ("series", "result"), "many", "graph",
+         lambda wf, ns: {"a:name": _unique(wf, "gr1"), "a:series": list(ns)}, form=True),
+    Verb("many.delete", "지우기", "할 일", ("series", "result"), "many", "delete", lambda wf, ns: {"a:names": list(ns)}, form=True),
+
+    # 식 하나
+    Verb("eq.show", "결과", "보기", ("equation",), "one", "show", lambda wf, ns: {"a:target": ns[0]}, default=True, tip="계수·적합 통계"),
+    Verb("eq.resid", "실측·적합·잔차", "보기", ("equation",), "one", "eqview", lambda wf, ns: {"a:equation": ns[0]}),
+    Verb("eq.diag", "진단", "보기", ("equation",), "one", "an", _an("diag"), tip="계열상관·이분산·정규성·RESET·Chow·CUSUM"),
+    Verb("eq.wald", "Wald 계수 제약", "보기", ("equation",), "one", "wald",
+         lambda wf, ns: {"a:equation": ns[0], "a:restrictions": "c(2)=0"}, form=True),
+    Verb("eq.omitted", "누락 변수 검정", "보기", ("equation",), "one", "omitted", lambda wf, ns: {"a:equation": ns[0]}, form=True),
+    Verb("eq.redundant", "불필요 변수 검정", "보기", ("equation",), "one", "redundant", lambda wf, ns: {"a:equation": ns[0]}, form=True),
+    Verb("eq.recursive", "재귀 계수", "보기", ("equation",), "one", "eqview",
+         lambda wf, ns: {"a:equation": ns[0], "o:what": "recursive"}),
+    Verb("eq.lags", "시차 분포(PDL)", "보기", ("equation",), "one", "eqview",
+         lambda wf, ns: {"a:equation": ns[0], "o:what": "lags"}, when=_has_pdl),
+    Verb("eq.reest", "다시 추정", "할 일", ("equation",), "one", "est",
+         lambda wf, ns: {"a:name": ns[0], "a:spec": wf._objects[ns[0].lower()].spec or ""}, form=True),
+    Verb("eq.model", "모형 만들기", "할 일", ("equation",), "one", "model",
+         lambda wf, ns: {"a:name": _unique(wf, "m1"), "o:add": [ns[0]]}, form=True),
+    Verb("eq.delete", "지우기", "할 일", ("equation",), "one", "delete", lambda wf, ns: {"a:names": list(ns)}, form=True),
+
+    # 식 여럿
+    Verb("eqs.system", "시스템 추정", "할 일", ("equation",), "many", "system",
+         lambda wf, ns: {"a:name": _unique(wf, "sys1"), "o:add": list(ns)}, form=True, tip="SUR · 3SLS · FIML"),
+    Verb("eqs.model", "모형 만들기", "할 일", ("equation",), "many", "model",
+         lambda wf, ns: {"a:name": _unique(wf, "m1"), "o:add": list(ns)}, form=True),
+    Verb("eqs.delete", "지우기", "할 일", ("equation",), "many", "delete", lambda wf, ns: {"a:names": list(ns)}, form=True),
+
+    # 모형 하나
+    Verb("model.show", "구조", "보기", ("model",), "one", "show", lambda wf, ns: {"a:target": ns[0]}, default=True, tip="식·시나리오·푼 것"),
+    Verb("model.stability", "동태 안정성", "보기", ("model",), "one", "an", _an("stability")),
+    Verb("model.multipliers", "충격 승수", "보기", ("model",), "one", "an", _an("multipliers"), form=True),
+    Verb("model.stochastic", "확률적 모의", "보기", ("model",), "one", "an", _an("stochastic"), form=True),
+    Verb("model.solve", "풀기", "할 일", ("model",), "one", "solve", lambda wf, ns: {"a:model": ns[0]}, form=True),
+    Verb("model.scenario", "시나리오 만들기", "할 일", ("model",), "one", "scenario",
+         lambda wf, ns: {"a:model": ns[0], "a:name": _next_scenario(wf, ns[0])}, form=True),
+    Verb("model.forecast", "전망", "할 일", ("model",), "one", "forecast", lambda wf, ns: {"a:model": ns[0]}, form=True),
+    Verb("model.delete", "지우기", "할 일", ("model",), "one", "delete", lambda wf, ns: {"a:names": list(ns)}, form=True),
+
+    # 시나리오 하나('모형:시나리오')
+    Verb("scen.show", "모형 보기", "보기", ("scenario",), "one", "show", lambda wf, ns: {"a:target": _scen(ns)[0]}, default=True),
+    Verb("scen.solve", "이 시나리오로 풀기", "할 일", ("scenario",), "one", "solve",
+         lambda wf, ns: {"a:model": _scen(ns)[0], "o:scenario": _scen(ns)[1]}, form=True),
+    Verb("scen.edit", "고치기", "할 일", ("scenario",), "one", "scenario",
+         lambda wf, ns: {"a:model": _scen(ns)[0], "a:name": _scen(ns)[1]}, form=True,
+         tip="충격·고정·외생 경로·조정항·목표 맞추기를 더한다"),
+    Verb("scen.forecast", "이 시나리오로 전망", "할 일", ("scenario",), "one", "forecast",
+         lambda wf, ns: {"a:model": _scen(ns)[0], "o:scenario": _scen(ns)[1]}, form=True),
+
+    # 그 밖의 객체
+    Verb("obj.show", "내용", "보기", ("system", "var", "vecm", "graph", "table", "text"), "one", "show",
+         lambda wf, ns: {"a:target": ns[0]}, default=True),
+    Verb("text.edit", "고치기", "할 일", ("text",), "one", "memo",
+         lambda wf, ns: {"a:name": ns[0], "a:text": wf._objects[ns[0].lower()].md}, form=True),
+    Verb("obj.delete", "지우기", "할 일", ("system", "var", "vecm", "graph", "table", "text"), "one", "delete",
+         lambda wf, ns: {"a:names": list(ns)}, form=True),
+)
+
+
+def _next_scenario(wf, model: str) -> str:
+    m = wf._objects.get(model.lower())
+    have = set(getattr(m, "_scenarios", {}) or ())
+    i = 1
+    while f"s{i}" in have:
+        i += 1
+    return f"s{i}"
+
+
+def _fits(v: Verb, wf, names: List[str], kinds: List[str]) -> bool:
+    if v.count == "file":
+        return not names
+    if not names or any(k not in v.kinds for k in kinds):
+        return False
+    n = len(_members(wf, names)) if all(k in SERIESLIKE for k in kinds) else len(names)
+    ok = {"one": len(names) == 1, "two": n == 2, "many": n >= 2}[v.count]
+    if ok and v.count in ("two", "many") and kinds == ["group"] and v.kinds == ("group",):
+        return False
+    return ok and (v.when is None or bool(v.when(wf, names)))
+
+
+def verbs_for(wf, path: str, names: Sequence[str], ui=None) -> dict:
+    """고른 이름들 → 할 수 있는 일(오른쪽 메뉴·객체 화면 — 보기·할 일). 섞여서 맞는 것이 없으면 message 로 까닭."""
+    from ..workfile import actions as A
+    from . import ui as U
+    names = [_canon(wf, str(n).strip()) for n in names if str(n).strip()]
+    kinds = []
+    for n in names:
+        k = kind_of(wf, n)
+        if k is None:
+            raise A.ActionError(f"'{n}'은(는) 이 파일의 시리즈도 객체도 아닙니다")
+        kinds.append(k)
+    fname = os.path.basename(path)
+    items = []
+    for v in VERBS:
+        if not _fits(v, wf, names, kinds):
+            continue
+        values = v.values(wf, names)
+        a = A.get(v.action)
+        try:
+            args, opts = U.request(v.action, values)
+            command = f"equion {fname} " + A.command_text(v.action, args, {**a.defaults(), **opts})
+        except A.ActionError:
+            command = None                       # 폼에서 더 적어야 한다
+        changes = a.changing(_opts_only(values))
+        items.append({"id": v.id, "label": v.label, "group": v.group, "action": v.action, "form": v.form, "default": v.default,
+                      "changes": changes, "command": command,
+                      "tip": " — ".join(x for x in (v.tip or (_analysis_help(values) if v.action == "an" else a.help), command) if x),
+                      "do": {("form" if v.form else "run"): v.action, "values": values}})
+    message = None
+    if names and not items:
+        message = ("고른 것이 섞여 있습니다 — 같은 종류끼리 고르세요(시리즈와 그룹은 함께 됩니다)" if len(set(kinds)) > 1
+                   else "이것으로 할 수 있는 일이 아직 없습니다")
+    return {"path": path, "names": names, "kinds": kinds, "items": items, "message": message}
+
+
+def _opts_only(values: dict) -> dict:
+    return {k[2:]: v for k, v in values.items() if k.startswith("o:")}
+
+
+def _analysis_help(values: dict) -> str:
+    from .. import registry as reg
+    try:
+        a = reg.get(values.get("a:analysis"))
+    except KeyError:
+        return ""
+    return a.help or a.label
+
+
+def verbs_result(wf, path: str, names: List[str]):
+    """`equion 파일 verbs 이름…` 의 결과 — 갈래 · 할 일 · 명령(폼에서 더 적을 것은 '폼에서')."""
+    import pandas as pd
+    from ..workfile import actions as A
+    v = verbs_for(wf, path, names)
+    fname = os.path.basename(path)
+    what = "파일" if not v["names"] else " · ".join(f"{KIND_KO.get(k, k)} {n}" for n, k in zip(v["names"], v["kinds"]))
+    if not v["items"]:
+        return A.Result("할 수 있는 일", A._doc(f"할 수 있는 일 — {fname}", f"{what}: {v['message']}."), data=v)
+    rows = [{"갈래": x["group"], "할 일": x["label"], "명령": f"`{x['command']}`" if x["command"] else "(폼에서 더 적는다)",
+             "파일을 고치나": "예" if x["changes"] else ""} for x in v["items"]]
+    T = A._Tables()
+    lead = (f"{what}로 할 수 있는 일 {len(rows)}가지 — Lectern 의 오른쪽 메뉴·객체 화면과 같은 표입니다. "
+            "명령은 처음 값을 채운 것이라 선택지(--…)를 바꿔 칠 수 있습니다.")
+    return A.Result("할 수 있는 일", A._doc(f"할 수 있는 일 — {fname}", lead, [("할 일", T.table("할 수 있는 일", pd.DataFrame(rows)))]),
+                    data=v)
+
+
+# ---------------------------------------------------------------------------
+# 사이드바의 객체 목록
+# ---------------------------------------------------------------------------
+def object_list(wf, path: str, ui=None) -> dict:
+    """사이드바의 객체 목록 — 묶음(시리즈 · 풀이 결과 · 그룹 · 식 · … · 메모)마다 이름·아이콘·한 줄 설명·낡음.
+    시리즈가 많으면(FOLD_SERIES) 그 묶음을 접어 둔다 — 화면은 위의 찾기 칸으로 거른다. 시나리오는 '모형:시나리오' 이름으로."""
+    from ..workfile import actions as A
+    from ..workfile import eqfile
+    from ..workfile.objects import ModelObject
+    from . import ui as U
+    ui = ui or U.UI()
+    stale = eqfile.stale(wf)
+    bad = {x["object"] for x in stale}
+    bad_sc = {(x["object"], str(x.get("scenario") or "").lower()) for x in stale if x.get("scenario")}
+    groups: Dict[str, List[dict]] = {k: [] for k, _ in SECTIONS}
+    for r in A._series_rows(wf):
+        k = "result" if r["result"] else "series"
+        info = " · ".join(x for x in (r["desc"], f"단위 {r['unit']}" if r["unit"] else None,
+                                      f"{r['first']}~{r['last']}" if r["first"] else "값 없음") if x)
+        groups[k].append({"name": r["name"], "kind": k, "icon": U.icon(k, ui), "info": info})
+    for o in wf._objects.values():
+        k = o.kind if o.kind in groups else "table"
+        groups[k].append({"name": o.name, "kind": o.kind, "icon": U.icon(o.kind, ui), "info": A._object_info(o),
+                          "stale": o.name in bad})
+        if isinstance(o, ModelObject):
+            for sc in o._scenarios.values():
+                if sc.name.lower() == "baseline":
+                    continue
+                c = sc._sc
+                info = " · ".join(f"{lab} {n}" for lab, n in (("충격", len(c.shocks)), ("고정", len(c.excludes)),
+                                                              ("외생 경로", len(c.exo_overrides)), ("조정항", len(c.add_factors))) if n)
+                groups["scenario"].append({"name": f"{o.name}:{sc.name}", "label": f"{o.name} · {sc.name}", "kind": "scenario",
+                                           "icon": U.icon("scenario", ui), "info": f"별칭 {sc.alias}" + (f" · {info}" if info else ""),
+                                           "stale": (o.name, sc.name.lower()) in bad_sc})
+    sections = [{"kind": k, "label": lab, "count": len(groups[k]),
+                 "folded": k == "result" or (k == "series" and len(groups[k]) > FOLD_SERIES), "items": groups[k]}
+                for k, lab in SECTIONS if groups[k]]
+    data = A._overview_data(wf, path)
+    data["path"] = path
+    return {"path": path, "title": wf.title or wf.name, "revision": (wf._source or {}).get("revision"), "head": U.head_text(data),
+            "sections": sections, "select": "한 파일 안에서 Ctrl·Shift 로 여럿을 고른다 — 시리즈와 그룹은 함께 고를 수 있다"}
+
+
+# ---------------------------------------------------------------------------
+# 객체 화면
+# ---------------------------------------------------------------------------
+def _head_md(wf, names: List[str], kinds: List[str]) -> str:
+    from ..workfile import actions as A
+    if not names:
+        return f"**{wf.title or wf.name}** — 파일 전체."
+    if len(names) == 1:
+        n, k = names[0], kinds[0]
+        if k in ("series", "result"):
+            row = next((r for r in A._series_rows(wf) if r["name"] == n), None) or {}
+            bits = [row.get("desc"), f"단위 {row['unit']}" if row.get("unit") else None,
+                    f"{row['first']}~{row['last']}" if row.get("first") else "값 없음",
+                    f"풀이 결과({row['result']})" if row.get("result") else None]
+            return f"**{KIND_KO[k]} {n}** — " + " · ".join(b for b in bits if b) + "."
+        if k == "scenario":
+            m, s = _scen([n])
+            return f"**시나리오 {s}** — 모형 {m}."
+        o = wf._objects.get(n.lower())
+        return f"**{KIND_KO.get(k, k)} {n}** — {A._object_info(o)}." if o is not None else f"**{n}**"
+    if all(k in SERIESLIKE for k in kinds):
+        mem = _members(wf, names)
+        return f"**시리즈 {len(mem)}개** — {', '.join(mem)}."
+    return f"**{len(names)}개** — " + ", ".join(f"{KIND_KO.get(k, k)} {n}" for n, k in zip(names, kinds)) + "."
+
+
+def object_screen(wf, rel: str, full: str, names: Sequence[str], ui=None, who: str = "lectern", charts: bool = True) -> dict:
+    """객체 화면 — 머리(무엇을 골랐나) · 보기 단추 · 할 일 단추 · 첫 보기(id 'view' 의 md — 보기 단추의 결과가 이 자리에 온다)."""
+    from ..workfile import actions as A
+    from . import ui as U
+    ui = ui or U.UI()
+    v = verbs_for(wf, rel, names, ui)
+    names, kinds = v["names"], v["kinds"]
+    blocks = [{"type": "md", "md": _head_md(wf, names, kinds)}]
+    if v["message"]:
+        blocks.append({"type": "md", "md": v["message"] + "."})
+
+    def button(x):
+        return {"id": x["id"], "label": x["label"], "tip": x["tip"], "do": x["do"], "changes": x["changes"],
+                **({"primary": True} if x["default"] else {}), **({"into": "view"} if not x["form"] and not x["changes"] else {})}
+
+    look = [button(x) for x in v["items"] if x["group"] == "보기"]
+    act = [button(x) for x in v["items"] if x["group"] != "보기"]
+    if look:
+        blocks.append({"type": "buttons", "title": "보기", "items": look,
+                       "note": "보기는 파일을 고치지 않습니다 — 결과는 아래에. 선택지가 있는 것은 폼이 열립니다."})
+    if act:
+        blocks.append({"type": "buttons", "title": "할 일", "items": act,
+                       "note": "할 일은 폼에서 확인하고 실행합니다 — 파일을 고치면 '한 일'에 명령으로 남습니다."})
+    first = next((x for x in v["items"] if x["default"]), None)
+    view = ""
+    if first is not None and not first["form"]:
+        args, opts = U.request(first["action"], first["do"]["values"])
+        try:
+            view = A.view_action(wf, full, first["action"], args, opts, who=who, charts=charts).md
+        except (A.ActionError, ValueError, KeyError) as e:
+            view = f"보지 못했습니다: {e}"
+    blocks.append({"type": "md", "id": "view", "md": view})
+    title = names[0] if len(names) == 1 else (f"{len(names)}개" if names else (wf.title or wf.name))
+    data = A._overview_data(wf, full)
+    data["path"] = rel
+    return {"name": "object", "title": title, "sub": U.head_text(data), "path": rel, "names": names, "kinds": kinds,
+            "revision": (wf._source or {}).get("revision"),
+            "blocks": [b for b in (U._block(x, ui) for x in blocks) if b]}
+
+
+__all__ = ["SECTIONS", "VERBS", "Verb", "kind_of", "verbs_for", "verbs_result", "object_list", "object_screen"]

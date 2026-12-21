@@ -13,6 +13,7 @@ test_eqfile.py — .equion 파일(D69) 테스트.
   F. 형식 검사: 틀린 머리·값 길이·이름 겹침·모르는 객체·새 판·NaN 토큰
   G. 옛 형식과 명령줄: .eqw 그대로 · 기본 확장자 .equion · wfopen · convert · check(--strict·--json)
   H. 스키마 파일과 크기
+  I. 그룹과 형식 판 2(D76): 그룹 왕복 · 그룹이 있을 때만 판 2(없으면 판 1 — 옛 equion 도 연다) · 판 1 파일 그대로 읽기 · 틀린 구성원 · 지우면 판 1로
 """
 
 import contextlib
@@ -322,6 +323,39 @@ def _main(tmp, t0):
     mb = os.path.getsize(bpath) / 1e6
     check("H2 시리즈 2,000 × 200기 — 쓰기·읽기 각 10초 안, 비트까지 같다", t_w < 10 and t_r < 10 and same_frame(big.data, back.data),
           f"쓰기 {t_w:.1f}초 · 읽기 {t_r:.1f}초 · {mb:.1f}MB")
+
+    print("\n== I. 그룹과 형식 판 2 (D76) ==")
+    gw = eqn.datasets.load("toy_q")
+    gp = os.path.join(tmp, "grp.equion")
+    gw.save(gp)
+    d1 = json.load(open(gp, encoding="utf-8"))
+    g = gw.group("g_dem", "CN", ["I", "dlog(Y)"])
+    gw.save(gp)
+    d2 = json.load(open(gp, encoding="utf-8"))
+    back = eqn.wfopen(gp)
+    bg = back._objects.get("g_dem")
+    check("I1 그룹 — 구성원(식 포함·목록 펴기)이 저장·열기를 거쳐 그대로 · 값은 그때 계산",
+          g.members == ["CN", "I", "dlog(Y)"] and bg is not None and bg.kind == "group" and bg.members == g.members
+          and same_frame(bg.frame(), g.frame()), f"{getattr(bg, 'members', None)}")
+    check("I2 형식 판 — 그룹이 없으면 1(옛 equion 도 연다) · 그룹이 있으면 2", d1["format_version"] == 1 and d2["format_version"] == 2
+          and eqfile.FORMAT_VERSION == 2 and {"type": "group", "name": "g_dem", "members": ["CN", "I", "dlog(Y)"]} in d2["objects"],
+          f"{d1['format_version']} {d2['format_version']}")
+    check("I3 판 1 파일은 그대로 읽는다 · 판 3 은 '새것'", eqn.wfopen(os.path.join(tmp, "toy_a.equion")) is not None
+          and raises(lambda: eqfile.loads(json.dumps(dict(d2, format_version=3))), eqfile.EquionFileError, "새것"))
+    bad = json.loads(json.dumps(d2))
+    for o in bad["objects"]:
+        if o["type"] == "group":
+            o["members"] = []
+    check("I4 형식 검사 — 구성원이 빈 그룹", any("members" in x for x in eqfile.check_document(bad)), f"{eqfile.check_document(bad)}")
+    check("I5 같은 구성원이 두 번 · 없는 시리즈 · 다른 객체 이름 — 오류",
+          raises(lambda: gw.group("g2", "CN", "cn"), ValueError) and raises(lambda: gw.group("g3", "CN", "NOPE"), ValueError)
+          and raises(lambda: gw.group("g4"), ValueError))
+    gw.delete("g_dem")
+    gw.save(gp)
+    check("I6 그룹을 지우면 다시 판 1", json.load(open(gp, encoding="utf-8"))["format_version"] == 1)
+    schema = json.loads(open(eqfile.SCHEMA_FILE, encoding="utf-8").read())
+    check("I7 스키마 — 판 1·2 · group 객체의 members", schema["properties"]["format_version"]["maximum"] == 2
+          and "members" in schema["$defs"]["object"]["properties"])
 
     print(f"\n결과: {len(PASS)}/{len(PASS) + len(FAIL)} 통과 ({time.time() - t0:.1f}초)")
     if FAIL:

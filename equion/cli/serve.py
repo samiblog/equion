@@ -9,6 +9,9 @@ Lectern은 equion을 불러오지 않는다 — 등록된 equion 실행 파일�
 - 판 1(Lectern 0.131~0.133): 요청 아홉 가지(hello · list · outline · catalog · view · run · new · check · docs).
 - 판 2(D74 — Lectern 0.134~): 화면은 hello 에 아는 화면 낱말(`ui`)을 알리고, 시작 화면(screen)·폼(form)을 화면 자료로 받는다. run 은 폼의 값
   그대로(values) — 칸·처음 값·이름 후보·요청 글을 모두 equion 이 정하므로 기능·흐름이 늘어도 화면은 그대로다(낱말은 cli/ui.py).
+- 0.12.0(D76 — 객체 중심): 사이드바의 객체 목록(objects) · 고른 것으로 할 수 있는 일(verbs) · 객체 화면(screen 'object') · 빠른 실행 줄(line) ·
+  명령 줄의 제안 · 흐린 글자 · 지금 칠 것의 설명(complete) · 파일의 한 일로 된 명령 기록(history).
+  늘어난 요청은 hello 의 ops 로 알리고, 그것을 아는 화면만 쓴다(옛 화면은 그대로).
 - 요청 `{"id": …, "op": 이름, "args": {…}}` → 응답 `{"id": …, "ok": true, "result": …, "seconds": …, "said": …}`
   또는 `{"id": …, "ok": false, "error": 글, "kind": input·denied·busy·conflict·internal, "seconds": …, "said": …}`
 - 한 번에 하나씩 한다. 표준 입력이 닫히거나 `bye`면 끝난다(종료 코드 0). 취소는 프로세스를 끝내는 것 — 파일은 임시 파일에 쓴 뒤
@@ -170,7 +173,8 @@ class Server:
         self._cache: dict = {}                             # 예제 자료·읽어 본 자료 파일 (폼을 다시 부를 때 빠르게)
         self.ops = {"hello": self.hello, "list": self.list, "outline": self.outline, "catalog": self.catalog,
                     "view": self.view, "run": self.run, "new": self.new, "check": self.check, "docs": self.docs,
-                    "screen": self.screen, "form": self.form}
+                    "screen": self.screen, "form": self.form, "objects": self.objects, "verbs": self.verbs, "line": self.line, "complete": self.complete,
+                    "history": self.history}
 
     # -- 요청마다 ------------------------------------------------------------
     def hello(self, protocol: int = PROTOCOL, client: str = "lectern", client_version: str = None, ui: dict = None) -> dict:
@@ -193,7 +197,9 @@ class Server:
                "message": msg, "python": sys.version.split()[0], "root": self.root, "extension": EXTENSION, "who": self.who,
                "ops": list(self.ops)}   # 0.10.1 — 화면이 쓸 수 있는 요청 (docs 처럼 늘어난 것이 있는지 본다)
         if ok and want >= 2:                               # 판 2 — 쓸 낱말(화면이 아는 것 안에서)과 Claude 에게 줄 요청 글
-            out.update({"ui": self.ui.used(), "prompts": dict(U.PROMPTS)})
+            from . import quick as Q
+            out.update({"ui": self.ui.used(), "prompts": dict(U.PROMPTS),
+                        "quick": {"placeholder": Q.PLACEHOLDER, "help": "?", "complete": True, "history": True}})   # 0.12.0 — 명령 줄
         return out
 
     def list(self, folder: str = None) -> dict:
@@ -339,13 +345,126 @@ class Server:
             res = A.new_file(full, data=src, example=example, freq=freq, start=start, end=end, title=title, force=False, who=self.who)
         return {"title": res.title, "md": res.md, "data": res.data, "path": _rel(self.root, full), "outline": self.outline(path)}
 
+    def _wf(self, full: str):
+        """읽기만 할 워크파일 — 파일이 그대로면(바뀐 때·크기) 앞서 읽은 것을 다시 쓴다(명령 줄은 칠 때마다 부른다)."""
+        from ..workfile import eqfile
+        st = os.stat(full)
+        key = (st.st_mtime_ns, st.st_size)
+        cache = getattr(self, "_cache", None)
+        if cache is None:
+            cache = self._cache = {}
+        hit = cache.get(full)
+        if hit is not None and hit[0] == key:
+            return hit[1]
+        wf = eqfile.read(full)
+        if len(cache) > 8:
+            cache.clear()
+        cache[full] = (key, wf)
+        return wf
+
+    def _data_files(self) -> List[str]:
+        """경로 칸의 제안 — 폴더 안의 .equion · csv · 엑셀(숨김·작업 폴더는 빼고, 300개까지)."""
+        out, stack = [], [self.root]
+        while stack and len(out) < 300:
+            d = stack.pop()
+            try:
+                entries = sorted(os.scandir(d), key=lambda e: e.name.lower())
+            except OSError:
+                continue
+            for e in entries:
+                if _hidden(e) or _is_link(e):
+                    continue
+                if e.is_dir(follow_symlinks=False):
+                    if e.name not in SKIP_DIRS and not e.name.endswith(".eqw"):
+                        stack.append(e.path)
+                elif e.name.lower().endswith((EXTENSION, ".csv", ".xlsx", ".xls")):
+                    out.append(_rel(self.root, e.path))
+        return sorted(out, key=str.lower)
+
+    def complete(self, path: str, text: str, cursor: int = None, history: list = None) -> dict:
+        """0.12.0 — 명령 줄의 제안: 지금 치는 낱말에 맞는 이름들(items — 동작 · 시리즈 · 객체 · 함수 · 선택지 · 기간 · 파일),
+        흐린 글자(ghost — 앞서 친 줄이 이어지면 그 줄의 나머지)와 받으면 바꿀 곳(accept), 지금 칠 것의 설명(hint). 파일은 바꾸지 않는다."""
+        from . import quick as Q
+        if not isinstance(text, str):
+            raise ValueError("text 는 글이어야 합니다")
+        if history is not None and not (isinstance(history, list) and all(isinstance(h, str) for h in history)):
+            raise ValueError("history 는 글 목록이어야 합니다")
+        full = inside(self.root, path)
+        return Q.complete(self._wf(full), text, cursor, files=self._data_files, history=(history or [])[:200])
+
+    def history(self, path: str, limit: int = 100) -> dict:
+        """0.12.0 — 이 파일의 한 일로 된 명령 기록(새것 먼저 — 명령 · 누가 · 언제 · 결과 한 줄). 보기만 한 명령은 파일에 남지 않는다."""
+        from . import quick as Q
+        full = inside(self.root, path)
+        return {"path": _rel(self.root, full), "items": Q.history(self._wf(full), max(1, min(int(limit), 1000)))}
+
     def screen(self, name: str = "start", context: dict = None) -> dict:
-        """판 2 — 화면 하나의 자료. 지금은 시작 화면(start)뿐: 파일이 없으면 '예제로 바로 시작', 새 파일 폼, 이 프로젝트의 Equion 파일."""
+        """판 2 — 화면 하나의 자료. start: 파일이 없으면 '예제로 바로 시작', 새 파일 폼, 이 프로젝트의 Equion 파일.
+        object(0.12.0): context 의 path 와 names(고른 이름들 — 비면 파일 전체)로 객체 화면 — 머리 · 보기 · 할 일 · 첫 보기(id 'view')."""
         import equion
         from . import ui as U
+        if name == "object":
+            from ..workfile import eqfile
+            from . import objects as O
+            ctx = context or {}
+            if not isinstance(ctx, dict) or not ctx.get("path"):
+                raise ValueError("객체 화면은 context 에 path(와 names)를 줍니다")
+            names = ctx.get("names")
+            if names is None:
+                names = [ctx["name"]] if ctx.get("name") else []
+            if not isinstance(names, list):
+                raise ValueError("names 는 이름 목록이어야 합니다")
+            full = inside(self.root, ctx["path"])
+            wf = eqfile.read(full)
+            return O.object_screen(wf, _rel(self.root, full), full, [str(n) for n in names], self.ui, who=self.who,
+                                   charts=bool(ctx.get("charts", True)))
         if name != "start":
-            raise ValueError(f"모르는 화면입니다: {name} — 있는 것: start")
+            raise ValueError(f"모르는 화면입니다: {name} — 있는 것: start · object")
         return U.start_screen(self.list()["files"], equion.__version__, self.ui)
+
+    def objects(self, path: str) -> dict:
+        """0.12.0 — 사이드바의 객체 목록: 묶음(시리즈 · 풀이 결과 · 그룹 · 식 · … · 메모)마다 이름·아이콘·한 줄 설명·낡음·접어 둘지."""
+        from ..workfile import eqfile
+        from . import objects as O
+        full = inside(self.root, path)
+        return O.object_list(eqfile.read(full), _rel(self.root, full), self.ui)
+
+    def verbs(self, path: str, names: list = None) -> dict:
+        """0.12.0 — 고른 이름들로 할 수 있는 일(오른쪽 메뉴): 보기·할 일마다 이름표·도움말·명령 줄·누르면 할 명령(do)."""
+        from ..workfile import eqfile
+        from . import objects as O
+        if names is not None and not isinstance(names, list):
+            raise ValueError("names 는 이름 목록이어야 합니다")
+        full = inside(self.root, path)
+        return O.verbs_for(eqfile.read(full), _rel(self.root, full), [str(n) for n in names or []], self.ui)
+
+    def line(self, path: str, text: str, dry: bool = False, charts: bool = True, revision: int = None) -> dict:
+        """0.12.0 — 빠른 실행 줄: 친 줄 하나 → 파일 동작 하나(문법은 `equion 파일.equion` 뒤에 칠 것 그대로 — 줄이기 `이름 = 식`·`ls 이름 식`).
+        dry 면 돌리지 않고 읽은 명령만(칠 때 아래에 보일 미리보기). `?` 면 칠 수 있는 꼴."""
+        from ..workfile import actions as A
+        from . import quick as Q
+        if not isinstance(text, str):
+            raise ValueError("text 는 글이어야 합니다")
+        full = inside(self.root, path)
+        topic = Q.help_topic(text)
+        if topic == "":
+            return {"title": "빠른 실행 줄", "md": Q.help_md(), "changed": False, "help": True, "line": text}
+        if topic is not None:
+            try:
+                return {"title": f"설명서 — {topic}", "md": Q.topic_md(topic), "changed": False, "help": True, "topic": topic, "line": text}
+            except ValueError as e:
+                if dry:
+                    raise
+                return {"title": "빠른 실행 줄", "md": f"# 빠른 실행 줄\n\n{e}.\n\n" + Q.help_md().split("\n", 2)[2], "changed": False,
+                        "help": True, "line": text}
+        action, args, opts = Q.parse(text, os.path.basename(full), wf=self._wf(full))
+        a = A.get(action)
+        command = A.command_text(action, args, {**a.defaults(), **opts})
+        if dry:
+            return {"line": text, "action": action, "command": command, "changes": a.changing(opts), "label": a.label}
+        out = self.run(action, path, args=args, opts=opts, charts=charts, revision=revision)
+        out["line"] = text
+        return out
 
     def form(self, action: str, path: str = None, values: dict = None, changed: str = None, context: dict = None) -> dict:
         """판 2 — 폼 하나(칸 · 처음 값 · 이름 후보 · 오류 · 미리보기 · 단추의 글). 값이 바뀔 때 다시 부르면 그 값에 맞게 고쳐 준다.

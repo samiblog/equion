@@ -619,7 +619,7 @@ $ equion new 분기.equion --example macro_q
 
 | 언제 | 누가 | 명령 | 결과 |
 |---|---|---|---|
-| 2026-12-20 20:14 | 터미널 | `new '분기.equion' --example macro_q` | 새 파일 — 분기 1980Q1~2024Q4 · 시리즈 15 (예제 자료 macro_q에서) |
+| 2026-12-22 06:18 | 터미널 | `new '분기.equion' --example macro_q` | 새 파일 — 분기 1980Q1~2024Q4 · 시리즈 15 (예제 자료 macro_q에서) |
 
 $ equion 분기.equion series CPI U R --start 2024Q1 --end 2024Q4
 # CPI, U, R — 분기.equion
@@ -636,6 +636,10 @@ $ equion 분기.equion series CPI U R --start 2024Q1 --end 2024Q4
 | 2024Q2 | 132.0820 | 3.9900 | 5.3800 |
 | 2024Q3 | 132.6280 | 4.1900 | 5.3000 |
 | 2024Q4 | 133.5520 | 4.1200 | 4.6400 |
+
+## 흐름
+
+그림 1. CPI, U, R — 차트는 Lectern의 Equion 탭에서 보입니다(명령줄은 --charts).
 ```
 
 ## 다음

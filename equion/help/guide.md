@@ -65,13 +65,23 @@
 | `delete` | 시리즈나 객체를 지운다 | 고친다 | `equion toy.equion delete TMP eq_old` |
 | `est` | 식을 추정해 이 파일에 둔다(같은 이름이면 다시 추정) — 결과표와 함께 | 고친다 | `equion toy.equion est eq_cn "CN c Y CN(-1)"` |
 | `model` | 모형을 만들거나 고친다 — 추정한 식을 더하고 항등식을 붙인다 | 고친다 | `equion toy.equion model m --add eq_cn --add eq_i --identity "Y = CN + I + G"` |
-| `scenario` | 시나리오를 만들거나 고친다 — 충격·고정 | 고친다 | `equion toy.equion scenario m high_g --shock G=+10%@2015Q1:2019Q4` |
+| `scenario` | 시나리오를 만들거나 고친다 — 충격·고정·외생 경로·조정항·목표 맞추기 | 고친다 | `equion toy.equion scenario m high_g --shock G=+10%@2015Q1:2019Q4` |
 | `solve` | 모형을 풀어 결과를 별칭 시리즈(Y_0 …)로 둔다 — 과거 재현·시나리오 | 고친다 | `equion toy.equion solve m --start 2010Q1 --end 2019Q4` |
 | `forecast` | 필요하면 기간을 늘리고 외생 경로를 채운 뒤 푼다 | 고친다 | `equion toy.equion forecast m 2020Q1 2021Q4 --exog-fill last` |
 | `memo` | 메모(Markdown 글)를 쓴다 — 분석의 설명·판단·할 일 | 고친다 | `equion toy.equion memo note "소비함수는 2SLS로"` |
 | `graph` | 그래프 객체(선) — show로 본다 | 고친다 | `equion toy.equion graph g_y Y Y_0 --title 국민소득` |
 | `title` | 파일의 제목·메모 | 고친다 | `equion toy.equion title "소비함수 점검" --note "2026년 1분기 자료"` |
 | `an` | 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 … — 파일에서 도는 분석: `summary` · `unitroot` · `coint` · `diag` · `stability` · `multipliers` · `ecm` · `var` · `vecm` · `stats` · `hist` · `acf` · `corr` · `xcorr` · `granger` · `fevd` · `convert` · `stochastic` | 보기(--keep이면 고친다) | `equion toy.equion an unitroot CN Y --trend ct` |
+| `group` | 시리즈·식 여럿에 이름을 붙인다 — 상관·Granger·VAR·함께 보기의 대상으로 다시 쓴다(같은 이름이면 바꾼다) | 고친다 | `equion toy.equion group g_dem CN I G` |
+| `seas` | 계절 성분을 떼어 조정 계열(이름_SA)과 계절 성분(이름_SF)을 만든다 — 표본 안의 관측 구간 | 고친다 | `equion 월.equion seas IP --model multiplicative` |
+| `disagg` | 연간 자료를 분기·월로(분기를 월로) 나눠 이 파일에 둔다 — 낮은 주기 값을 정확히 지키면서 지표를 따라 | 고친다 | `equion 나라.equion disagg 연.equion Y --name Y_AQ --indicator Y` |
+| `wald` | 계수 제약이 맞는가 — F·카이제곱(추정 때의 공분산 그대로 — 강건 표준오차면 강건 Wald) | 보기 | `equion toy.equion wald eq_cn "c(2)+c(3)=1"` |
+| `omitted` | 항들을 더하면 설명력이 유의하게 느는가 — F·LR(두 식을 공통 표본에서 다시 추정) | 보기 | `equion toy.equion omitted eq_cn "R(-1)"` |
+| `redundant` | 식의 항들을 빼도 되는가(계수가 함께 0) — F·LR | 보기 | `equion toy.equion redundant eq_cn "CN(-1)"` |
+| `eqview` | 식의 실측·적합·잔차, 재귀 계수, 시차 분포(PDL) | 보기 | `equion toy.equion eqview eq_cn --what recursive` |
+| `system` | 식 여럿을 함께 추정한다(SUR·3SLS·FIML — 오차의 상관과 동시성) — 결과는 시스템 객체로 | 고친다 | `equion 나라.equion system sys1 --add eq_cp --add eq_i --method 3sls` |
+| `fcsteval` | RMSE·MAE·MAPE·Theil U — 예측이 둘이면 Diebold-Mariano 검정(두 예측의 정확도가 같은가) | 보기 | `equion 나라.equion fcsteval Y Y_0 Y_1 --start 2015Q1 --end 2019Q4` |
+| `verbs` | 고른 것으로 할 수 있는 일과 그 명령 — Lectern 의 오른쪽 메뉴·객체 화면과 같은 표(D76) | 보기 | `equion 나라.equion verbs Y CP I` |
 <!-- /equion:auto -->
 
 ```bash
@@ -95,8 +105,12 @@ equion snapshot 운영.equion -p 프로젝트폴더                        # 프
   저절로 다시 계산하지 않는다 — 사람에게 알리고, 시키면 다시 `est`·`solve`.
 - **한 일**: 고친 동작마다 `log`에 누가(Claude·Lectern·터미널)·명령·결과 한 줄. "무엇을 했나"는 `log`로 답하고 다시 계산하지 않는다.
   사람이 Lectern에서 한 일도 같은 `log`에 남는다 — 대화를 이어받으면 `show`·`log`부터 읽는다.
-- **보는 동작**(`show`·`series`·`log`·`check`·`an`)은 파일을 바꾸지 않는다. 파일에서 도는 분석은 시리즈·식·모형·식 객체가 대상인 것이다 —
-  계절조정·파생(정의로 남기는 분석)과 기록·블록이 대상인 분석(`fcsteval`·`split`·`system`)은 프로젝트에서.
+- **보는 동작**(`show`·`series`·`log`·`check`·`an`·`verbs`·`wald`·`omitted`·`redundant`·`eqview`·`fcsteval`)은 파일을 바꾸지 않는다. 파일에서 도는 분석은
+  시리즈·식·모형·식 객체가 대상인 것이다. 계절조정·시스템 추정·예측 평가는 분석이 아니라 파일 동작(`seas`·`system`·`fcsteval`)이고,
+  정의로 남기는 파생과 기록이 대상인 분석(`split`)은 프로젝트에서.
+- **사람이 고른 것**: 사람이 Lectern 의 객체 목록에서 시리즈·식을 골라 "이걸로 …" 하면 `equion 파일 verbs 이름…` 으로 사람이 본 오른쪽 메뉴를
+  명령과 함께 본다 — 거기 있는 일을 그 명령으로 한다. 그룹(`group`)은 구성원 목록에 붙인 이름이라 분석·값 보기의 대상에 쓰면 구성원으로 펴진다.
+- **빠른 실행 줄**: 사람이 Lectern 의 Equion 화면 맨 아래 명령 줄에 친 줄(`YD = Y - T` · `ls CP c Y`)도 `log` 에 읽은 명령(`genr …` · `est eq_cp …`)으로 남는다.
 - **차트·표를 사람에게**: md를 그대로 붙이지 말고 요점을 말한 뒤 "Lectern의 Equion 탭에서 파일을 열면 표와 차트가 보인다"고 안내한다.
   보고서에 넣을 결과는 `an … --keep 이름`으로 메모에 남긴다.
 
@@ -160,7 +174,7 @@ equion snapshot 운영.equion -p 프로젝트폴더                        # 프
 | `report` | 보고서 — 결과만 보내기(명령 블록 없이) · 검사 · 새 기록으로 바꾸기 | new · add · check · update |
 | `script` | 스크립트(.eqs) — 작업 기록으로 초안 · 같은 일을 하는 Python으로 | new · export |
 | `guide` | Claude(AI)용 모형 작업 안내 · Claude Code 스킬 초안 |  |
-| `serve` | 작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1) |  |
+| `serve` | 작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1·2) |  |
 | `lectern` | Lectern에 등록 — 사이드바에 Equion 탭(install · uninstall · status) | install · uninstall · status |
 <!-- /equion:auto -->
 

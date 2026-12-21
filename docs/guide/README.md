@@ -27,7 +27,7 @@ $ equion --version
 <!-- out -->
 ```text
 $ equion --version
-equion 0.10.0
+equion 0.12.0
 ```
 
 ## 이 가이드의 출력

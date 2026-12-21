@@ -346,7 +346,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="(skill) 스킬 폴더에 쓴다 — user: ~/.claude/skills/equion/ · project: <프로젝트>/.claude/skills/equion/")
     gd.add_argument("--project", "-p", default=".", metavar="폴더", help="(--install project) 프로젝트 폴더")
     gd.add_argument("--force", action="store_true", help="(--install) 다른 내용의 스킬이 있어도 덮는다")
-    sv = sub.add_parser("serve", help="작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1)",
+    sv = sub.add_parser("serve", help="작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1·2)",
                         description="표준 입출력으로 JSON 한 줄씩 요청을 받아 .equion 파일을 읽고 고치는 작업 프로세스(D70). "
                                     "Lectern의 Equion 탭이 띄워 둔다 — 사람이 직접 칠 일은 드물다. 규약: docs/reference/protocol.md")
     sv.add_argument("folder", nargs="?", default=".", metavar="폴더", help="프로젝트 폴더(기본: 지금 폴더) — 경로는 모두 이 안만")

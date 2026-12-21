@@ -55,7 +55,7 @@ Equion — 방정식 추정·연립 모델 풀이: 스크립트 실행·검사·
     report     보고서 — 결과만 보내기(명령 블록 없이) · 검사 · 새 기록으로 바꾸기
     script     스크립트(.eqs) — 작업 기록으로 초안 · 같은 일을 하는 Python으로
     guide      Claude(AI)용 모형 작업 안내 · Claude Code 스킬 초안
-    serve      작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1)
+    serve      작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1·2)
     lectern    Lectern에 등록 — 사이드바에 Equion 탭(install · uninstall · status)
 
 옵션:
@@ -206,27 +206,37 @@ helptext("toy.equion", "an", "--help")
 
 인자:
   동작
-    show      보기 — 파일 개요(시리즈·객체·낡은 결과·최근에 한 일) 또는 시리즈·객체 하나
-    series    값 보기 — 시리즈 값 표(기간 × 시리즈)
-    log       한 일 — 누가·언제·무엇을 했나(명령·결과). --script면 그대로 다시 돌릴 명령 줄
-    check     검사 — 형식과 낡은 결과(지문이 맞지 않는 추정·풀이)
-    import    자료 가져오기 — 자료 파일의 시리즈를 이 파일로 — 같은 이름은 바꾸고, 파일 끝이 더 뒤면 기간을 늘린다 (파일을 고친다)
-    genr      시리즈 만들기 — 식으로 시리즈를 만들거나 바꾼다(표본 구간만 — 밖은 그대로) (파일을 고친다)
-    smpl      표본 — 추정·풀이·genr의 기본 구간을 정한다(all이면 전체) (파일을 고친다)
-    meta      설명·단위 — 시리즈의 설명·단위·출처 (파일을 고친다)
-    delete    지우기 — 시리즈나 객체를 지운다 (파일을 고친다)
-    est       식 추정 — 식을 추정해 이 파일에 둔다(같은 이름이면 다시 추정) — 결과표와 함께 (파일을 고친다)
-    model     모형 만들기 — 모형을 만들거나 고친다 — 추정한 식을 더하고 항등식을 붙인다 (파일을 고친다)
-    scenario  시나리오 — 시나리오를 만들거나 고친다 — 충격·고정 (파일을 고친다)
-    solve     풀기 — 모형을 풀어 결과를 별칭 시리즈(Y_0 …)로 둔다 — 과거 재현·시나리오 (파일을 고친다)
-    forecast  전망 — 필요하면 기간을 늘리고 외생 경로를 채운 뒤 푼다 (파일을 고친다)
-    memo      메모 — 메모(Markdown 글)를 쓴다 — 분석의 설명·판단·할 일 (파일을 고친다)
-    graph     그래프 — 그래프 객체(선) — show로 본다 (파일을 고친다)
-    title     제목 — 파일의 제목·메모 (파일을 고친다)
-    an        분석 — 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 …
+    show       보기 — 파일 개요(시리즈·객체·낡은 결과·최근에 한 일) 또는 시리즈·객체 하나
+    series     값 보기 — 시리즈 값 표(기간 × 시리즈)
+    log        한 일 — 누가·언제·무엇을 했나(명령·결과). --script면 그대로 다시 돌릴 명령 줄
+    check      검사 — 형식과 낡은 결과(지문이 맞지 않는 추정·풀이)
+    import     자료 가져오기 — 자료 파일의 시리즈를 이 파일로 — 같은 이름은 바꾸고, 파일 끝이 더 뒤면 기간을 늘린다 (파일을 고친다)
+    genr       시리즈 만들기 — 식으로 시리즈를 만들거나 바꾼다(표본 구간만 — 밖은 그대로) (파일을 고친다)
+    smpl       표본 — 추정·풀이·genr의 기본 구간을 정한다(all이면 전체) (파일을 고친다)
+    meta       설명·단위 — 시리즈의 설명·단위·출처 (파일을 고친다)
+    delete     지우기 — 시리즈나 객체를 지운다 (파일을 고친다)
+    est        식 추정 — 식을 추정해 이 파일에 둔다(같은 이름이면 다시 추정) — 결과표와 함께 (파일을 고친다)
+    model      모형 만들기 — 모형을 만들거나 고친다 — 추정한 식을 더하고 항등식을 붙인다 (파일을 고친다)
+    scenario   시나리오 — 시나리오를 만들거나 고친다 — 충격·고정·외생 경로·조정항·목표 맞추기 (파일을 고친다)
+    solve      풀기 — 모형을 풀어 결과를 별칭 시리즈(Y_0 …)로 둔다 — 과거 재현·시나리오 (파일을 고친다)
+    forecast   전망 — 필요하면 기간을 늘리고 외생 경로를 채운 뒤 푼다 (파일을 고친다)
+    memo       메모 — 메모(Markdown 글)를 쓴다 — 분석의 설명·판단·할 일 (파일을 고친다)
+    graph      그래프 — 그래프 객체(선) — show로 본다 (파일을 고친다)
+    title      제목 — 파일의 제목·메모 (파일을 고친다)
+    an         분석 — 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 …
+    group      그룹 만들기 — 시리즈·식 여럿에 이름을 붙인다 — 상관·Granger·VAR·함께 보기의 대상으로 다시 쓴다(같은 이름이면 바꾼다) (파일을 고친다)
+    seas       계절조정 — 계절 성분을 떼어 조정 계열(이름_SA)과 계절 성분(이름_SF)을 만든다 — 표본 안의 관측 구간 (파일을 고친다)
+    disagg     낮은 주기 자료 나누기 — 연간 자료를 분기·월로(분기를 월로) 나눠 이 파일에 둔다 — 낮은 주기 값을 정확히 지키면서 지표를 따라 (파일을 고친다)
+    wald       Wald 계수 제약 — 계수 제약이 맞는가 — F·카이제곱(추정 때의 공분산 그대로 — 강건 표준오차면 강건 Wald)
+    omitted    누락 변수 검정 — 항들을 더하면 설명력이 유의하게 느는가 — F·LR(두 식을 공통 표본에서 다시 추정)
+    redundant  불필요 변수 검정 — 식의 항들을 빼도 되는가(계수가 함께 0) — F·LR
+    eqview     식의 다른 보기 — 식의 실측·적합·잔차, 재귀 계수, 시차 분포(PDL)
+    system     시스템 추정 — 식 여럿을 함께 추정한다(SUR·3SLS·FIML — 오차의 상관과 동시성) — 결과는 시스템 객체로 (파일을 고친다)
+    fcsteval   예측 평가 — RMSE·MAE·MAPE·Theil U — 예측이 둘이면 Diebold-Mariano 검정(두 예측의 정확도가 같은가)
+    verbs      할 수 있는 일 — 고른 것으로 할 수 있는 일과 그 명령 — Lectern 의 오른쪽 메뉴·객체 화면과 같은 표(D76)
 
 옵션:
-  -h, --help  도움말을 보이고 끝낸다
+  -h, --help   도움말을 보이고 끝낸다
 
 예:
   equion toy.equion show eq_cn
@@ -247,6 +257,16 @@ helptext("toy.equion", "an", "--help")
   equion toy.equion graph g_y Y Y_0 --title 국민소득
   equion toy.equion title "소비함수 점검" --note "2026년 1분기 자료"
   equion toy.equion an unitroot CN Y --trend ct
+  equion toy.equion group g_dem CN I G
+  equion 월.equion seas IP --model multiplicative
+  equion 나라.equion disagg 연.equion Y --name Y_AQ --indicator Y
+  equion toy.equion wald eq_cn "c(2)+c(3)=1"
+  equion toy.equion omitted eq_cn "R(-1)"
+  equion toy.equion redundant eq_cn "CN(-1)"
+  equion toy.equion eqview eq_cn --what recursive
+  equion 나라.equion system sys1 --add eq_cp --add eq_i --method 3sls
+  equion 나라.equion fcsteval Y Y_0 Y_1 --start 2015Q1 --end 2019Q4
+  equion 나라.equion verbs Y CP I
 사용법: equion toy.equion an [-h] 분석 ...
 
 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 …

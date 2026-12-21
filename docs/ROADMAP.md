@@ -176,6 +176,10 @@ Equion Desk 개발 계획(`DESK_DEVPLAN.md`)의 단계 E. 끝나면 Desk 없이�
       앞으로 equion의 새 기능은 이 낱말 안에서 — Lectern은 낱말을 늘릴 때만 고친다
 - [x] 설명서와 AI 도구 안내도 equion이 (2026-12-21, equion 0.11.1 · Lectern 0.135.0 — D75) — 화면 설명 열 쪽(`docs/lectern/`)과 화면 중심의 따라하기를
       함께 설치해 Lectern 사용설명서 8장 'Equion'·예제 가이드에 끼우고, 등록의 스킬 폴더를 Lectern 설정 › AI 도구가 맞춘다. 스킬은 짧은 길잡이(표로 새 판 바꾸기)
+- [x] 객체 중심 1단계 — equion (2026-12-22, equion 0.12.0 — D76) — 할 수 있는 일 표(`verbs`), 요청 `objects`·`verbs`·`line`·`complete`·`history`·화면 `object`, 빠른 실행 줄(제안·흐린 글자·설명 줄·기록·동작 설명서),
+      그룹 객체(형식 판 2), 파일 동작 아홉(seas·disagg·wald·omitted·redundant·eqview·system·fcsteval·group), 시나리오의 경로
+- [ ] 객체 중심 2단계 — Lectern (넘길 글 `docs/LECTERN_OBJECTS.md`) — 객체 목록·여럿 고르기·오른쪽 메뉴·객체 화면·메인 화면 맨 아래의 긴 명령 줄(흐린 글자·제안 목록·설명 줄·기록 창), 낱말 다섯
+- [ ] 객체 중심 3단계 — equion 만 — 할 일을 늘리고(표에 한 줄씩) 객체 화면의 보기를 다듬는다
 
 ## 하지 않기로 한 것
 

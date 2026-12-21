@@ -39,7 +39,7 @@ from ..data.periods import (PERIODS_PER_YEAR, format_period, infer_freq_code, no
                             period_starts, to_period)
 from ..worktable.worktable import WorkTable
 from ..worktable._serial import _jsonable, _read_json, _write_json
-from .objects import EquationObject, GraphObject, ModelObject, ScenarioObject, TableObject, TextObject
+from .objects import EquationObject, GraphObject, GroupObject, ModelObject, ScenarioObject, TableObject, TextObject
 from .sysobj import SystemObject
 from .varobj import VARObject, VECMObject
 from .output import TableOutput, say, spool
@@ -1205,6 +1205,8 @@ class Workfile:
             wf._register(TableObject(wf, d["name"], fr, title=d.get("title")))
         elif t == "text":
             wf._register(TextObject(wf, d["name"], d.get("md") or ""))
+        elif t == "group":
+            wf._register(GroupObject(wf, d["name"], d.get("members") or []))
 
     def _replace_object(self, obj):
         old = self._objects.pop(obj.name.lower(), None)
@@ -1363,6 +1365,47 @@ class Workfile:
         self._objects.pop(name.lower(), None)
         return self._register(g)
 
+    def group(self, name: str, *members) -> GroupObject:
+        """그룹 객체 — 시리즈·식 여럿에 붙인 이름(D76). 구성원을 주면 그것으로 정하고(있으면 바꾼다), 주지 않으면 있는 그룹을 돌려준다.
+
+        구성원은 시리즈 이름이나 식(`dlog(Y)`)이고, 목록 하나로 줘도 된다. 값은 갖지 않는다 — 시리즈가 바뀌면 따라간다.
+
+        오류
+            ValueError: 계산할 수 없는 구성원, 같은 구성원이 두 번, 그 이름이 시리즈이거나 다른 종류의 객체, 없는 그룹을 구성원 없이
+
+        예
+            >>> wf = eqn.datasets.load("toy_q")
+            >>> wf.group("g_dem", "CN", "I", "dlog(Y)").members
+            ['CN', 'I', 'dlog(Y)']
+            >>> wf.obj("g_dem").kind
+            'group'
+        """
+        items = []
+        for m in members:
+            items += [str(x) for x in m] if isinstance(m, (list, tuple)) else [str(m)]
+        items = [x.strip() for x in items if str(x).strip()]
+        low = name.lower()
+        if not items:
+            if low in self._objects and isinstance(self._objects[low], GroupObject):
+                return self._objects[low]
+            raise ValueError(f"그룹 '{name}'이(가) 없습니다 — 만들려면 구성원을 주세요: wf.group('{name}', 'Y', 'CN')")
+        seen = set()
+        for x in items:
+            key = x.replace(" ", "").lower()
+            if key in seen:
+                raise ValueError(f"그룹 구성원이 두 번 나옵니다: {x}")
+            seen.add(key)
+            try:
+                self._eval_series(x)
+            except Exception as e:  # noqa: BLE001 — 없는 시리즈·틀린 식
+                raise ValueError(f"그룹 구성원 {x!r}을(를) 계산할 수 없습니다: {e}") from None
+        old = self._objects.get(low)
+        if old is not None and not isinstance(old, GroupObject):
+            raise ValueError(f"'{name}'은(는) {old.kind} 객체입니다.")
+        g = GroupObject(self, name, items)
+        self._objects.pop(low, None)
+        return self._register(g)
+
     def table(self, name: str, data, title: str = None) -> TableObject:
         """표 객체(DataFrame·출력 객체·방정식 등)."""
         t = TableObject(self, name, data, title=title)
@@ -1458,6 +1501,8 @@ class Workfile:
                              "frame": json.loads(o.frame.to_json(orient="split", date_format="iso"))})
             elif isinstance(o, TextObject):
                 objs.append({"type": "text", "name": o.name, "md": o.md})
+            elif isinstance(o, GroupObject):
+                objs.append({"type": "group", "name": o.name, "members": list(o.members)})
         return objs, resid
 
     def save(self, path: str = None, force: bool = False) -> str:

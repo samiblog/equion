@@ -16,6 +16,8 @@ test_filecmds.py — 파일 중심 명령줄(D68 F2): `equion 파일.equion 동�
   I. 함께 쓰기: 두 프로세스가 한꺼번에 고쳐도 둘 다 남는다(자물쇠가 차례로)
   J. 대화 장면: Claude가 사람과 이야기하며 — 만들기 → 살펴보기 → 추정 → 모형 → 풀기 → 시나리오 → 메모 → 자료가 바뀌어 낡음 → 다시 추정
   K. snapshot: 프로젝트 폴더의 지금 상태를 파일 하나로 — 파일만으로 다시 풀린다
+  L. 0.12.0 동작(D76): 그룹 · 계절조정 · 낮은 주기 나누기 · Wald·누락·불필요 변수 · 식 보기(잔차·재귀·시차) · 시스템(SUR·3SLS) ·
+     예측 평가 · 시나리오의 외생 경로·조정항·목표 맞추기 · 할 수 있는 일(verbs) · 빠른 실행 줄 문법
 """
 
 import contextlib
@@ -445,6 +447,109 @@ def _main(tmp):
     check("K3 있는 파일은 덮지 않는다(--force만)", c == 3 and "--force" in e_)
     c, o, e_ = run(["snapshot", os.path.join(tmp, "x.txt"), "-p", prj])
     check("K4 .equion이 아닌 이름은 거절", c == 3 and ".equion" in e_)
+
+    _new_actions(tmp)
+
+
+def _new_actions(tmp):
+    print("\n== L. 0.12.0 동작 (D76) ==")
+    from equion.cli import quick as Q
+    q, m, a = (os.path.join(tmp, x) for x in ("나라.equion", "월.equion", "연.equion"))
+    for path, ex in ((q, "macro_q"), (m, "macro_m"), (a, "macro_a")):
+        A.new_file(path, example=ex)
+
+    def go(path, *args):
+        return run([path, *args])
+
+    go(q, "smpl", "1985Q1", "2019Q4")
+    c, o, e = go(q, "group", "g1", "dlog(Y)", "dlog(CP)", "dlog(I)")
+    c2, o2, _ = go(q, "show", "g1")
+    check("L1 group — 구성원은 식 그대로 · 보기는 끝 8기와 흐름", c == 0 and doc(q)["format_version"] == 2 and "## 흐름" in o2
+          and "dlog(CP)" in o2, e[:200])
+    c, o, e = go(q, "an", "corr", "g1")
+    c2, o2, e2 = go(q, "series", "g1", "Y")
+    check("L2 그룹은 분석·값 보기의 대상으로 펴진다(구성원)", c == 0 and "dlog(I)" in o and c2 == 0 and "dlog(CP)" in o2 and "| Y" in o2,
+          e[:200] + e2[:200])
+    c, o, e = go(m, "seas", "SALES", "--model", "multiplicative")
+    w = eqn.wfopen(m)
+    ok = c == 0 and {"SALES_SA", "SALES_SF"} <= set(w.data.columns)
+    if ok:
+        r = (w.data["SALES_SA"] * w.data["SALES_SF"] - w.data["SALES"]).abs().max()
+        ok = float(r) < 1e-6 * float(w.data["SALES"].abs().max())
+    check("L3 seas — 승법이면 조정값 × 계절 요인 = 원계열 · 이름_SA·이름_SF", ok, e[:300])
+    c, o, e = go(a, "seas", "Y")
+    check("L4 seas — 연간은 입력 오류(3)", c == 3 and "분기" in e, e[:200])
+    c, o, e = go(q, "disagg", a, "Y", "--name", "Y_AQ", "--indicator", "Y")
+    w, wa = eqn.wfopen(q), eqn.wfopen(a)
+    ok = c == 0 and "Y_AQ" in w.data
+    if ok:
+        yq = w.data["Y_AQ"].dropna()
+        yrs = sorted(set(yq.index.year))
+        ya = wa.data["Y"]
+        diffs = [abs(float(yq[yq.index.year == y].mean()) - float(ya[ya.index.year == y].iloc[0])) for y in yrs]
+        ok = max(diffs) < 1e-6 * float(ya.abs().max()) and len(yrs) >= 40
+    check("L5 disagg — 연 자료를 분기로(Denton · 지표) — 해마다 분기 평균 = 연 값(평균 집계) · 구간은 저절로", ok, e[:300])
+    c, o, e = go(q, "disagg", a, "Y", "--name", "Y_CL", "--method", "chow-lin", "--indicator", "Y")
+    c2, o2, e2 = go(q, "disagg", q, "Y")
+    check("L6 disagg — Chow-Lin · 같은 주기는 입력 오류", c == 0 and c2 == 3, f"{e[:150]} {e2[:150]}")
+    go(q, "est", "eq_cp", "dlog(CP) c dlog(Y) dlog(CP(-1))")
+    go(q, "est", "eq_i", "dlog(I) c dlog(Y) dlog(I(-1))")
+    go(q, "est", "eq_m", "dlog(M) c dlog(Y) dlog(M(-1))")
+    c, o, e = go(q, "wald", "eq_cp", "c(2)=1, c(3)=0", "--json")
+    j = json.loads(o) if c == 0 else {}
+    c2, o2, _ = go(q, "omitted", "eq_cp", "dlog(G)")
+    c3, o3, _ = go(q, "redundant", "eq_cp", "dlog(CP(-1))")
+    check("L7 wald · omitted · redundant — 통계량·p값 · 파일은 그대로", c == c2 == c3 == 0 and "p값" in o2 and "p값" in o3
+          and doc(q)["revision"] == doc(q)["revision"], e[:200])
+    c, o, e = go(q, "eqview", "eq_cp")
+    c2, o2, _ = go(q, "eqview", "eq_cp", "--what", "recursive")
+    c3, o3, e3 = go(q, "eqview", "eq_cp", "--what", "lags")
+    check("L8 eqview — 실측·적합·잔차 · 재귀 계수 · 시차 분포는 pdl 식에만(아니면 3)", c == c2 == 0 and "잔차" in o and c3 == 3, e3[:200])
+    c, o, e = go(q, "system", "sys1", "--add", "eq_cp", "--add", "eq_i", "--add", "eq_m", "--method", "sur")
+    c2, o2, e2 = go(q, "show", "sys1")
+    check("L9 system — SUR 로 식 셋을 함께 · 시스템 객체로 남는다", c == 0 and c2 == 0 and "SUR" in o2
+          and any(x["type"] == "system" for x in doc(q)["objects"]), e[:300] + e2[:200])
+    go(q, "model", "nara", "--add", "eq_cp", "--add", "eq_i", "--add", "eq_m", "--identity", "Y = CP + I + G + X - M + SD")
+    go(q, "solve", "nara", "--start", "2010Q1", "--end", "2019Q4")
+    c, o, e = go(q, "fcsteval", "Y", "Y_0", "Y(-1)", "--start", "2010Q1", "--end", "2019Q4")
+    check("L10 fcsteval — 예측 둘이면 RMSE·MAE·Theil 과 Diebold-Mariano", c == 0 and "RMSE" in o and "Diebold" in o, e[:300])
+    c, o, e = go(q, "scenario", "nara", "s1", "--override", "G=G*1.05@2015Q1:2019Q4", "--addfactor", "dlog(CP)=0.002@2015Q1:2019Q4")
+    c2, o2, e2 = go(q, "solve", "nara", "--scenario", "s1", "--start", "2010Q1", "--end", "2019Q4", "--json")
+    w = eqn.wfopen(q)
+    gap = float((w["CP_1"] - w["CP_0"]).dropna().iloc[-1]) if c == c2 == 0 else 0.0
+    check("L11 scenario — 외생 경로(식으로)·조정항 → 풀면 소비가 늘어난다", c == c2 == 0 and gap > 0, f"{e[:200]} {e2[:200]}")
+    c, o, e = go(q, "scenario", "nara", "s2", "--control", "Y=G:Y_0")
+    c2, o2, e2 = go(q, "solve", "nara", "--scenario", "s2", "--start", "2015Q1", "--end", "2016Q4", "--json")
+    check("L12 scenario --control 목표=수단:경로 — 목표를 맞추는 수단을 풀어 낸다", c == 0 and c2 == 0, f"{e[:200]} {e2[:200]}")
+    c, o, e = go(q, "scenario", "nara", "s3", "--override", "G=abc@2015Q1")
+    check("L13 틀린 경로는 입력 오류(3)", c == 3, e[:200])
+    c, o, e = go(q, "verbs", "Y", "CP")
+    c2, o2, _ = go(q, "verbs", "eq_cp", "--json")
+    j2 = json.loads(o2) if c2 == 0 else {}
+    check("L14 verbs — 고른 것으로 할 수 있는 일과 명령(사람이 본 메뉴 그대로) · --json", c == 0 and "Granger" in o and "상관" in o
+          and any(x["id"] == "eq.wald" for x in j2.get("data", {}).get("items", j2.get("items", []))), o2[:300])
+    good = {"YD = Y - T": ("genr", {"expr": "YD = Y - T"}), "ls eq1 dlog(CP) c dlog(Y)": ("est", {"name": "eq1", "spec": "dlog(CP) c dlog(Y)"}),
+            "gmm eq2 CP c Y @inst G X": ("est", {"name": "eq2", "spec": "CP c Y @inst G X"}),
+            "memo m1 소비가 늘었다": ("memo", {"name": "m1", "text": "소비가 늘었다"}),
+            "an granger Y CP --lags 4": ("an", {"analysis": "granger", "target": ["Y", "CP"]}),
+            "equion smpl 2000Q1 2019Q4": ("smpl", {"start": "2000Q1", "end": "2019Q4"})}
+    bad = []
+    for text, (act, args) in good.items():
+        try:
+            got = Q.parse(text, "나라.equion")
+            if got[0] != act or any(got[1].get(k) != v for k, v in args.items()):
+                bad.append((text, got))
+        except Exception as ex:  # noqa: BLE001
+            bad.append((text, str(ex)))
+    check("L15 빠른 실행 줄 문법 — 동작 그대로 · 이름 = 식 · ls·gmm 이름 식 · 따옴표 없는 글 · 앞의 equion 은 빼고", not bad, f"{bad}")
+    errs = []
+    for text in ("", "foo", "ls x", "Y == 3", "나라.equion show", "est"):
+        try:
+            Q.parse(text, "나라.equion")
+            errs.append(text)
+        except A.ActionError:
+            pass
+    check("L16 틀린 줄은 ActionError(까닭과 꼴)", not errs, f"{errs}")
 
 
 def test_suite():

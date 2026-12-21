@@ -5,6 +5,7 @@
 - 설치 폴더는 임시 폴더, Lectern 설정 폴더도 임시 폴더(`LECTERN_CONFIG_DIR` — 설치 파일이 띄우는 등록 명령이 물려받는다)라
   이 PC 의 Lectern 등록은 건드리지 않는다.
 - PATH 넣기도 시험한다: 사용자 PATH(HKCU\\Environment)를 먼저 적어 두고, 제거한 뒤 처음과 같은지 보고, 다르면 처음 값으로 되돌린다.
+- 앱 ID 가 같아 Windows '설치된 앱'의 제거 항목이 이 PC 에 깔린 equion 의 것과 겹친다: 먼저 적어 두고 끝나면 되돌린다.
 - 설치한 equion 은 저장소·가상환경 없이(격리 모드) 돈다 — 새 파일·추정·검사·작업 프로세스(Lectern 이 띄우는 그대로).
 """
 from __future__ import annotations
@@ -49,6 +50,36 @@ def set_user_path(value: str | None, kind: int | None) -> None:
             winreg.SetValueEx(k, "Path", 0, kind or winreg.REG_EXPAND_SZ, value)
 
 
+def uninstall_key() -> str:
+    """제거 항목의 자리 — equion.iss 의 AppId 에 Inno Setup 이 붙이는 꼬리(_is1)."""
+    line = next(x for x in (HERE / "equion.iss").read_text(encoding="utf-8-sig").splitlines() if x.startswith("AppId="))
+    return "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + line[len("AppId="):].strip().replace("{{", "{") + "_is1"
+
+
+def read_key(path: str) -> list | None:
+    """레지스트리 키(HKCU)의 값들 [(이름, 값, 종류)] — 키가 없으면 None."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, path) as k:
+            return [winreg.EnumValue(k, i) for i in range(winreg.QueryInfoKey(k)[1])]
+    except FileNotFoundError:
+        return None
+
+
+def restore_key(path: str, values: list | None) -> bool:
+    """키를 적어 둔 값으로 — 처음과 달랐으면 True. 처음에 없던 키는 지운다."""
+    if read_key(path) == values:
+        return False
+    try:
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, path)
+    except FileNotFoundError:
+        pass
+    if values is not None:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, path) as k:
+            for name, value, kind in values:
+                winreg.SetValueEx(k, name, 0, kind, value)
+    return True
+
+
 def clean_env(**extra) -> dict:
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PYTHON", "VIRTUAL_ENV", "UV_"))}
     env.update(extra)
@@ -69,6 +100,8 @@ def main() -> int:
         return 3
     print(f"설치 파일: {setup} ({setup.stat().st_size / 1024 / 1024:.0f}MB)")
     path0, kind0 = user_path()
+    ukey = uninstall_key()
+    uninst0 = read_key(ukey)
     with tempfile.TemporaryDirectory(prefix="equion-smoke-") as tmp:
         tmp = Path(tmp)
         app, cfg, work = tmp / "설치 폴더", tmp / "lectern-config", tmp / "작업"
@@ -140,6 +173,8 @@ def main() -> int:
             if p != path0:
                 set_user_path(path0, kind0)
                 print("  (사용자 PATH 를 설치 전 값으로 되돌렸습니다)")
+            if restore_key(ukey, uninst0):
+                print("  (이 PC 에 깔린 equion 의 제거 항목을 되돌렸습니다)")
     print(f"\n{len(PASS)}/{len(PASS) + len(FAIL)} 통과")
     if FAIL:
         print("실패:", FAIL)

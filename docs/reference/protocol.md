@@ -28,13 +28,13 @@ equion serve --stdio 폴더 [--who lectern]
 - **끝내기**: 표준 입력을 닫거나 `{"op": "bye"}` 를 보내면 종료 코드 0 으로 끝난다.
 - **취소**: 프로세스를 끝낸다. 파일은 임시 파일에 쓴 뒤 바꿔 끼우므로 반쯤 쓴 채 남지 않는다. 다음 요청 때 다시 띄우면 된다.
 
-## 3. 요청 열한 가지
+## 3. 요청 열여섯 가지
 
 표 1. 요청과 하는 일
 
 | 요청 | 받는 것 | 돌려주는 것 | 파일을 고치나 |
 |---|---|---|---|
-| hello | protocol, client, client_version, ui(판 2) | equion 판, 정한 규약 판, 맞는지, 받는 요청(ops), 판 2 면 쓸 낱말(ui)과 요청 글(prompts) | 아니오 |
+| hello | protocol, client, client_version, ui(판 2) | equion 판, 정한 규약 판, 맞는지, 받는 요청(ops), 판 2 면 쓸 낱말(ui)과 요청 글(prompts), 빠른 실행 줄의 안내 글(quick — 0.12.0) | 아니오 |
 | list | folder | 폴더 안의 .equion 파일(하위까지) — 경로·이름·크기·고친 때·고친 차례·제목 | 아니오 |
 | outline | path | 파일 개요 — 주기·기간·표본·시리즈·객체(낡음·시나리오)·낡은 결과·최근에 한 일, 판 2 면 객체의 icon 과 머리 한 줄(head) | 아니오 |
 | catalog | 없음 | 동작 목록과 폼 모양 — 동작마다 이름·이름표·묶음·인자·선택지·도움말·예, 분석 목록 | 아니오 |
@@ -43,8 +43,13 @@ equion serve --stdio 폴더 [--who lectern]
 | new | path, example 또는 data, freq, start, end, title | 새 .equion 파일의 결과와 개요 | 새 파일 하나 |
 | check | path | 형식 검사와 낡은 결과 | 아니오 |
 | docs | 없음 | 함께 설치된 사람용 문서 — 문서마다 file · title · group · text(md). group 은 chapter(Lectern 사용설명서의 Equion 장) · guide(따라하기) · manual(사용설명서) (0.10.1, group 은 0.11.1) | 아니오 |
-| screen | name, context | 화면 하나의 블록들 — 지금은 시작 화면(start) 하나 (판 2, 0.11.0) | 아니오 |
+| screen | name, context | 화면 하나의 블록들 — 시작 화면(start), 객체 화면(object — 0.12.0) (판 2, 0.11.0) | 아니오 |
 | form | action, path, values, changed, context | 동작 하나의 폼 — 칸·값·오류·미리보기·만들 수 있는지·단추 글 (판 2, 0.11.0) | 아니오 |
+| objects | path | 사이드바의 객체 목록 — 묶음마다 이름·종류·아이콘·한 줄 설명·낡음·접어 둘지 (0.12.0) | 아니오 |
+| verbs | path, names | 고른 이름들로 할 수 있는 일 — 오른쪽 메뉴의 항목(이름표·갈래·도움말·명령 줄·누르면 할 명령) (0.12.0) | 아니오 |
+| line | path, text, dry, charts, revision | 빠른 실행 줄 한 줄을 동작 하나로 읽어 run 처럼 한다. dry 면 읽은 명령만, `?` 면 칠 수 있는 꼴, `? 동작` 이면 그 동작의 설명서 (0.12.0) | 동작에 따라 |
+| complete | path, text, cursor, history | 명령 줄의 제안 — 지금 치는 낱말에 맞는 이름들, 흐린 글자와 받으면 바꿀 곳, 지금 칠 것의 설명 (0.12.0) | 아니오 |
+| history | path, limit | 이 파일의 한 일로 된 명령 기록 — 명령 · 누가 · 언제 · 결과 한 줄, 새것 먼저 (0.12.0) | 아니오 |
 
 - **run 의 동작**은 명령줄의 파일 동작과 같은 등록 하나에서 온다. 그래서 `equion 파일.equion 동작` 으로 칠 수 있는 것만 받고, 응답의 `command` 를 터미널에 그대로 치면 같은 일을 한다.
 - **run 의 values**(판 2): 폼의 값을 그대로 보내면 equion 이 인자로 바꾼다. 꼭 적을 칸이 비면 `input` 으로 어느 칸인지 알린다. path 없이 보내면 프로젝트 동작(지금은 새 파일 `new`)이다.
@@ -62,9 +67,9 @@ equion serve --stdio 폴더 [--who lectern]
 |---|---|
 | blocks | md · form · list · buttons |
 | fields | text · textarea · number · check · select · cards · buttons · project-file · project-folder · period |
-| commands | open · form · run · view · docs · ask |
-| features | suggest · suffix · more · sections · preview · live · notice |
-| icons | equation · model · note · chart · table · other |
+| commands | open · form · run · view · docs · ask · object |
+| features | suggest · suffix · more · sections · preview · live · notice · objects · multi · verbs · object-screen · quickline |
+| icons | equation · model · note · chart · table · other · series · group · scenario |
 
 - **블록**: `md` 는 Lectern 문서 조각, `form` 은 그 자리에 동작의 폼(form 요청으로 받는다), `list` 는 누르면 명령을 하는 줄들(비었을 때의 글 `empty`), `buttons` 는 단추들(`primary` 하나를 두드러지게, 아래 `note`).
 - **칸**: 모든 칸은 `name`·`label`·`kind`·`value` 를 갖고, 필요하면 `required`·`help`·`placeholder`·`choices`(value·label·desc)·`section`(절 이름)·`more`(더 보기에 접기)·`suffix`(칸 옆에 고정할 글)·`suggest`(이름 후보)·`accept`(project-file 의 확장자)·`empty`(고를 파일이 없을 때의 안내)·`error` 를 붙인다.
@@ -91,9 +96,33 @@ equion serve --stdio 폴더 [--who lectern]
 - **알림(notice)**: 새 파일을 만든 run 의 응답에 `{"text", "label", "do"}` — 예제로 만들면 '따라하기 1 열기'.
 - **대체 낱말**: 화면이 알리지 않은 낱말은 쓰지 않는다. cards·buttons 는 select 로, project-file·project-folder·period 는 text 로 바꿔 보내고, 모르는 블록은 md 로 보낸다. 낱말을 알리지 않은 화면에는 기본 낱말(md·form, text·textarea·number·check·select, open·form·run)만 쓴다.
 
+### 4.1 객체 중심 (0.12.0)
+
+사이드바에서 시리즈·그룹·식·모형을 고르고, 오른쪽 메뉴나 객체 화면에서 그것으로 할 일을 고르는 화면이다. 무엇을 고를 수 있고 고른 것으로 무엇을 할 수 있는지는 모두 equion 이 준다. 화면은 목록·여럿 고르기·메뉴·화면을 그리기만 한다. 낱말 다섯이 이 흐름을 맡는다.
+
+표 3. 객체 중심의 낱말
+
+| 낱말 | 화면이 할 일 | 쓰는 요청 |
+|---|---|---|
+| objects | 파일을 펼치면 묶음별 객체 목록(접힌 묶음은 접어서, 위에 찾기 칸) | objects |
+| multi | 한 파일 안에서 Ctrl·Shift 로 여럿 고르기 | — |
+| verbs | 고른 것 위에서 오른쪽 단추를 누르면 메뉴(갈래 '보기'·'할 일'로 나눠) | verbs |
+| object-screen | 고른 것을 누르면 메인에 객체 화면 | screen(name object) |
+| quickline | 파일을 연 Equion 메인 화면 맨 아래에 화면 너비의 명령 줄 — 대상은 그 화면의 파일, 위에 미리보기 · 설명 줄, 흐린 글자와 제안 목록, ↑·↓ 와 기록 창 | line · complete · history |
+
+- **objects 의 응답**: `{"path", "title", "revision", "head", "select", "sections": [{"kind", "label", "count", "folded", "items": [{"name", "label"?, "kind", "icon", "info", "stale"?}]}]}`. 묶음은 시리즈 · 풀이 결과 · 그룹 · 식 · 시스템 · VAR · VECM · 모형 · 시나리오 · 그래프 · 표 · 메모 차례다. 풀이 결과와 30개가 넘는 시리즈는 접어 둔다(`folded`). 시나리오의 이름은 `모형:시나리오` 꼴이고, 보일 글은 `label` 이다.
+- **verbs 의 응답**: `{"names", "kinds", "items": [{"id", "label", "group", "tip", "command", "changes", "form", "default", "do"}], "message"}`. `do` 는 판 2 의 명령(`{"form": 동작, "values": …}` 이나 `{"run": 동작, "values": …}`)이다. `form` 이 참이면 폼을 열어 선택지를 고르게 하고, 거짓이면 바로 한다. 같은 종류끼리 고르지 않아 할 일이 없으면 `items` 는 비고 `message` 에 까닭이 있다. 시리즈와 그룹은 함께 고를 수 있다(그룹은 구성원으로 센다).
+- **객체 화면**: `screen` 에 `{"name": "object", "context": {"path": …, "names": […]}}`. 블록은 머리(md) · '보기' 단추 · '할 일' 단추 · 첫 보기(`id` 가 `view` 인 md) 차례다. 단추에 `"into": "view"` 가 있으면 run 의 결과 md 를 그 자리에 바꿔 넣는다. 없으면(폼을 여는 것·파일을 고치는 것) 보통의 run·form 처럼 한다. names 가 비면 파일 전체의 화면이다.
+- **line**: 친 글은 `equion 파일.equion` 뒤에 칠 명령 그대로다. 줄이기는 셋뿐이다 — `이름 = 식`(genr), `ls·tsls·nls·gmm·liml·wls 이름 식`(est — 이름을 빼면 `eq_목표변수`), 따옴표 없이 친 마지막 식·글. 응답은 run 과 같고 `line` 에 친 글이 붙는다. `dry` 면 `{"action", "command", "changes", "label"}` 만, `?` 면 `{"help": true, "md"}` 다. 틀린 줄은 `input` 으로 까닭과 꼴을 알린다. hello 의 `quick.placeholder` 를 입력 칸의 안내 글로 쓴다. `? est` · `est ?` · `help granger` 는 동작 · 분석 하나의 설명서(`{"help": true, "topic", "md"}` — 꼴 · 자리 · 선택지 표 · 예)다.
+- **complete 의 응답**: `{"text", "cursor", "state", "items": [{"label", "insert", "kind", "detail"}], "token": {"from", "to", "text"}, "ghost", "accept": {"from", "to", "text"}, "ghost_from"?, "hint"}`. `items` 는 지금 치는 낱말(`token`)에 맞는 것 — 첫 낱말이면 동작 · 줄이기 · 시리즈, 식 안이면 시리즈 · 그룹 · 함수(`dlog(` · `@pc(` …), 자리마다 그 종류(wald 는 식, solve 는 모형, `--scenario` 는 그 모형의 시나리오, 경로는 폴더 안의 자료 파일), `--` 뒤면 그 동작의 선택지, 고를 값이 있는 선택지 뒤면 그 값, 기간 자리면 자료 · 표본의 처음과 끝(해를 치면 그 해의 분기 · 달). 빈 줄이면 기록(`kind` history). `ghost` 는 커서 뒤에 흐리게 이을 글이고 받으면 `accept` 의 범위를 그 글로 바꾼다 — 앞서 친 줄(화면이 보낸 `history` 먼저, 그다음 파일의 한 일)이 지금 글로 시작하면 그 줄의 나머지(`ghost_from` 이 history), 아니면 첫 제안의 나머지다. `hint` 는 `{"action", "label", "help", "usage", "parts": [{"text", "kind", "current"}], "now": {"name", "help"}, "example", "changes"}` — 지금 동작의 꼴과 지금 칠 칸, 모르는 명령이면 `{"error"}`. 파일이 그대로면 다시 읽지 않으므로 칠 때마다 불러도 된다.
+- **history 의 응답**: `{"path", "items": [{"cmd", "who", "at", "summary"}]}` — 보기만 한 명령(show · an)은 파일에 남지 않으므로 화면이 따로 기억한다(complete 의 `history`).
+- **요청 글 objects**: 고른 것을 'Claude 에게 맡기기' 할 때 — `{path}` · `{names}`(띄어 쓴 이름들). Claude 는 `equion 파일 verbs 이름…` 으로 같은 메뉴를 명령과 함께 본다.
+
+이 낱말을 모르는 화면(Lectern 0.136 까지)은 새 요청을 쓰지 않으므로 그대로다. 객체 화면의 단추는 buttons 를 모르면 md 로 간다.
+
 ## 5. 오류의 종류
 
-표 3. 오류의 kind
+표 4. 오류의 kind
 
 | kind | 뜻 | 화면이 할 일 |
 |---|---|---|
@@ -106,7 +135,7 @@ equion serve --stdio 폴더 [--who lectern]
 ## 6. 지키는 것
 
 - **폴더 안만**: 경로는 글자로 먼저 본 뒤(드라이브 글자·`\\서버` 경로·`..`·숨김 이름은 바로 거절) 실제 경로로 다시 본다. 링크·정션으로 폴더 밖을 가리켜도 거절한다. Windows 의 숨김·시스템 속성이 붙은 경로도 받지 않는다. 폼의 경로 칸과 문맥(context 의 folder)도 같다.
-- **등록된 것만**: 요청은 위 열한 가지와 bye 뿐이고, run 은 등록된 동작만 받는다. 식은 방정식 파서의 허용 목록을 통과해야 계산된다.
+- **등록된 것만**: 요청은 위 열여섯 가지와 bye 뿐이고, run 과 line 은 등록된 동작만 받는다. 식은 방정식 파서의 허용 목록을 통과해야 계산된다. 빠른 실행 줄은 equion 의 명령만 읽는다 — 다른 프로그램의 명령 문법은 받지 않는다.
 - **Python 을 돌리지 않는다**: 스크립트의 Python 단계와 노트의 Python 블록은 건너뛴다(EQUION_NO_PYTHON). 그런 일은 터미널에서 한다.
 - **바깥에 요청하지 않는다**: 인터넷에 닿는 동작이 없다.
 - **함께 쓰기**: 고치는 동작은 파일의 자물쇠 안에서 읽고, 고치고, 한 일을 적고, 쓴다. 터미널의 명령과 한꺼번에 고쳐도 둘 다 남는다.
@@ -122,12 +151,13 @@ equion serve --stdio 폴더 [--who lectern]
 규약 판은 요청·응답의 꼴이 바뀔 때만 올린다. 동작과 분석이 늘어나는 것은 catalog 와 form 으로, 새 흐름은 screen 과 form 의 화면 자료로 전해진다. 그래서 equion 에 새 기능을 더할 때는 위 화면 낱말 안에서 만든다. 낱말이 모자랄 때만 Lectern 에 낱말을 더하고(그 판의 결정 기록에), 옛 화면에는 대체 낱말을 보낸다.
 요청이 하나 늘어날 때(0.10.1 의 docs)는 판을 그대로 두고 hello 의 `ops` 로 알린다. 화면은 `ops` 에 있는 요청만 쓰고, 없으면(옛 equion) 그 기능을 감춘다.
 응답에 칸이 하나 느는 것(0.11.1 의 docs 의 `group`)도 판을 그대로 둔다 — 그 칸을 모르는 화면은 건너뛰고, 칸이 없는 옛 equion 이면 화면이 그 기능을 감춘다.
+0.12.0 의 객체 중심(objects · verbs · line · complete · history, 화면 object)도 같다. 판은 2 그대로이고, 화면은 hello 의 `ops` 에 그 요청이 있고 자기가 그 낱말을 알 때만 쓴다.
 
 ## 8. 등록 파일
 
 `equion lectern install` 은 Lectern 설정 폴더의 `addons\equion.json` 하나를 쓴다. Lectern 은 읽기만 한다.
 
-표 4. 등록 파일의 칸
+표 5. 등록 파일의 칸
 
 | 칸 | 뜻 |
 |---|---|

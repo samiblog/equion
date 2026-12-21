@@ -1,6 +1,6 @@
 # Equion API 참조
 
-Equion 0.11.1의 공개 API — `docs/make_api.py`가 코드의 서명과 docstring에서 만든다(손으로 고치지 말 것). 배우는 순서는 [시작하기](../start/first-model.md)와 [튜토리얼](../tutorial/README.md), 방정식 문법은 [방정식 문법](../explain/equations.md). 예제의 `eqn`·`np`·`pd`는 `import equion as eqn`·`numpy`·`pandas`다.
+Equion 0.12.0의 공개 API — `docs/make_api.py`가 코드의 서명과 docstring에서 만든다(손으로 고치지 말 것). 배우는 순서는 [시작하기](../start/first-model.md)와 [튜토리얼](../tutorial/README.md), 방정식 문법은 [방정식 문법](../explain/equations.md). 예제의 `eqn`·`np`·`pd`는 `import equion as eqn`·`numpy`·`pandas`다.
 
 *English: generated reference of the public API (signatures and docstrings, in Korean). See [README.en.md](../../README.en.md) and [docs/en](../en/README.md).*
 
@@ -415,6 +415,7 @@ wf = eqn.datasets.klein("TableF10-3.csv")
 | [`vecm`](#workfilevecm) | `(name, series, lags_diff=1, rank=1, deterministic='ci')` | VECM(Johansen 최우)을 추정한 객체를 만든다(추정이 실패하면 이전 객체를 그대로 둔다). |
 | [`model`](#workfilemodel) | `(name)` | 모델 객체(없으면 만든다) — 이어서 .merge(추정식) · .append(항등식) · .solve(). |
 | `graph` | `(name, series, kind='line', title=None, start=None, end=None)` | 그래프 객체. series: 이름 목록 또는 공백 구분 문자열(와일드카드 가능). |
+| [`group`](#workfilegroup) | `(name, *members)` | 그룹 객체 — 시리즈·식 여럿에 붙인 이름(D76). 구성원을 주면 그것으로 정하고(있으면 바꾼다), 주지 않으면 있는 그룹을 돌려준다. |
 | `table` | `(name, data, title=None)` | 표 객체(DataFrame·출력 객체·방정식 등). |
 | [`text`](#workfiletext) | `(name, md=None)` | 메모 객체 — Markdown 글 하나(분석의 설명·판단·할 일). 워크파일과 함께 저장된다. |
 | [`objects`](#workfileobjects) | `()` | 워크파일 객체 목록 표(종류·이름·요약, 시리즈 수 포함). |
@@ -1143,6 +1144,29 @@ eq = wf.equation("eq_i").ls("I c Y(-1) R")
 m = wf.model("toy").merge(eq, "CN c Y CN(-1)").append("Y = CN + I + G")
 m.endogenous
 # ['CN', 'I', 'Y']
+```
+
+### Workfile.group
+
+`group(name, *members)`
+
+그룹 객체 — 시리즈·식 여럿에 붙인 이름(D76). 구성원을 주면 그것으로 정하고(있으면 바꾼다), 주지 않으면 있는 그룹을 돌려준다.
+
+구성원은 시리즈 이름이나 식(`dlog(Y)`)이고, 목록 하나로 줘도 된다. 값은 갖지 않는다 — 시리즈가 바뀌면 따라간다.  
+
+**오류**
+
+- `ValueError`: 계산할 수 없는 구성원, 같은 구성원이 두 번, 그 이름이 시리즈이거나 다른 종류의 객체, 없는 그룹을 구성원 없이
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+wf.group("g_dem", "CN", "I", "dlog(Y)").members
+# ['CN', 'I', 'dlog(Y)']
+wf.obj("g_dem").kind
+# 'group'
 ```
 
 ### Workfile.text
@@ -6202,5 +6226,5 @@ type(eng).__name__, sorted(eng.get_endogenous_variables())
 | `report` | --help | 보고서 — 결과만 보내기(명령 블록 없이) · 검사 · 새 기록으로 바꾸기 |
 | `script` | --help | 스크립트(.eqs) — 작업 기록으로 초안 · 같은 일을 하는 Python으로 |
 | `guide` | --force --help --install --path --project | Claude(AI)용 모형 작업 안내 · Claude Code 스킬 초안 |
-| `serve` | --help --stdio --who | 작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1) |
+| `serve` | --help --stdio --who | 작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1·2) |
 | `lectern` | --help | Lectern에 등록 — 사이드바에 Equion 탭(install · uninstall · status) |
