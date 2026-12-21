@@ -3,6 +3,12 @@
 Equion의 판별 변경 기록. 새것이 위에 있습니다. 설계 결정은 [`docs/DECISIONS.md`](docs/DECISIONS.md)(D-번호), 검증은
 [`docs/explain/validation.md`](docs/explain/validation.md), 계획은 [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## 다음 판 (아직 내지 않음)
+
+### 문서
+- 명령 줄의 키를 Lectern 0.137(그 저장소의 D255)이 정한 대로 — `/` 로 줄에 가기 · Enter 는 친 줄을 하기 · Ctrl+Space 로 제안 목록 · 줄 안의 F1. Lectern 에서 — 탭과 화면, 사용설명서 5.8절.
+- `installer/lectern_check.py` 가 Lectern 의 새 점검 셋(객체 · 명령 줄 · 사람 시나리오)도 돌린다.
+
 ## 0.12.0 — 2026-12-22
 
 객체 중심과 빠른 실행 줄(D76) — 고른 것으로 할 일을 equion 이 정하고, 같은 표가 메뉴 · 오른쪽 메뉴 · 객체 화면 · Claude 의 명령에 쓰인다.
