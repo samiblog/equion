@@ -1320,3 +1320,21 @@ D41에서 "터미널은 어느 바탕에서나 어둡다"고 정했던 것을 �
   'Claude 에게 맡기기'. 명령줄도 이름을 뺄 수 있다(`equion new --example macro_q` → 나라.equion). 머리 줄이 여러 줄인 엑셀을 화면에서 맞춰 읽는 것은 뒤로 미뤘다.
 - **시험**: test_serve V1~V32(판 2 — 낱말 · 시작 화면 · 새 파일 폼의 갈래 · 만들기 · 파일 동작의 폼 · 값으로 실행 · 모든 화면이 낱말 안 · 낱말을 알리지 않은
   화면에는 기본 낱말만 · 판 1 화면 그대로), test_filecmds B7(이름 없이 `equion new`). Lectern 쪽은 그 저장소의 D252 · scen_134.
+
+## D75. 설명서와 AI 도구 안내도 equion 이 내준다 — Lectern 사용설명서의 Equion 장 · Equion 스킬 (2026-12-21, 사용자 지시 "equion 설치시 equion에 대한 자세한 설명을 lectern 사용설명서 및 사용 가이드에 넣어주세요 … 8과 같은 레벨로 충분하고 자세한 설명" · "lectern은 옵션에서 AI도구 알려주기 기능이 있습니다. 여기에 넣을 수는 없을까요?" → 권고 → "사용설명서와 가이드를 최대한 자세히 작성해주세요. 진행합니다.")
+
+- **까닭**: Lectern 사용설명서의 Equion 설명은 7.9 한 쪽뿐이었고, Claude Code 에게 equion 을 알리는 스킬은 사람이 명령으로 따로 넣어야 했다(설치 파일도 넣지 않고,
+  넣은 뒤에는 equion 을 올려도 옛 판으로 남았다). D74 의 방침(equion 을 고쳐도 Lectern 은 그대로)을 설명과 스킬에도 적용한다.
+- **설명서**: 화면 중심의 설명 열 쪽을 `docs/lectern/` 에 쓰고 함께 설치한다(묶음 `chapter`). 따라하기 네 장은 차례마다 **화면에서**(누를 곳)를 명령 블록 앞에
+  붙인다(묶음 `guide`). 명령줄 사용설명서는 `manual`. 요청 `docs` 와 `eqn.help.docs()` 에 `group` 을 더하고 차례는 chapter → guide → manual.
+  Lectern 0.135 는 등록된 equion 이 있으면 chapter 를 사용설명서 8장 'Equion' 아래에, guide 를 그 장의 '따라하기' 아래와 예제 가이드에 끼운다 — 글은
+  equion 판을 따라 바뀌고 Lectern 은 고치지 않는다. 8장의 첫 쪽(무엇 · 설치 · 등록 · 판)만 Lectern 이 쓴다(equion 이 없어도 보여야 하므로).
+- **스킬**: 등록 파일에 그 equion 의 스킬 폴더(`skill`)를 적는다. Lectern 의 설정 › AI 도구 '… 에 Lectern 알려 주기' 에 '등록된 추가 기능의 스킬' 줄이 생겨
+  이 폴더를 AI 도구의 스킬 폴더와 견주고(없음 · 같음 · 다름) 모두 맞추기로 넣는다 — 쓰는 것은 AI 도구다(Lectern 의 원칙 그대로). equion 을 올려 스킬이
+  바뀌면 Lectern 이 '다름' 으로 알린다. 스킬 자체는 짧은 길잡이로 줄여(판마다 바뀌는 명령 표 · 문법 예를 빼고) 설치된 판의 `equion guide` 를 읽게 한다.
+- **스킬의 표**: 스킬 글에 `<!-- equion:skill 해시 -->`(나머지 글의 sha256 앞 12자)를 단다. `equion guide skill --install` 은 이미 있는 스킬이 equion 이 쓴
+  그대로(표의 해시가 맞거나, 표가 없던 옛 판 다섯의 글 그대로)면 `--force` 없이 새 판으로 바꾸고, 손으로 고친 스킬은 그대로 둔다(3). 파일의 표는 `make_api`
+  (`help.sync`)가 맞추고 `--check` 가 본다.
+- **함께 고친 것**: 파일 동작 `est` 에 `--weights`(주면 wls) — 설명서를 쓰다 wls 를 고르면 가중치를 줄 길이 없어 내부 오류가 나는 것을 찾았다.
+- **시험**: test_guide D3b · D3c(옛 판 스킬을 새 판으로 · 고친 것은 지킴 · 짧은 길잡이) · F1 · F1b · F1c(묶음 · 쪽의 꼴 · 화면에서) · F5, test_serve D6(docs 의 group)
+  · J3b(등록의 skill), test_filecmds(`est --weights` · 오류 둘). Lectern 쪽은 그 저장소의 D253 · scen_135.

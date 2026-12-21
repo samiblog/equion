@@ -719,10 +719,10 @@ def cmd_guide(args) -> int:
         except (KeyError, FileNotFoundError) as e:
             fail(str(e.args[0]) if isinstance(e, KeyError) and e.args else str(e))
             return EXIT_INPUT
-        print("# 함께 설치된 문서\n\n표 1. 문서\n\n| 이름 | 제목 |\n|---|---|")
+        print("# 함께 설치된 문서\n\n표 1. 문서\n\n| 묶음 | 이름 | 제목 |\n|---|---|---|")
         for d in items:
-            print(f"| {d['file'][:-3]} | {d['title']} |")
-        print("\n읽기: `equion guide docs 이름` — Lectern 에서는 Equion 탭의 '설명서'")
+            print(f"| {guide.GROUPS.get(d.get('group'), '')} | {d['file'][:-3]} | {d['title']} |")
+        print("\n읽기: `equion guide docs 이름` — Lectern 에서는 사용설명서(F1)의 'Equion' 장과 Equion 탭의 '설명서'")
         return EXIT_OK
     if args.install:
         if args.topic != "skill":
@@ -1206,8 +1206,12 @@ def _scrub_path(t: str) -> str:
 
 
 def _chosen_encoding() -> bool:
-    """사람이 출력 인코딩을 정했나 — PYTHONIOENCODING의 인코딩(`:오류 처리`만 준 것은 아님) 또는 UTF-8 모드(PYTHONUTF8=1 · -X utf8)."""
-    return bool(os.environ.get("PYTHONIOENCODING", "").split(":", 1)[0].strip()) or bool(sys.flags.utf8_mode)
+    """사람이 출력 인코딩을 정했나 — PYTHONIOENCODING의 인코딩(`:오류 처리`만 준 것은 아님) 또는 UTF-8 모드(PYTHONUTF8=1 · -X utf8).
+
+    Python이 환경 변수를 읽지 않을 때(-I·-E — Windows 설치본의 실행기가 -I로 띄운다)는 PYTHONIOENCODING이 있어도 정하지 않은 것이다:
+    그 값은 스트림에 닿지 않았으니, 정한 것으로 보면 파이프로 나가는 출력이 시스템 코드 페이지(cp949)로 남는다 (0.11.1에서 고침)."""
+    env = "" if sys.flags.ignore_environment else os.environ.get("PYTHONIOENCODING", "")
+    return bool(env.split(":", 1)[0].strip()) or bool(sys.flags.utf8_mode)
 
 
 def _safe_streams():

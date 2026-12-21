@@ -3,6 +3,33 @@
 Equion의 판별 변경 기록. 새것이 위에 있습니다. 설계 결정은 [`docs/DECISIONS.md`](docs/DECISIONS.md)(D-번호), 검증은
 [`docs/explain/validation.md`](docs/explain/validation.md), 계획은 [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## 0.11.1 — 2026-12-21
+
+Lectern 0.135.0(그 저장소의 D253)과 함께 — 설명과 AI 도구 안내도 equion 이 내주고 Lectern 은 끼우기만 한다(D75).
+
+### 새 기능
+- **Lectern 사용설명서의 Equion 장**: 화면 중심의 설명 열 쪽(`docs/lectern/` — 탭과 화면 · 새 파일 · 자료 · 식 추정과 진단 · 모형 · 풀이 · 시나리오 · 전망 ·
+  분석 · 메모 · 한 일 · 함께 쓰기 · Claude 와 함께 · 문서로 보내기와 보고서 · 문제가 생겼을 때)을 함께 설치한다. Lectern 0.135 는 equion 이 등록되어 있으면
+  이 쪽들을 사용설명서(F1)의 8장 'Equion' 아래에, 따라하기를 그 장과 예제 가이드에 끼운다. 쪽마다 '같은 일을 터미널에서'.
+- **따라하기를 화면 중심으로**: 네 장의 차례마다 Equion 탭에서 누를 곳(**화면에서**)을 명령 블록 앞에 — 명령과 출력은 그대로.
+- **설명서의 묶음**: 요청 `docs` 와 `eqn.help.docs()` 의 문서마다 `group`(chapter · guide · manual), 차례는 Lectern 에서 → 따라하기 → 사용설명서.
+  `equion guide docs` 목록에 묶음 열.
+- **스킬을 Lectern 의 AI 도구 설정으로**: 등록 파일에 스킬 폴더(`skill`) — Lectern 0.135 의 설정 › AI 도구에 'Equion 스킬' 줄이 생겨 상태(없음 · 같음 · 다름)를
+  보이고 모두 맞추기로 넣는다(Claude Code · Codex · Antigravity · OpenCode). `equion lectern status` 에 스킬 폴더와 Claude Code 스킬의 상태.
+- **스킬은 짧은 길잡이**: 판마다 바뀌는 명령 표 · 문법 예를 빼고, 설치된 판의 `equion guide` 를 읽게 한다. 스킬 글에 표(`<!-- equion:skill 해시 -->`)를 달아
+  `equion guide skill --install` 은 equion 이 쓴 스킬(옛 판 포함)을 `--force` 없이 새 판으로 바꾸고, 손으로 고친 스킬은 그대로 둔다.
+- **식 추정의 가중치**: 파일 동작 `est --weights 식`(화면의 `--weights` 칸) — 주면 wls(가중 최소제곱). wls 에 가중치가 없거나 다른 추정법에 가중치를 주면
+  까닭을 알린다(전에는 wls 를 고르면 내부 오류).
+
+### 고친 것
+- **설치본의 파이프 출력 인코딩**: Windows 설치본의 실행기는 Python 을 격리 모드(-I)로 띄워 `PYTHONIOENCODING` 을 읽지 않는데, equion 은 그 값이 있으면
+  사람이 인코딩을 정한 것으로 보고 파이프 출력을 시스템 코드 페이지(cp949)로 두었다 — UTF-8 로 읽는 쪽(Claude Code 의 셸 · 등록이 부르는 `guide skill --path`)에서
+  한글이 깨졌다. 격리 모드에서는 정하지 않은 것으로 보고 UTF-8 로 쓴다 (한글 · 공백이 든 설치 경로의 등록에 스킬 자리가 빠지던 것).
+
+### 문서
+- 사용설명서 7절 — Lectern 사용설명서의 Equion 장 · AI 도구의 Equion 스킬. 규약 — docs 의 group, 등록 파일의 칸(8절). Claude 용 안내 — 화면을 물으면
+  `equion guide docs lectern-…` 를 가리킨다.
+
 ## 0.11.0 — 2026-12-21
 
 Lectern 0.134.0(그 저장소의 D252)과 함께 — 그 뒤로는 equion을 올려도 Lectern은 대부분 그대로다.

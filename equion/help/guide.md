@@ -5,6 +5,8 @@
 - **`.equion` 파일 하나** — 사람과 이야기하며 하는 분석의 기본. 자료·식·모형·시나리오·결과·메모·한 일이 JSON 글 파일 하나에 든다.
   명령은 `equion 파일.equion 동작 …`(2절). 사람은 같은 파일을 Lectern의 Equion 탭에서 본다 — 둘이 같은 파일을 함께 고쳐도 꼬이지 않는다.
   사람이 Equion 탭이 안 보인다고 하면 `equion lectern status`로 등록을 보고, 없으면 `equion lectern install`(그 뒤 Lectern을 다시 켠다).
+  사람이 화면에서 어떻게 하는지 물으면 `equion guide docs`의 'Lectern 에서' 쪽(`equion guide docs lectern-04-estimate` 처럼)을 읽고 그 쪽을 가리킨다 —
+  Lectern 사용설명서(F1)의 8장 'Equion' 에도 같은 글이 있다. 따라하기는 `follow-01-quarterly` … `follow-04-with-claude`.
 - **프로젝트 폴더(`equion.toml`)** — 큰 모형의 정기 운영(자료 회차·블록·채택·월간 스크립트). 명령은 `equion est`·`hs`·`sim`·`an` …(3절부터),
   기록은 `work/`. 지금 상태를 파일 하나로 보내려면 `equion snapshot 파일.equion`.
 

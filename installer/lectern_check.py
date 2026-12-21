@@ -19,7 +19,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
-SUITES = ["equion", "scen_131", "scen_132", "scen_133", "scen_134"]   # Lectern 의 Equion 점검 (판 1 화면 · 원격 · 설명서 · 판 2 화면)
+SUITES = ["equion", "scen_131", "scen_132", "scen_133", "scen_134", "scen_135"]   # Lectern 의 Equion 점검 (판 1 화면 · 원격 · 설명서 · 판 2 화면 · 사용설명서의 Equion 장과 스킬 — D75)
 
 
 def main(argv: list[str] | None = None) -> int:

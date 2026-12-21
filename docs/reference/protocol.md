@@ -42,7 +42,7 @@ equion serve --stdio 폴더 [--who lectern]
 | run | path, action, args, opts, values, context, charts, revision | 동작의 결과(md·data·요약), 다시 칠 명령, 고쳤으면 새 개요 | 동작에 따라 |
 | new | path, example 또는 data, freq, start, end, title | 새 .equion 파일의 결과와 개요 | 새 파일 하나 |
 | check | path | 형식 검사와 낡은 결과 | 아니오 |
-| docs | 없음 | 함께 설치된 사람용 문서(사용설명서 · 따라하기) — 문서마다 file · title · text(md) (0.10.1) | 아니오 |
+| docs | 없음 | 함께 설치된 사람용 문서 — 문서마다 file · title · group · text(md). group 은 chapter(Lectern 사용설명서의 Equion 장) · guide(따라하기) · manual(사용설명서) (0.10.1, group 은 0.11.1) | 아니오 |
 | screen | name, context | 화면 하나의 블록들 — 지금은 시작 화면(start) 하나 (판 2, 0.11.0) | 아니오 |
 | form | action, path, values, changed, context | 동작 하나의 폼 — 칸·값·오류·미리보기·만들 수 있는지·단추 글 (판 2, 0.11.0) | 아니오 |
 
@@ -121,5 +121,22 @@ equion serve --stdio 폴더 [--who lectern]
 
 규약 판은 요청·응답의 꼴이 바뀔 때만 올린다. 동작과 분석이 늘어나는 것은 catalog 와 form 으로, 새 흐름은 screen 과 form 의 화면 자료로 전해진다. 그래서 equion 에 새 기능을 더할 때는 위 화면 낱말 안에서 만든다. 낱말이 모자랄 때만 Lectern 에 낱말을 더하고(그 판의 결정 기록에), 옛 화면에는 대체 낱말을 보낸다.
 요청이 하나 늘어날 때(0.10.1 의 docs)는 판을 그대로 두고 hello 의 `ops` 로 알린다. 화면은 `ops` 에 있는 요청만 쓰고, 없으면(옛 equion) 그 기능을 감춘다.
+응답에 칸이 하나 느는 것(0.11.1 의 docs 의 `group`)도 판을 그대로 둔다 — 그 칸을 모르는 화면은 건너뛰고, 칸이 없는 옛 equion 이면 화면이 그 기능을 감춘다.
+
+## 8. 등록 파일
+
+`equion lectern install` 은 Lectern 설정 폴더의 `addons\equion.json` 하나를 쓴다. Lectern 은 읽기만 한다.
+
+표 4. 등록 파일의 칸
+
+| 칸 | 뜻 |
+|---|---|
+| name · tab · extension | `equion` · 탭 이름(기본 Equion) · `.equion` |
+| exe · args | 작업 프로세스로 띄울 실행 파일의 전체 경로 · 인자(설치 파일의 런타임이면 `-I -m equion`, 아니면 없음) |
+| version · protocol | 등록한 equion 의 판 · 그 equion 이 말하는 가장 새 규약 판 |
+| skill | 그 equion 의 스킬 폴더(SKILL.md 가 든 곳, 0.11.1) — Lectern 의 설정 › AI 도구가 이 폴더를 AI 도구의 스킬 폴더와 견주고 맞춘다 |
+| installed | 등록한 때 |
+
+스킬과 설명서의 글은 equion 이 정하고 Lectern 은 옮기거나 그리기만 한다(D75). 그래서 스킬 · 설명서가 바뀌어도 Lectern 은 고치지 않는다.
 
 관련: [명령줄 — 파일 명령](cli.md#파일-명령--equion-파일equion-동작) · [파일 형식 — .equion 파일](formats.md#equion-파일--한-분석을-글-파일-하나에)

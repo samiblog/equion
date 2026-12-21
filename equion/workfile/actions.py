@@ -745,16 +745,22 @@ _METHODS = ("ls", "tsls", "nls", "gmm", "liml", "wls")
                          Arg("spec", "추정식(방정식 문법 — 'CN c Y CN(-1)' · '@inst …' · 'Y = c(1) + c(2)*X')", kind="equation", metavar="식")],
                    options=[Opt("method", "choice", None, _METHODS, help="추정법(기본: ls — @inst가 있으면 tsls, c(n) 식은 비선형)"),
                             Opt("cov", "choice", None, ("white", "hc0", "hc1", "hc2", "hc3", "hac"), help="계수 공분산(강건 표준오차)"),
-                            Opt("lags", "int", None, help="hac의 시차", metavar="N")],
+                            Opt("lags", "int", None, help="hac의 시차", metavar="N"),
+                            Opt("weights", "str", None, help="wls의 가중치 — 시리즈 이름이나 식(1/분산의 뜻, 예: 1/POP)", metavar="식")],
                    help="식을 추정해 이 파일에 둔다(같은 이름이면 다시 추정) — 결과표와 함께",
                    example='equion toy.equion est eq_cn "CN c Y CN(-1)"'))
-def _est(wf, ctx, name, spec, method=None, cov=None, lags=None):
+def _est(wf, ctx, name, spec, method=None, cov=None, lags=None, weights=None):
     if wf._col(name) is not None:
         raise ActionError(_name_clash(wf, name, "식", f"eq_{name.lower()}"))
-    m = method or ("tsls" if "@inst" in spec.lower() and "c(" not in spec.lower().replace(" ", "") else "ls")
+    weights = (weights or "").strip() or None
+    m = method or ("wls" if weights else "tsls" if "@inst" in spec.lower() and "c(" not in spec.lower().replace(" ", "") else "ls")
+    if m == "wls" and not weights:
+        raise ActionError('wls(가중 최소제곱)는 가중치가 필요합니다 — --weights 에 시리즈 이름이나 식(1/분산의 뜻), 예: --weights "1/POP"')
+    if weights and m != "wls":
+        raise ActionError(f"--weights 는 wls 에만 씁니다 — --method wls 로 하거나 --weights 를 빼세요(지금 {m})")
     obj = wf.equation(name)
     fn = getattr(obj, m)
-    kw = {}
+    kw = {"weights": weights} if m == "wls" else {}
     if cov:
         kw["cov"] = cov
     if lags is not None:

@@ -196,6 +196,7 @@ def _main(tmp):
         (["genr", "YD = Y - G"], "YD"),
         (["est", "eq_i", "I c Y(-1) R"], "OLS I"),
         (["est", "eq_cn", "CN c Y CN(-1) @inst G R CN(-1) Y(-1)"], "TSLS CN"),
+        (["est", "eq_w", "CN c Y", "--weights", "1/Y"], "WLS CN"),
         (["model", "m", "--add", "eq_i", "--add", "eq_cn", "--identity", "Y = CN + I + G"], "추정식 2 · 항등식 1"),
         (["solve", "m", "--start", "2010Q1", "--end", "2019Q4"], "baseline(_0) 2010Q1~2019Q4"),
         (["scenario", "m", "high_g", "--shock", "G=+10%@2015Q1:2019Q4"], "충격 1"),
@@ -274,6 +275,8 @@ def _main(tmp):
         ([f, "frob"], "고를 수 없는 값"),
         ([f, "smpl", "2019Q4", "1990Q1"], "뒤"),
         ([f, "delete", "ZZZ"], "없습니다"),
+        ([f, "est", "eq_w2", "CN c Y", "--method", "wls"], "가중치가 필요합니다"),
+        ([f, "est", "eq_w2", "CN c Y", "--weights", "1/Y", "--method", "ls"], "wls 에만"),
     ]
     bad = []
     for args, text in cases:

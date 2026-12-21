@@ -509,6 +509,14 @@ def _encoding_json_paths(tmp):
     code, out, _ = raw(["guide"], hp.root, {**bare, "PYTHONIOENCODING": "cp949"})
     check("인코딩: 사람이 정한 인코딩(PYTHONIOENCODING=cp949)은 그대로 — 그 인코딩에 없는 글자만 \\uXXXX",
           code == 0 and out.decode("cp949", errors="strict").startswith("# Equion \\u2014 Claude를 위한"), repr(out[:60]))
+    r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.argv = ['equion', 'guide']; from equion.cli.commands import main; sys.exit(main())"],
+                       cwd=ROOT, env={**bare, "PYTHONIOENCODING": "utf-8"}, capture_output=True, stdin=subprocess.DEVNULL, timeout=300)
+    try:
+        text = r.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        text = ""
+    check("인코딩: 격리 모드(-I — 설치본의 실행기)는 PYTHONIOENCODING 을 읽지 않는다 — 정하지 않은 것으로 보고 파이프는 UTF-8 (한글 설치 경로의 스킬 자리, 0.11.1)",
+          r.returncode == 0 and text.startswith("# Equion — Claude를 위한 모형 작업 안내"), repr(r.stdout[:60]) + repr(r.stderr[-200:]))
 
     # --json: 명령마다(성공·오류) 표준출력 전체가 JSON 하나 — 자료를 여는 요약 줄([이름] 열기 …)이 앞에 붙지 않는다
     cmds = [["scenario", "define", "s2", "--shock", "POIL=+10%"], ["scenario", "define", "bad", "--shock", "ZZ"], ["scenario", "list"],

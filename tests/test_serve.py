@@ -240,9 +240,11 @@ def _main(tmp) -> int:
     check("D5 묶음 목록 · 규약 판", cat["groups"][0] == "보기" and cat["protocol"] == 1, f"{cat['groups']}")
     hi = w.ok("hello")
     dd = w.ok("docs")
-    check("D6 설명서(0.10.1, D73) — hello 의 ops 에 docs · 사용설명서와 따라하기 여섯 · 문서 사이 링크는 묶음 안의 이름",
-          "docs" in hi["ops"] and [d["file"] for d in dd["docs"]][:2] == ["manual.md", "follow.md"] and len(dd["docs"]) == 6
-          and "](follow-01-quarterly.md)" in dd["docs"][0]["text"] and "../" not in "".join(d["text"] for d in dd["docs"]), f"{hi.get('ops')}")
+    check("D6 설명서(0.10.1, D73 · 0.11.1 묶음 D75) — hello 의 ops 에 docs · Lectern 에서 열 쪽 · 따라하기 다섯 · 사용설명서 · 묶음 표시 · "
+          "문서 사이 링크는 묶음 안의 이름",
+          "docs" in hi["ops"] and [d["file"] for d in dd["docs"]][:2] == ["lectern-01-screen.md", "lectern-02-new-file.md"]
+          and len(dd["docs"]) == 16 and [d["group"] for d in dd["docs"]].count("chapter") == 10 and dd["docs"][-1]["file"] == "manual.md"
+          and "](follow-01-quarterly.md)" in dd["docs"][-1]["text"] and "../" not in "".join(d["text"] for d in dd["docs"]), f"{hi.get('ops')}")
     r = w.call("docs", name="manual")
     check("D7 docs 는 인자를 받지 않는다(input) — 프로세스는 산다", not r["ok"] and r["kind"] == "input" and w.ok("hello")["compatible"])
 
@@ -525,7 +527,7 @@ def _main(tmp) -> int:
     f = form(path="나라.equion", action="est")
     kinds = {x["name"]: x["kind"] for x in f["fields"]}
     check("V23 파일 동작의 폼(est) — 등록 그대로의 칸 · 고치는 동작의 단추 글 · 그 파일의 고친 차례",
-          kinds == {"a:name": "text", "a:spec": "text", "o:method": "select", "o:cov": "select", "o:lags": "number"}
+          kinds == {"a:name": "text", "a:spec": "text", "o:method": "select", "o:cov": "select", "o:lags": "number", "o:weights": "text"}
           and f["submit"] == "실행 — 파일을 고칩니다" and f["revision"] == 1 and f["scope"] == "file", f"{kinds}")
     r = w.ok("run", path="나라.equion", action="est", values={"a:name": "eq_cp", "a:spec": "dlog(CP) c dlog(Y) dlog(CP(-1))"},
              revision=f["revision"])
@@ -617,6 +619,11 @@ def _main(tmp) -> int:
               and reg.get("tab") == "Equion" and r.get("file", "").endswith("equion.json"), f"{c} {e} {reg}")
         check("J3 Lectern이 받는 꼴 — Windows는 .exe, 네트워크 경로 아님", (os.name != "nt" or reg["exe"].lower().endswith(".exe"))
               and not reg["exe"].startswith("\\\\"), reg.get("exe"))
+        from equion import help as _guide
+        sk = reg.get("skill") or ""
+        check("J3b 스킬 폴더(D75) — 등록한 equion 의 SKILL.md 가 든 곳 · 그 글이 equion 의 스킬과 같다 (Lectern 의 AI 도구가 맞춘다)",
+              os.path.isabs(sk) and os.path.isfile(os.path.join(sk, "SKILL.md"))
+              and open(os.path.join(sk, "SKILL.md"), encoding="utf-8").read() == _guide.skill_text(), sk)
         p = subprocess.run([reg["exe"], "serve", "--stdio", tmp], input=json.dumps({"id": 1, "op": "bye"}) + "\n",
                            capture_output=True, text=True, encoding="utf-8", timeout=120,
                            env={k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "VIRTUAL_ENV")})

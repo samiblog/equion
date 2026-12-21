@@ -38,7 +38,7 @@ DOCS = os.path.join(ROOT, "docs")
 EXAMPLES = os.path.join(ROOT, "examples")
 
 # 예제를 실행하는 문서(사용자 문서). 프로젝트 문서(DECISIONS·ROADMAP …)의 코드는 설명용이라 돌리지 않는다.
-RUN_DIRS = ("start", "tutorial", "howto", "guide", "follow", "manual", "explain", "reference", "cases", "en")
+RUN_DIRS = ("start", "tutorial", "howto", "guide", "follow", "manual", "lectern", "explain", "reference", "cases", "en")
 RUN_FILES = ("docs/README.md", "docs/eviews.md", "README.md", "README.en.md")
 # examples/로 내보내는 문서 묶음: 묶음 → 노트북도 만들지
 EXPORT = {"start": True, "tutorial": True, "howto": False}

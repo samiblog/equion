@@ -131,15 +131,15 @@ def _main(tmp, t0):
           all(x in mp for x in ("`VIEWS/*.toml`", "`work/milestones/`", "`exports/`", "`scenario define`", "`block add`", "`model define`")))
     check("A11 알아서 한 것은 work show로 전부 · 스크립트 단계의 '누가'(스크립트 · run:) · 손으로 고친 구역(3 · 스크립트는 !) · 상대 경로 규칙",
           "`equion work show sim:…`" in g and "'누가'는 `스크립트`" in g and "그 단계가 `!`" in g and "지금 폴더에서 먼저" in g)
-    check("A12 스킬도 — block add · scenario define · 되돌리기는 묻는다 · work show",
-          all(x in sk for x in ("block add", "scenario define", "milestone restore", "history revert", "work show")))
+    check("A12 스킬은 길잡이(D75) — 설치된 판의 안내를 읽게 · 근거 기록 · 물리기 어려운 일은 먼저 묻는다 · --json",
+          all(x in sk for x in ("`equion guide`", "근거 기록", "먼저 묻는다", "--json", "show", "log")))
 
     from equion.workfile import actions as A
     fs = g.split("## 2. `.equion` 파일로 일하기")[1].split("## 3.")[0]
     missing = [a.name for a in A.actions() if f"| `{a.name}` |" not in fs]
     check("A13 파일로 일하기 — 동작 모두(표) · JSON을 직접 고치지 않는다 · 낡음 · 한 일(log) · Lectern 탭 · snapshot · 스킬도",
           not missing and "JSON을 직접 고치지 않는다" in lead and "낡은 결과" in fs and "`log`" in fs and "Equion 탭" in fs
-          and "equion snapshot" in fs and ".equion" in sk and "JSON을 직접 고치지 않는다" in sk and "log --script" in sk, f"{missing}")
+          and "equion snapshot" in fs and ".equion" in sk and "JSON 을 손으로 고치지 않는다" in sk and "Equion 탭" in sk, f"{missing}")
 
     print("\n== B. 명령 예 ==")
     lines = bash_lines(g) + bash_lines(sk)
@@ -154,17 +154,9 @@ def _main(tmp, t0):
     print("\n== C. 스킬 ==")
     m = re.match(r"^---\nname: (\S+)\ndescription: (.+?)\n---\n", sk, re.S)
     check("C1 앞머리 — name: equion · description(1024자 이하)", m is not None and m[1] == "equion" and 50 < len(m[2]) <= 1024)
-    eqs = [strip_comment(x.strip()) for x in sk.split("## 방정식 파일")[1].split("시계열:")[0].split("\n")
-           if x.startswith("    ") and x.strip()]
-    check("C2 방정식 예의 분류(추정식·추정식·항등식·추정식)", [classify_line(x) for x in eqs] ==
-          ["estimated", "estimated", "identity", "estimated"], str(eqs))
+    check("C2 스킬에는 판마다 바뀔 문법 · 명령 목록을 싣지 않는다(D75) — 방정식 문법은 안내의 10절에",
+          "## 방정식 파일" not in sk and "## 자주 쓰는 명령" not in sk and "## 10. 방정식 문법" in g)
     wf = eqn.wfopen(eqn.datasets.path("toy_q"))
-    ok = []
-    for i, x in enumerate(eqs):
-        if classify_line(x) == "estimated":
-            r = wf.equation(f"skill_{i}").ls(x)
-            ok.append(r is not None)
-    check("C3 추정식 예가 예제 자료로 추정된다", ok and all(ok))
     geqs = [strip_comment(x.strip()) for x in g.split("## 10. 방정식 문법")[1].split("| 쓸 수 있는 것")[0].split("\n")
             if x.startswith("    ") and x.strip()]
     check("C4 안내의 방정식 예 — 추정식·추정식·항등식·추정식·비선형", [classify_line(x) for x in geqs] ==
@@ -187,9 +179,22 @@ def _main(tmp, t0):
         f.write("\n내가 고친 줄\n")
     code3, _, err3 = run(["guide", "skill", "--install", "project", "-p", prj])
     code4, _, _ = run(["guide", "skill", "--install", "project", "-p", prj, "--force"])
-    check("D3 --install project — 같은 내용은 다시 써도 되고, 다르면 --force 없이 덮지 않는다(3)",
+    check("D3 --install project — 같은 내용은 다시 써도 되고, 손으로 고친 스킬은 --force 없이 덮지 않는다(3)",
           (code, code2, code3, code4) == (0, 0, 3, 0) and "--force" in err3
           and open(dst, encoding="utf-8").read() == guide.skill_text())
+    import subprocess as _sp
+    old = _sp.run(["git", "show", "v0.11.0:equion/help/skill/SKILL.md"], capture_output=True, cwd=ROOT).stdout.decode("utf-8")
+    with open(dst, "w", encoding="utf-8", newline="\n") as f:
+        f.write(old or "")
+    code5, _, _ = run(["guide", "skill", "--install", "project", "-p", prj])
+    sk_now = guide.skill_text()
+    marked = guide.skill_by_equion(sk_now) and not guide.skill_by_equion(sk_now.replace("길잡이", "길잡이(고침)"))
+    check("D3b equion 이 쓴 옛 판의 스킬(0.11.0)은 --force 없이 새 판으로 · 표의 해시가 손으로 고친 것을 가른다 · 파일의 표가 맞다",
+          bool(old) and guide.skill_by_equion(old) and code5 == 0 and open(dst, encoding="utf-8").read() == sk_now and marked
+          and open(guide.SKILL, encoding="utf-8").read() == sk_now)
+    check("D3c 스킬은 짧은 길잡이 — 설치된 판의 equion guide 를 읽게 하고, 판마다 바뀌는 명령 표를 싣지 않는다",
+          "`equion guide`" in sk_now and "equion guide docs" in sk_now and len(sk_now.splitlines()) < 45 and "| `" not in sk_now
+          and os.path.isfile(os.path.join(guide.skill_dir(), "SKILL.md")))
     saved = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE")}
     os.environ["HOME"] = os.environ["USERPROFILE"] = os.path.join(tmp, "home")
     try:
@@ -217,12 +222,24 @@ def _main(tmp, t0):
     check("E3 README의 Python 예 — 기록을 남기려면 p.hs(…, record=True) · CLAUDE.md는 정의를 고치는 명령과 되돌리기는 묻기를",
           'p.hs("main", record=True)' in rd and "block add" in cm and "history revert" in cm)
 
-    print("\n== F. 함께 설치하는 사람용 문서 (D73) ==")
+    print("\n== F. 함께 설치하는 사람용 문서 (D73 · D75) ==")
     ds = guide.docs()
-    check("F1 사용설명서와 따라하기 — 차례 · 제목은 첫 줄", [d["file"] for d in ds] == [n for n, _ in guide.DOCS]
-          and ds[0]["title"].startswith("Equion 사용설명서") and all(d["text"].startswith("# " + d["title"]) for d in ds))
+    groups = [d["group"] for d in ds]
+    check("F1 Lectern 에서 · 따라하기 · 사용설명서 — 차례 · 묶음 · 제목은 첫 줄", [d["file"] for d in ds] == [n for n, _, _ in guide.DOCS]
+          and groups == sorted(groups, key=["chapter", "guide", "manual"].index) and groups.count("chapter") == 10
+          and groups.count("guide") == 5 and groups.count("manual") == 1 and set(guide.GROUPS) == set(groups)
+          and ds[-1]["title"].startswith("Equion 사용설명서") and all(d["text"].startswith("# " + d["title"]) for d in ds))
+    ch = [d for d in ds if d["group"] == "chapter"]
+    check("F1b Lectern 에서 열 쪽 — 쪽마다 요약 한 줄 · '같은 일을 터미널에서' · 따라하기와 서로 링크",
+          all(d["text"].split("\n")[2].startswith("> ") for d in ch) and all("## 같은 일을 터미널에서" in d["text"] for d in ch)
+          and "](follow-01-quarterly.md)" in "".join(d["text"] for d in ch)
+          and "](lectern-01-screen.md)" in next(d["text"] for d in ds if d["file"] == "follow-01-quarterly.md"))
+    fol = [d for d in ds if d["group"] == "guide" and d["file"] != "follow.md"]
+    check("F1c 따라하기 네 장 — 차례마다 '화면에서'(Equion 탭에서 누를 곳)가 명령 블록 앞에",
+          all(d["text"].count("**화면에서**") >= 3 for d in fol)
+          and all(d["text"].count("**화면에서**") >= d["text"].count("```console") - 2 for d in fol))
     links = [(d["file"], m) for d in ds for m in re.findall(r"\]\(([^()\s]+)\)", d["text"])]
-    names = {n for n, _ in guide.DOCS}
+    names = {n for n, _, _ in guide.DOCS}
     inner = [(f, m) for f, m in links if not m.startswith(("#", "http"))]
     check(f"F2 문서 사이의 링크 {len(inner)}개는 묶음 안의 이름으로 (../ 없음)", len(inner) >= 15
           and all(m.split("#")[0] in names for _, m in inner), str([x for x in inner if x[1].split("#")[0] not in names][:3]))
@@ -236,17 +253,18 @@ def _main(tmp, t0):
         pj = tomllib.load(f)
     fi = pj["tool"]["hatch"]["build"]["targets"]["wheel"]["force-include"]
     inc = pj["tool"]["hatch"]["build"]["targets"]["sdist"]["include"]
-    dirs = {"docs/" + src.rsplit("/", 1)[0] for _, src in guide.DOCS}
+    dirs = {"docs/" + src.rsplit("/", 1)[0] for _, src, _ in guide.DOCS}
     check("F4 휠에 문서가 든다 — force-include 가 DOCS 의 폴더를 모두 help/docs 로 · sdist 에도", all(
         fi.get(d) == "equion/help/" + d for d in dirs) and dirs <= set(inc), f"{fi} {inc}")
     code, out, _ = run(["guide", "docs"])
     code2, out2, _ = run(["guide", "docs", "follow-01-quarterly"])
-    check("F5 equion guide docs — 목록 · 이름으로 한 문서", code == 0 and "| manual |" in out and "| follow-04-with-claude |" in out
+    check("F5 equion guide docs — 목록(묶음 열) · 이름으로 한 문서", code == 0 and "| 사용설명서 | manual |" in out
+          and "| 따라하기 | follow-04-with-claude |" in out and "| Lectern 에서 | lectern-01-screen |" in out
           and code2 == 0 and out2.startswith("# 따라하기 1."))
     code, _, err = run(["guide", "docs", "nope"])
     code2, _, err2 = run(["guide", "skill", "manual"])
     code3, out3, _ = run(["guide", "docs", "--path"])
-    check("F6 모르는 문서 · 다른 주제에 이름(3) · --path 는 문서 폴더", code == 3 and "있는 것: manual" in err and code2 == 3
+    check("F6 모르는 문서 · 다른 주제에 이름(3) · --path 는 문서 폴더", code == 3 and "있는 것: lectern-01-screen" in err and code2 == 3
           and "docs에만" in err2 and code3 == 0 and os.path.samefile(out3.strip(), guide.docs_dir()))
 
     print()

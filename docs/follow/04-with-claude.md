@@ -7,6 +7,10 @@ Equion의 명령줄은 사람도 쓰지만 주로 Claude(Claude Code) 같은 AI�
 
 Claude는 처음에 Equion의 작업 안내를 읽어야 합니다. 안내에는 지킬 것, 파일 동작 표, 분석 표, 보고 꼴이 들어 있습니다.
 
+Lectern 에서 Claude 에게 맡길 때는 따로 할 일이 없습니다. Equion 화면 머리의 **Claude 에게 맡기기** 가 터미널에 넣는 요청 글이 'equion guide 를 읽고' 로 시작해서, Claude 가 그 자리에서 설치된 판의 안내를 읽습니다.
+
+터미널에서 Claude 가 읽는 안내의 자리는 이렇게 봅니다.
+
 ```console
 $ equion guide --path
 ```
@@ -17,6 +21,10 @@ equion\help\guide.md
 ```
 
 Claude Code를 쓴다면 스킬로 설치해 두면 Equion이 나오는 대화마다 Claude가 알아서 읽습니다. 사람이 원할 때 한 번만 합니다.
+
+Lectern 설정 › **AI 도구** › '… 에 Lectern 알려 주기' 에 **Equion 스킬** 줄이 있습니다 (Lectern 0.135.0 이상). 상태가 '없음' 이면 **모두 맞추기** 로 넣습니다 — Claude Code 뿐 아니라 Lectern 이 아는 다른 AI 도구에도 들어가고, equion 을 새 판으로 올려 스킬이 바뀌면 Lectern 이 알립니다.
+
+터미널에서 한 줄로 넣을 수도 있습니다 — Claude Code 의 개인 스킬 폴더에 들어갑니다.
 
 <!-- skip -->
 ```console
@@ -34,6 +42,15 @@ $ equion guide skill --install user
 **사람**: 가상 나라 분기 자료로 소비함수를 2SLS로 추정해 줘. 코로나 전까지만.
 
 Claude는 먼저 파일을 만들고(이미 있으면 개요와 한 일부터 읽고) 표본을 정한 뒤 추정합니다. 계수는 JSON으로 받아 정확히 읽습니다.
+
+**화면에서** — Lectern 의 Equion 탭과 터미널
+
+1. 사이드바의 **Equion** 탭 → **+** → **예제로 연습** → **가상 나라 — 분기 (macro_q)** → 파일 이름을 `대화` 로 고쳐 → **대화.equion 만들기**.
+2. 머리 오른쪽의 **Claude 에게 맡기기** — 오른쪽 터미널의 입력 줄에 'Equion 파일 @대화.equion 로 일해 줘 — 먼저 equion guide 를 읽고 … 본 뒤: ' 가 들어갑니다.
+3. 콜론 뒤에 '가상 나라 분기 자료로 소비함수를 2SLS 로 추정해 줘. 코로나 전까지만.' 을 이어 적고 Enter.
+4. Claude 가 명령을 칠 때마다 Equion 화면 머리의 고친 차례가 오르고, 사이드바에 **eq_cp** 가 더해집니다.
+
+**Claude 가 치는 명령** — 실제로 실행한 것이고 결과는 그대로입니다.
 
 ```console
 $ equion new 대화.equion --example macro_q
@@ -135,6 +152,13 @@ $ equion 대화.equion est eq_cp "dlog(CP) c dlog(Y) dlog(CP(-1)) @inst dlog(G) 
 
 **사람**: 진단도 봐 줘. 문제가 있으면 고쳐.
 
+**화면에서** — Lectern 의 Equion 탭과 터미널
+
+1. 터미널에 '진단도 봐 줘. 문제가 있으면 고쳐.' 라고 이어 말합니다.
+2. Claude 가 진단을 마치면 Equion 화면에서도 **분석** › **식 진단 (diag)**, 대상 `eq_cp` 로 같은 표를 볼 수 있습니다.
+
+**Claude 가 치는 명령** — 실제로 실행한 것이고 결과는 그대로입니다.
+
 ```console
 $ equion 대화.equion an diag eq_cp
 ```
@@ -168,6 +192,14 @@ $ equion 대화.equion an diag eq_cp
 Claude는 5%에서 기각된 검정을 말하고, 고칠 방법(강건 표준오차 --cov hac, 더미, 표본)을 제안한 뒤 사람이 고르면 그 명령을 칩니다. 사람이 고르지 않은 고침은 하지 않습니다.
 
 **사람**: 무엇을 했는지 정리해서 메모로 남겨 줘.
+
+**화면에서** — Lectern 의 Equion 탭과 터미널
+
+1. 터미널에 '무엇을 했는지 정리해서 메모로 남겨 줘.' 라고 말합니다.
+2. 사이드바에 메모 **summary** 가 생기면 눌러 읽습니다.
+3. **보기** › **한 일** → **실행** — Claude Code 안에서 친 명령은 '누가' 가 Claude 로 나옵니다.
+
+**Claude 가 치는 명령** — 실제로 실행한 것이고 결과는 그대로입니다.
 
 ```console
 $ equion 대화.equion memo summary "# 소비함수 점검\n\n2SLS(도구: 정부지출·수출·시차). 진단은 위 표 참고."
@@ -210,12 +242,15 @@ $ equion 대화.equion log
 
 ## 4. 사람이 함께 볼 때
 
-Claude가 고친 파일은 사람이 Lectern의 Equion 탭에서 바로 봅니다 — 등록은 equion lectern install 한 번([사용설명서 7장](../manual/README.md#7-lectern에서)). 사람이 탭에서 고치는 동안 Claude가 명령을 치면, 파일의
+Claude가 고친 파일은 사람이 Lectern의 Equion 탭에서 바로 봅니다 — 설치 파일이 등록하고, 아니면 equion lectern install 한 번([Lectern 에서 — 탭과 화면](../lectern/01-screen.md) · [사용설명서 7장](../manual/README.md#7-lectern에서)). 사람이 탭에서 고치는 동안 Claude가 명령을 치면, 파일의
 자물쇠가 차례를 맞춰 두 고침이 모두 남습니다. 오래 기다려야 하면 Claude는 '다른 쪽이 고치는 중'이라는 오류를 받고 잠시 뒤 다시 합니다.
 
 반대로 사람이 폼을 채우는 사이 Claude가 파일을 고쳤으면, 탭은 실행하지 않고 파일이 바뀌었다고 알립니다. 다시 읽고 실행하면 Claude가 고친 것 위에 사람의 일이 쌓입니다.
 탭의 'Claude 에게 맡기기'는 그 파일(이나 고른 식·모형)로 일하라는 요청 글을 터미널에 넣습니다 — 뒤에 할 일을 이어 쓰고 Enter를 누릅니다.
 
+자세한 것은 [Lectern 에서 — Claude 와 함께](../lectern/08-claude.md)와 [메모 · 한 일 · 함께 쓰기](../lectern/07-records.md)에 있습니다.
+
 ## 다음
 
 - [사용설명서](../manual/README.md) — 동작과 선택지, 문제 해결
+- [Lectern 에서](../lectern/01-screen.md) — Equion 탭의 화면 설명 열 쪽

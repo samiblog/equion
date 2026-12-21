@@ -9,6 +9,9 @@ Lectern(설치된 리서치 앱)은 설정 폴더의 `addons\\equion.json` 하�
 등록하는 실행 파일은 지금 도는 equion의 것(같은 가상환경의 `equion.exe`)을 먼저 찾는다 — PATH의 다른 equion이 아니라.
 equion.exe 가 없는 곳(설치 파일의 런타임 — `python.exe -I -m equion` 으로 돈다)에서는 그 `python.exe` 와 정해진 인자
 `-I -m equion`(`MODULE_ARGS` — Lectern 이 받는 단 하나의 인자 꼴)을 등록한다. 등록 전에 `--version`으로 정말 equion인지 본다.
+
+등록 파일의 `skill` 은 그 equion 의 스킬 폴더(SKILL.md 가 든 곳)다 — Lectern 의 설정 › AI 도구가 이 폴더를 AI 도구의 스킬 폴더와
+견주고 맞춘다(D75). 스킬의 내용은 equion 이 정하고 Lectern 은 옮기기만 하므로, 스킬이 바뀌어도 Lectern 은 고치지 않는다.
 """
 
 from __future__ import annotations
@@ -118,6 +121,21 @@ def _version_of(exe: Path, args: list[str] | None = None) -> str:
     return words[1]
 
 
+def _skill_of(exe: Path, args: list[str] | None = None) -> str | None:
+    """`실행 파일 [인자] guide skill --path` → 그 equion 의 스킬 폴더. 얻지 못하면 None (등록은 스킬 없이)."""
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}
+    env["PYTHONIOENCODING"] = "utf-8"
+    try:
+        r = subprocess.run([str(exe), *(args or []), "guide", "skill", "--path"], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", env=env, timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    path = (r.stdout or "").strip()
+    if r.returncode != 0 or not path or not os.path.isfile(path):
+        return None
+    return str(Path(path).resolve().parent)
+
+
 def read() -> dict | None:
     """지금 등록 — 없으면 None, 읽지 못하면 {'problem': …}."""
     path = addon_file()
@@ -143,8 +161,14 @@ def install(exe: str | None = None, tab: str = "Equion", check: bool = True) -> 
     if not 0 < len(tab) <= 20:
         raise ValueError("탭 이름은 1~20자")
     version = _version_of(path, args) if check else __version__
+    if check:
+        skill = _skill_of(path, args)
+    else:
+        from .. import help as guide
+        skill = guide.skill_dir()
     data = {"name": NAME, "tab": tab, "extension": ".equion", "exe": str(path), **({"args": args} if args else {}),
-            "version": version, "protocol": PROTOCOL, "installed": _dt.datetime.now().astimezone().isoformat(timespec="seconds")}
+            "version": version, "protocol": PROTOCOL, **({"skill": skill} if skill else {}),
+            "installed": _dt.datetime.now().astimezone().isoformat(timespec="seconds")}
     dst = addon_file()
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(f".{FILE}.tmp-{os.getpid()}")
@@ -194,7 +218,23 @@ def status() -> dict:
         problems.append(f"규약 판이 다릅니다 (등록 {reg.get('protocol')} · 이 equion {PROTOCOL})")
     if reg.get("version") and reg.get("version") != __version__:
         problems.append(f"등록한 equion 판({reg.get('version')})과 이 equion 판({__version__})이 다릅니다 — 다시 등록하면 맞춰집니다")
-    return {**out, "ok": not problems, "problems": problems, "registration": reg}
+    skill = reg.get("skill")
+    if skill is not None and not (isinstance(skill, str) and os.path.isfile(os.path.join(skill, "SKILL.md"))):
+        problems.append(f"스킬 폴더가 없습니다: {skill}")
+    return {**out, "ok": not problems, "problems": problems, "registration": reg, "claude_skill": claude_skill()}
+
+
+def claude_skill() -> str:
+    """Claude Code 의 개인 스킬(~/.claude/skills/equion/SKILL.md)이 이 equion 의 스킬과 맞나 — 없음 · 같음 · 다름 · 고친 것."""
+    from .. import help as guide
+    dst = Path.home() / ".claude" / "skills" / "equion" / "SKILL.md"
+    try:
+        have = dst.read_text(encoding="utf-8")
+    except (FileNotFoundError, OSError, UnicodeDecodeError):
+        return "없음"
+    if have == guide.skill_text():
+        return "같음"
+    return "다름" if guide.skill_by_equion(have) else "고친 것"
 
 
 def _md_table(rows) -> str:
@@ -214,8 +254,9 @@ def cmd_lectern(args) -> int:
             print("# Lectern 에 등록했습니다\n\nLectern 을 다시 켜면 사이드바 탭 줄 끝에 Equion 탭이 보입니다. "
                   "프로젝트의 .equion 파일을 누르면 그 화면에서 기능을 고르고, 터미널의 Claude 는 같은 파일로 일합니다." + note +
                   "\n\n표 1. 등록\n\n" + _md_table([("등록 파일", r["file"]), ("실행 파일", " ".join([r["exe"], *r.get("args", [])])), ("판", r["version"]),
-                                                     ("규약 판", r["protocol"]), ("탭 이름", r["tab"])]) +
-                  "\n\nClaude 에게도 알리려면: `equion guide skill --install user`")
+                                                     ("규약 판", r["protocol"]), ("탭 이름", r["tab"]),
+                                                     ("스킬 폴더", r.get("skill") or "(없음)")]) +
+                  "\n\nAI 도구(Claude 등)에도 알리려면: Lectern 설정 › AI 도구 의 'Equion 스킬', 또는 `equion guide skill --install user`")
             return EXIT_OK
         if act == "uninstall":
             gone = uninstall(getattr(args, "if_under", None))
@@ -241,7 +282,11 @@ def cmd_lectern(args) -> int:
             "등록되어 있지만 고칠 것이 있습니다 — `equion lectern install` 로 다시 등록하면 맞춰집니다."
         exe_shown = " ".join([str(reg.get("exe"))] + list(reg.get("args") or []))
         rows = [("등록 파일", st["file"]), ("실행 파일", exe_shown), ("등록한 판", reg.get("version")),
-                ("이 equion 판", st["equion"]), ("규약 판", reg.get("protocol")), ("탭 이름", reg.get("tab"))]
+                ("이 equion 판", st["equion"]), ("규약 판", reg.get("protocol")), ("탭 이름", reg.get("tab")),
+                ("스킬 폴더", reg.get("skill") or "(없음 — 0.11.0 이하가 등록)"),
+                ("Claude Code 스킬", {"없음": "없음 — Lectern 설정 › AI 도구 의 Equion 스킬, 또는 equion guide skill --install user",
+                                     "같음": "이 판과 같음", "다름": "옛 판 — 맞추면 새 판으로",
+                                     "고친 것": "손으로 고친 스킬 — 그대로 둡니다"}[st["claude_skill"]])]
         print(f"# Lectern 등록\n\n{head}\n\n표 1. 등록\n\n{_md_table(rows)}" +
               ("\n\n## 고칠 것\n\n" + "\n".join(f"- {p}" for p in st["problems"]) if st["problems"] else ""))
         return EXIT_OK

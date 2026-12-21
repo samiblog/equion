@@ -347,6 +347,7 @@ $ equion 연습.equion meta S --desc "저축률(가상)" --unit 비율
 
 식 이름과 식을 줍니다. 식 문법은 방정식 파일과 같습니다 — 첫 변수가 목표, c는 상수항, X(-1)은 시차, @inst 뒤는 도구변수입니다.
 도구변수가 있으면 2SLS, 계수가 c(1)처럼 적힌 식은 비선형 최소제곱으로 저절로 고르고, 추정법 선택지로 바꿀 수 있습니다. 강건 표준오차는 공분산 선택지로 줍니다.
+가중 최소제곱은 가중치 선택지(--weights — 시리즈 이름이나 식, 예: 1/POP)를 주면 저절로 wls 입니다(0.11.1부터).
 식 이름은 시리즈 이름과 겹치면 안 됩니다(eq_cp처럼).
 
 ```console
@@ -471,9 +472,11 @@ Windows 설치 파일로 설치했으면 설치하며 등록까지 됩니다([�
 - **터미널의 Claude와 함께**: Claude가 같은 파일을 고치면 목록과 화면이 다시 그려집니다. 폼을 채우는 사이 파일이 바뀌었으면 실행해도 아무것도 하지 않고 알립니다 — '다시 읽기' 뒤에 다시 실행합니다. 화면의 'Claude 에게 맡기기'는 그 파일로 일하라는 요청 글을 터미널에 넣습니다(Enter는 사람이 누릅니다).
 - **계산은 equion이**: Lectern은 등록한 equion을 프로젝트마다 하나씩 띄워 두고 요청을 보냅니다. 파일을 쓰는 것도 equion이라 자물쇠와 고친 차례가 명령줄과 같습니다.
 - **화면도 equion이**: Lectern 0.134 와 equion 0.11 부터는 시작 화면·폼의 칸·미리보기·알림을 equion이 보내고 Lectern은 그리기만 합니다. 그래서 equion을 새 판으로 올리면 Lectern을 그대로 두어도 새 기능과 화면이 나옵니다. 옛 판끼리 섞여도 됩니다 — 둘 가운데 하나가 옛 판이면 예전 화면으로 씁니다.
-- **설명서**: Equion 화면 머리의 '설명서' 단추는 이 사용설명서와 따라하기 네 장을 따로 창에 띄웁니다 — equion과 함께 설치된 판이라 인터넷 없이 읽고, 옆에 두고 따라 할 수 있습니다(Lectern 0.133 · equion 0.10.1 이상). 명령줄에서는 `equion guide docs`.
+- **설명서**: Equion 화면 머리의 '설명서' 단추는 화면 설명(Lectern 에서 열 쪽)·따라하기 네 장·이 사용설명서를 따로 창에 띄웁니다 — equion과 함께 설치된 판이라 인터넷 없이 읽고, 옆에 두고 따라 할 수 있습니다(Lectern 0.133 · equion 0.10.1 이상). 명령줄에서는 `equion guide docs`.
+- **Lectern 사용설명서의 Equion 장**: Lectern 0.135 와 equion 0.11.1 부터는 equion 을 설치하면 Lectern 사용설명서(F1)의 8장 'Equion' 아래에 화면 설명 열 쪽과 따라하기 네 장이 들어갑니다 — [Lectern 에서](../lectern/01-screen.md). 글은 equion 이 함께 설치하므로 equion 을 새 판으로 올리면 설명도 그 판의 것이 됩니다.
+- **AI 도구에 알리기**: Lectern 0.135 부터는 Lectern 설정 › AI 도구 › '… 에 Lectern 알려 주기' 에 'Equion 스킬' 줄이 있습니다 — 모두 맞추기로 Claude Code 등의 스킬 폴더에 넣고, equion 을 새 판으로 올려 스킬이 바뀌면 알립니다. 명령줄에서는 `equion guide skill --install user`(equion 이 쓴 스킬은 새 판으로 바꾸고, 손으로 고친 스킬은 --force 없이 덮지 않습니다).
 
-Lectern 쪽의 설명은 Lectern 사용설명서의 'Equion 추가 기능' 쪽에 있습니다. 원격 모드의 Lectern에서는 Lectern 0.132.0부터, 원격 설정에서 터미널(`remote_terminal`)을 켠 경우에만 Equion 탭이 있습니다 — 계산은 집 PC의 equion이 합니다.
+화면을 하나하나 설명한 글은 [Lectern 에서](../lectern/01-screen.md)(Lectern 사용설명서 8장에도 같은 글)에 있습니다. 원격 모드의 Lectern에서는 Lectern 0.132.0부터, 원격 설정에서 터미널(`remote_terminal`)을 켠 경우에만 Equion 탭이 있습니다 — 계산은 집 PC의 equion이 합니다.
 
 ## 8. 프로젝트 폴더와의 관계
 
