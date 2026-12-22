@@ -28,7 +28,7 @@ equion serve --stdio 폴더 [--who lectern]
 - **끝내기**: 표준 입력을 닫거나 `{"op": "bye"}` 를 보내면 종료 코드 0 으로 끝난다.
 - **취소**: 프로세스를 끝낸다. 파일은 임시 파일에 쓴 뒤 바꿔 끼우므로 반쯤 쓴 채 남지 않는다. 다음 요청 때 다시 띄우면 된다.
 
-## 3. 요청 열일곱 가지
+## 3. 요청 열아홉 가지
 
 표 1. 요청과 하는 일
 
@@ -45,11 +45,12 @@ equion serve --stdio 폴더 [--who lectern]
 | docs | 없음 | 함께 설치된 사람용 문서 — 문서마다 file · title · group · text(md). group 은 chapter(Lectern 사용설명서의 Equion 장) · guide(따라하기) · manual(사용설명서) (0.10.1, group 은 0.11.1) | 아니오 |
 | screen | name, context | 화면 하나의 블록들 — 시작 화면(start), 객체 화면(object — 0.12.0) (판 2, 0.11.0) | 아니오 |
 | form | action, path, values, changed, context | 동작 하나의 폼 — 칸·값·오류·미리보기·만들 수 있는지·단추 글 (판 2, 0.11.0) | 아니오 |
-| objects | path | 사이드바의 객체 목록 — 묶음마다 이름·종류·아이콘·한 줄 설명·낡음·접어 둘지 (0.12.0), 지문(digest — 0.13.0) | 아니오 |
+| objects | path | 사이드바의 객체 목록 — 묶음마다 이름·종류·아이콘·한 줄 설명·낡음·접어 둘지 (0.12.0), 지문(digest)과 되돌릴 일(undo · redo · undo_why — 0.13.0) | 아니오 |
 | verbs | path, names | 고른 이름들로 할 수 있는 일 — 오른쪽 메뉴의 항목(이름표·갈래·도움말·명령 줄·누르면 할 명령) (0.12.0) | 아니오 |
 | line | path, text, dry, charts, revision, readonly | 빠른 실행 줄 한 줄을 동작 하나로 읽어 run 처럼 한다. dry 면 읽은 명령만, `?` 면 칠 수 있는 꼴, `? 동작` 이면 그 동작의 설명서 (0.12.0), readonly 면 파일을 고치는 줄은 거절 (0.13.0) | 동작에 따라 |
 | complete | path, text, cursor, history | 명령 줄의 제안 — 지금 치는 낱말에 맞는 이름들, 흐린 글자와 받으면 바꿀 곳, 지금 칠 것의 설명 (0.12.0) | 아니오 |
-| history | path, limit | 이 파일의 한 일로 된 명령 기록 — 명령 · 누가 · 언제 · 결과 한 줄, 새것 먼저 (0.12.0) | 아니오 |
+| history | path, limit | 이 파일의 한 일로 된 명령 기록 — 명령 · 누가 · 언제 · 결과 한 줄, 새것 먼저 (0.12.0), 되돌려 둔 줄은 undone 과 함께 (0.13.0) | 아니오 |
+| undo · redo | path, revision | 마지막으로 고친 명령 하나를 되돌린다 · 되돌린 것을 다시 한다 — run 과 같은 답에 undone(redone) (0.13.0) | 그 파일 |
 | values | path, names, start, count | 값 격자 — 시리즈 값을 구간으로, 고칠 수 있는지와 까닭, 지문 (0.13.0) | 아니오 |
 
 - **run 의 동작**은 명령줄의 파일 동작과 같은 등록 하나에서 온다. 그래서 `equion 파일.equion 동작` 으로 칠 수 있는 것만 받고, 응답의 `command` 를 터미널에 그대로 치면 같은 일을 한다.
@@ -214,6 +215,21 @@ equion serve --stdio 폴더 [--who lectern]
 
 차트의 글은 vega-lite 한 블록이고 색을 적지 않는다. 월 자료처럼 글자 차례와 시간의 차례가 다르면 가로축에 `"sort": null` 이 있다.
 
+### 4.4 되돌리기 (0.13.0)
+
+파일 동작 하나가 되돌리기 한 번이다. 누가 했는지(화면 · 터미널 · Claude)는 가리지 않는다. 앞 내용은 equion 이 사용자 폴더에 두므로([파일 형식](formats.md#equion-파일--한-분석을-글-파일-하나에)) 화면은 요청만 하면 된다.
+
+```json
+{"undo": {"cmd": "est eq_c dlog(CP) c dlog(Y)", "who": "claude", "at": "2026-12-22T19:31:05+09:00", "summary": "OLS · 표본 1980Q2~2024Q4"}, "redo": null, "undo_why": null}
+```
+
+- **objects 의 세 칸**: `undo` 는 되돌릴 일, `redo` 는 다시 할 일이고 없으면 null 이다. `undo_why` 는 있어야 할 것을 되돌리지 못할 때의 까닭 한 문장이다. 파일이 equion 밖에서 바뀌었을 때 온다. 새 파일 · 옮긴 파일 · 복사한 파일은 셋 다 null 이다.
+- **누가**: `who` 가 화면이 아니면(`claude` · `terminal`) 되돌리기 전에 사람에게 묻는 것이 좋다.
+- **undo · redo 의 답**: run 과 같다(`changed` · `revision` · `command` · `summary` · `outline`, `data.stale`). `undone`(redo 면 `redone`)에 그 일이 온다. 고친 차례는 언제나 하나 올라간다. 본 판이 다르거나 파일이 밖에서 바뀌었으면 `conflict`, 되돌릴 것이 없으면 `input` 이고 파일은 그대로다.
+- **history**: 되돌려 둔 일이 맨 앞에 `"undone": true` 로 온다. 나머지는 지금 파일의 한 일 전부이고(`limit` 은 여기에만 센다) 그 칸이 없다. 같은 일이면 `cmd` 와 `at` 이 objects 의 것과 글자까지 같다. 되돌린 뒤 새로 고치면 `redo` 는 null 이 되고 그 줄들도 없어진다.
+- **명령 줄**: `undo` · `redo` 는 파일의 동작이기도 하다(`equion 파일.equion undo`). readonly 인 line 에서는 `denied` 다. 그 자체는 한 일에 남지 않는다.
+- **시험할 때**: 환경 변수 `EQUION_UNDO_DIR` 로 임시 폴더를 주거나 `EQUION_UNDO=0` 으로 끈다.
+
 ## 5. 오류의 종류
 
 표 5. 오류의 kind
@@ -229,7 +245,7 @@ equion serve --stdio 폴더 [--who lectern]
 ## 6. 지키는 것
 
 - **폴더 안만**: 경로는 글자로 먼저 본 뒤(드라이브 글자·`\\서버` 경로·`..`·숨김 이름은 바로 거절) 실제 경로로 다시 본다. 링크·정션으로 폴더 밖을 가리켜도 거절한다. Windows 의 숨김·시스템 속성이 붙은 경로도 받지 않는다. 폼의 경로 칸과 문맥(context 의 folder)도 같다.
-- **등록된 것만**: 요청은 위 열일곱 가지와 bye 뿐이고, run 과 line 은 등록된 동작만 받는다. 식은 방정식 파서의 허용 목록을 통과해야 계산된다. 빠른 실행 줄은 equion 의 명령만 읽는다 — 다른 프로그램의 명령 문법은 받지 않는다.
+- **등록된 것만**: 요청은 위 열아홉 가지와 bye 뿐이고, run 과 line 은 등록된 동작만 받는다. 식은 방정식 파서의 허용 목록을 통과해야 계산된다. 빠른 실행 줄은 equion 의 명령만 읽는다 — 다른 프로그램의 명령 문법은 받지 않는다.
 - **Python 을 돌리지 않는다**: 스크립트의 Python 단계와 노트의 Python 블록은 건너뛴다(EQUION_NO_PYTHON). 그런 일은 터미널에서 한다.
 - **바깥에 요청하지 않는다**: 인터넷에 닿는 동작이 없다.
 - **함께 쓰기**: 고치는 동작은 파일의 자물쇠 안에서 읽고, 고치고, 한 일을 적고, 쓴다. 터미널의 명령과 한꺼번에 고쳐도 둘 다 남는다.

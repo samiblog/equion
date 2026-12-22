@@ -19,6 +19,8 @@ test_filecmds.py — 파일 중심 명령줄(D68 F2): `equion 파일.equion 동�
   L. 0.12.0 동작(D76): 그룹 · 계절조정 · 낮은 주기 나누기 · Wald·누락·불필요 변수 · 식 보기(잔차·재귀·시차) · 시스템(SUR·3SLS) ·
      예측 평가 · 시나리오의 외생 경로·조정항·목표 맞추기 · 할 수 있는 일(verbs) · 빠른 실행 줄 문법
   M. 값 고치기(D77): 명령줄의 칸 꼴 · 다시 돌리면 같은 파일 · 월·연 자료의 기간 · 풀이 결과 다시 보기(solution)
+  N. 차트의 모양(D77): 고친 것만 남기기 · auto · 축·값·기준선·전망 · 다시 돌리면 같은 그래프
+  P. 되돌리기(D77): undo·redo · 고친 차례는 오르기만 · 밖에서 바뀐 파일은 거절 · 덮어쓴 파일 · 한도 · 끄기
 """
 
 import contextlib
@@ -35,6 +37,7 @@ import traceback
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+os.environ.setdefault("EQUION_UNDO", "0")                  # 사용자 폴더에 되돌리기용 내용을 남기지 않게
 os.chdir(ROOT)
 
 import numpy as np  # noqa: E402
@@ -565,6 +568,7 @@ def _new_actions(tmp):
             pass
     check("L16 틀린 줄은 ActionError(까닭과 꼴)", not errs, f"{errs}")
     _edit_cells(tmp)
+    _undo_section(tmp)
 
 
 def _edit_cells(tmp):
@@ -670,6 +674,114 @@ def _edit_cells(tmp):
     run([q, "edit", "CP=-1@2019Q4"])
     c, o, e = run([q, "show", "g_log"])
     check("N7 자료가 바뀌어 그릴 수 없게 되면 까닭 — 다른 보기는 그대로", c == 3 and "로그 눈금" in e and run([q, "show"])[0] == 0, e[:200])
+
+
+def _undo_section(tmp):
+    print("\n== P. 되돌리기 (D77 d) ==")
+    from unittest import mock
+    from equion.workfile import undo
+    store = os.path.join(tmp, "앞 내용")
+    q = os.path.join(tmp, "되돌리기.equion")
+    body = lambda: {k: v for k, v in doc(q).items() if k not in ("revision", "modified")}        # noqa: E731
+    with mock.patch.dict(os.environ, {"EQUION_UNDO": "1", "EQUION_UNDO_DIR": store}):
+        run(["new", q, "--example", "macro_q"])
+        c0, _, e0 = run([q, "undo"])
+        s0 = body()
+        run([q, "est", "eq_c", "dlog(CP) c dlog(Y)"])
+        s1 = body()
+        run([q, "edit", "R=1@2019Q4", "R=2@2019Q3", "Y=5@2019Q4"])
+        s2, rev = body(), doc(q)["revision"]
+        c, o, e = run([q, "undo"])
+        check("P1 되돌리면 그 명령을 하기 전과 같다(칸 여럿도 한 번에) — 한 일에서도 빠지고 고친 차례는 하나 오른다", c0 == 3 and "되돌릴 것이 없습니다" in e0
+              and c == 0 and body() == s1 and doc(q)["revision"] == rev + 1 and "edit" in o and md_shape(o), f"{e0} {e} {o[:300]}")
+        c, o, e = run([q, "undo"])
+        two = body()
+        c3, _, e3 = run([q, "undo"])
+        check("P2 이어서 되돌리면 처음까지 — 더는 없다고 알리고 파일은 그대로", c == 0 and two == s0 and c3 == 3 and doc(q)["revision"] == rev + 2, e3)
+        r1, r2 = run([q, "redo"]), run([q, "redo"])
+        c, _, e = run([q, "redo"])
+        check("P3 다시 하면 그대로 돌아온다(값이 비트까지)", r1[0] == r2[0] == 0 and body() == s2 and doc(q)["revision"] == rev + 4 and c == 3 and "다시 할" in e)
+        run([q, "undo"])
+        c, o, _ = run([q, "log"])
+        seen = "되돌려 둔 일 1개" in o
+        run([q, "memo", "n1", "새 일"])
+        c, _, e = run([q, "redo"])
+        check("P4 되돌린 뒤 새로 고치면 다시 할 것은 없어진다 · log 가 되돌려 둔 일을 알린다", seen and c == 3 and "되돌려 둔" not in run([q, "log"])[1])
+        raw = open(q, encoding="utf-8").read()
+        with open(q, "w", encoding="utf-8", newline="\n") as f:
+            f.write(raw.replace("새 일", "손으로"))
+        now = open(q, "rb").read()
+        c, _, e = run([q, "undo"])
+        st = undo.state(q)
+        check("P5 밖에서 고친 파일은 되돌리지 않고 까닭 — 파일은 한 글자도 그대로", c == 3 and "밖에서 바뀌었" in e and open(q, "rb").read() == now
+              and st["undo"] is None and "밖에서" in st["why"], e)
+        run([q, "memo", "n2", "그 뒤의 일"])
+        before = body()
+        run([q, "memo", "n3", "또"])
+        run([q, "undo"])
+        ok1 = body() == before
+        run([q, "undo"])
+        check("P6 그 뒤에 한 일부터는 다시 되돌릴 수 있다 — 손으로 고친 것까지만", ok1 and "손으로" in open(q, encoding="utf-8").read() and undo.state(q)["undo"] is None
+              and undo.state(q)["why"] is None)
+        run(["new", q, "--example", "toy_q", "--force"])
+        run([q, "undo"])
+        check("P7 --force 로 덮은 파일도 되돌린다", "손으로" in open(q, encoding="utf-8").read())
+        for t in ("show", "log"):
+            run([q, t])
+        c, o, _ = run([q, "log", "--script"])
+        check("P8 undo · redo 는 한 일에 남지 않는다(다시 돌릴 명령에도)", "undo" not in o and "redo" not in o)
+        with mock.patch.object(undo, "KEEP", 5):
+            for i in range(9):
+                run([q, "memo", "n1", f"글 {i}"])
+            home = undo._home(q)
+            kept = sorted(os.listdir(home))
+            backs = 0
+            while run([q, "undo"])[0] == 0:
+                backs += 1
+        check("P9 개수의 한도 — 오래된 것부터 지우고 남은 만큼 되돌린다", backs == 5 and len(kept) == 6 and "글 3" in open(q, encoding="utf-8").read(), f"{backs} {kept}")
+        with mock.patch.object(undo, "SIZE", 1):
+            for i in range(3):
+                run([q, "memo", "n1", f"크기 {i}"])
+        n = len(json.load(open(os.path.join(home, "index.json"), encoding="utf-8"))["steps"])
+        old = json.load(open(os.path.join(home, "index.json"), encoding="utf-8"))
+        old["steps"][-1]["at"] = "2020-01-01T00:00:00+09:00"
+        json.dump(old, open(os.path.join(home, "index.json"), "w", encoding="utf-8"))
+        c, _, e = run([q, "undo"])
+        check("P10 크기의 한도(바로 앞의 것 하나는 둔다) · 30일이 지난 일은 되돌리지 않는다", n == 1 and c == 3 and undo.state(q)["undo"] is None, f"{n} {e}")
+        run([q, "memo", "n1", "다시"])
+        moved = os.path.join(tmp, "옮긴 것.equion")
+        shutil.copy(q, moved)
+        st = undo.state(moved)
+        check("P11 옮기거나 복사한 파일은 되돌릴 것이 없다(까닭 글도 없다)", st == {"undo": None, "redo": None, "why": None, "undone": []})
+        dead = os.path.join(store, "0" * 24)
+        os.makedirs(dead)
+        os.utime(dead, (1, 1))
+        os.utime(os.path.join(store, "swept"), (1, 1))
+        run([q, "memo", "n1", "쓸기"])
+        check("P12 오래 고치지 않은 파일의 것은 하루에 한 번 지운다 — 쓰는 파일의 것은 둔다", not os.path.exists(dead) and os.path.exists(undo._home(q)))
+        with mock.patch.object(undo, "_put", side_effect=OSError(28, "디스크가 찼다")):
+            c, o, e = run([q, "memo", "n1", "그래도"])
+        check("P13 앞 내용을 쓰지 못해도 하던 일은 끝난다 — 그 일만 되돌릴 수 없다", c == 0 and "그래도" in open(q, encoding="utf-8").read()
+              and undo.state(q)["undo"] is None and undo.state(q)["why"], e)
+        for bad in ("{", "[]", '{"format": "equion-undo", "version": 1, "steps": [1], "at": 9, "first": 0, "tip": ""}'):
+            with open(os.path.join(undo._home(q), "index.json"), "w", encoding="utf-8") as f:
+                f.write(bad)
+            c, _, e = run([q, "undo"])
+            c2, _, e2 = run([q, "memo", "n1", "깨진 뒤"])
+            if c != 3 or c2 != 0:
+                break
+        check("P14 앞 내용의 목록이 깨져도 일은 된다", c == 3 and c2 == 0, f"{bad} {e} {e2}")
+        with open(q, "rb") as f, eqfile.locked(q):
+            pass
+        eqfile_wf = eqfile.read(q)
+        eqfile_wf.genr("Z1 = Y")
+        eqfile_wf.save(q)
+        c, _, e = run([q, "undo"])
+        check("P15 Python 의 wf.save 뒤에는 그 앞으로 되돌리지 않는다", c == 3 and "밖에서" in e and "Z1" in eqfile.read(q).data.columns)
+    with mock.patch.dict(os.environ, {"EQUION_UNDO": "0", "EQUION_UNDO_DIR": store + "2"}):
+        run([q, "memo", "n1", "끔"])
+        c, _, e = run([q, "undo"])
+        check("P16 EQUION_UNDO=0 이면 아무것도 두지 않는다", c == 3 and not os.path.exists(store + "2") and "꺼" in e, e)
 
 
 def test_suite():

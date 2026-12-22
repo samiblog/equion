@@ -22,6 +22,8 @@ test_serve.py — 작업 프로세스 규약 판 1·2(D70 F3 · D74): `equion se
      지금 칠 것의 설명 · 빈 줄은 기록 · 동작 하나의 설명서(? est) · 한 일로 된 기록(history) · 거절 · 파일 그대로
   Y. 값 격자와 지문(D77): 값 읽기(반올림 없음·결측·구간·그룹·식·고칠 수 없는 까닭) · 칸 여럿 고치기(한 일 한 줄·conflict·틀린 칸의 자리) ·
      지문(같으면 보기도 같다 — 모든 보기로 확인, 되돌리면 지문도 되돌아온다) · 보기만 하는 줄 · 풀이 결과 다시 보기 · 낱말 grid
+  Z. 차트 고치기(D77): 시리즈마다의 칸 · 미리보기 · 폼을 연 뒤 바뀌었는지 · 옛 화면의 대체 폼
+  N. 되돌리기(D77): 요청 undo·redo · objects 의 undo·redo·undo_why · history 의 undone · conflict 와 input
 """
 
 import contextlib
@@ -38,6 +40,7 @@ import traceback
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+os.environ.setdefault("EQUION_UNDO", "0")                  # 사용자 폴더에 되돌리기용 내용을 남기지 않게
 os.chdir(ROOT)
 
 import equion as eqn  # noqa: E402
@@ -611,6 +614,7 @@ def _main(tmp) -> int:
     _complete_section(tmp)
     _values_section(tmp)
     _chart_section(tmp)
+    _undo_section(tmp)
 
     print("[J] Lectern에 등록 — equion lectern install · status · uninstall (F5)")
     from equion.cli import lectern as L
@@ -1083,6 +1087,50 @@ def _chart_section(tmp):
     r = w.ok("run", path="빈.equion", action="edit", args={"cells": [{"name": "D1", "period": "2000Q1", "value": 1}]}, opts={"new": True})
     check("Z15 빈 파일의 할 일에도 '값 고치기'(시리즈 모두의 격자) — 첫 시리즈를 거기서", fv and fv[0]["do"] == {"grid": []} and '{"grid": []}' in sc and r["data"]["created"] == ["D1"], f"{fv}")
     w.close()
+
+
+def _undo_section(tmp):
+    print("[N] 되돌리기 — 요청 undo · redo (D77 d)")
+    from unittest import mock
+    root = os.path.join(tmp, "되돌리기")
+    os.makedirs(root)
+    F = "나라.equion"
+    path = os.path.join(root, F)
+    with mock.patch.dict(os.environ, {"EQUION_UNDO": "1", "EQUION_UNDO_DIR": os.path.join(tmp, "되돌리기 자리")}):
+        w = Worker(root)
+        h = w.ok("hello", protocol=2, client="Lectern Studio", ui={})
+        w.ok("run", action="new", values={"source": "example", "example": "macro_q"})
+        o0 = w.ok("objects", path=F)
+        none = w.call("undo", path=F)
+        w.ok("line", path=F, text="est eq_c dlog(CP) c dlog(Y)")
+        subprocess.run([sys.executable, "-X", "utf8", "-m", "equion", F, "memo", "n1", "터미널의 글"], cwd=root, capture_output=True,
+                       env={**os.environ, "EQUION_WHO": "claude", "PYTHONPATH": ROOT})
+        o1, h1 = w.ok("objects", path=F), w.ok("history", path=F)["items"]
+        check("N1 objects 에 되돌릴 일(명령 · 누가 · 언제 · 결과) — history 의 줄과 같은 글자 · 새 파일에는 없다", "undo" in h["ops"] and "redo" in h["ops"]
+              and [o0[k] for k in ("undo", "redo", "undo_why")] == [None] * 3 and none["kind"] == "input" and o1["undo"] == h1[0]
+              and o1["undo"]["who"] == "claude" and o1["undo"]["cmd"].startswith("memo n1") and not any("undone" in x for x in h1), f"{o1['undo']} {h1[:1]}")
+        r = w.ok("undo", path=F, revision=o1["revision"])
+        o2, h2 = w.ok("objects", path=F), w.ok("history", path=F)["items"]
+        check("N2 undo 의 답은 run 과 같은 꼴에 undone — 다시 읽으면 redo 와 undone 줄이 있다", r["changed"] and r["revision"] == o1["revision"] + 1 == o2["revision"]
+              and r["command"] == "undo" and r["undone"] == o1["undo"] == o2["redo"] and r["outline"]["revision"] == r["revision"] and "stale" in r["data"]
+              and h2[0] == {**h1[0], "undone": True} and h2[1:] == h1[1:] and o2["undo"]["cmd"].startswith("est eq_c"), f"{r['command']} {h2[:2]}")
+        late = w.call("undo", path=F, revision=o1["revision"])
+        ro = w.call("line", path=F, text="undo", readonly=True)
+        r = w.ok("redo", path=F, revision=o2["revision"])
+        check("N3 본 판이 다르면 conflict · readonly 줄의 undo 는 denied · redo 로 돌아온다", late["kind"] == "conflict" and ro["kind"] == "denied"
+              and r["redone"] == o1["undo"] and w.ok("history", path=F)["items"] == h1)
+        raw = open(path, encoding="utf-8").read()
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(raw.replace("터미널의 글", "손으로 고친 글"))
+        o3 = w.ok("objects", path=F)
+        bad = w.call("undo", path=F)
+        check("N4 밖에서 고치면 undo 는 null 이고 까닭 — 요청하면 conflict, 파일은 그대로", o3["undo"] is None and "밖에서" in o3["undo_why"] and bad["kind"] == "conflict"
+              and "손으로 고친 글" in open(path, encoding="utf-8").read(), f"{o3['undo_why']} {bad}")
+        r = w.ok("line", path=F, text="genr YD = Y - G")
+        u = w.ok("line", path=F, text="undo")
+        check("N5 명령 줄에 친 undo — 만든 시리즈가 사라진다", r["changed"] and u["changed"] and u["data"]["undone"]["who"] == "lectern"
+              and "YD" not in eqfile.read(path).data.columns and w.ok("line", path=F, text="undo", dry=True)["changes"], f"{u['command']}")
+        w.close()
 
 
 def _values_section(tmp):

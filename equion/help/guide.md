@@ -51,12 +51,17 @@
 읽기 → 고치기 → 한 일 한 줄 → 쓰기를 한 번에 해서, 사람이 Lectern에서 같은 파일을 고치고 있어도 꼬이지 않는다(기다렸다 하고, 오래 쥐고 있으면
 '고치는 중' — 종료 코드 3, 잠시 뒤 다시).
 
+사람이 되돌려 달라고 하면 `undo`(마지막으로 고친 명령 하나 — 이어서 치면 그 앞의 것), 도로 하려면 `redo`. `undo` 는 누가 한 일이든 되돌리므로 먼저 `log --last 3` 으로
+마지막 일이 무엇인지 보고, 사람이 한 일이면 그 일을 말하고 묻는다. 잘못 고친 것을 거꾸로 고쳐 덮지 말고 `undo` 를 쓴다 — 한 일이 깨끗하게 남는다.
+
 <!-- equion:auto file-actions -->
 | 동작 | 하는 일 | 파일을 | 예 |
 |---|---|---|---|
 | `show` | 파일 개요(시리즈·객체·낡은 결과·최근에 한 일) 또는 시리즈·객체 하나 | 보기 | `equion toy.equion show eq_cn` |
 | `series` | 시리즈 값 표(기간 × 시리즈) | 보기 | `equion toy.equion series Y CN --last 8` |
 | `log` | 누가·언제·무엇을 했나(명령·결과). --script면 그대로 다시 돌릴 명령 줄 | 보기 | `equion toy.equion log --script` |
+| `undo` | 마지막으로 이 파일을 고친 명령 하나를 되돌린다 — 이 PC에서 최근 30일, 50번까지. 누가 한 일인지 함께 보인다 | 고친다 | `equion toy.equion undo` |
+| `redo` | 되돌린 명령을 다시 한다 — 그 뒤에 새로 고친 것이 없을 때 | 고친다 | `equion toy.equion redo` |
 | `check` | 형식과 낡은 결과(지문이 맞지 않는 추정·풀이) | 보기 | `equion toy.equion check` |
 | `import` | 자료 파일의 시리즈를 이 파일로 — 같은 이름은 바꾸고, 파일 끝이 더 뒤면 기간을 늘린다 | 고친다 | `equion toy.equion import 새자료.xlsx --names CPI` |
 | `genr` | 식으로 시리즈를 만들거나 바꾼다(표본 구간만 — 밖은 그대로) | 고친다 | `equion toy.equion genr "YD = Y - G"` |

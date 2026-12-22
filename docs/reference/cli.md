@@ -209,6 +209,8 @@ helptext("toy.equion", "an", "--help")
     show       보기 — 파일 개요(시리즈·객체·낡은 결과·최근에 한 일) 또는 시리즈·객체 하나
     series     값 보기 — 시리즈 값 표(기간 × 시리즈)
     log        한 일 — 누가·언제·무엇을 했나(명령·결과). --script면 그대로 다시 돌릴 명령 줄
+    undo       되돌리기 — 마지막으로 이 파일을 고친 명령 하나를 되돌린다 — 이 PC에서 최근 30일, 50번까지. 누가 한 일인지 함께 보인다 (파일을 고친다)
+    redo       되돌린 것 다시 하기 — 되돌린 명령을 다시 한다 — 그 뒤에 새로 고친 것이 없을 때 (파일을 고친다)
     check      검사 — 형식과 낡은 결과(지문이 맞지 않는 추정·풀이)
     import     자료 가져오기 — 자료 파일의 시리즈를 이 파일로 — 같은 이름은 바꾸고, 파일 끝이 더 뒤면 기간을 늘린다 (파일을 고친다)
     genr       시리즈 만들기 — 식으로 시리즈를 만들거나 바꾼다(표본 구간만 — 밖은 그대로) (파일을 고친다)
@@ -244,6 +246,8 @@ helptext("toy.equion", "an", "--help")
   equion toy.equion show eq_cn
   equion toy.equion series Y CN --last 8
   equion toy.equion log --script
+  equion toy.equion undo
+  equion toy.equion redo
   equion toy.equion check
   equion toy.equion import 새자료.xlsx --names CPI
   equion toy.equion genr "YD = Y - G"

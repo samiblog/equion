@@ -15,6 +15,9 @@ Equion의 판별 변경 기록. 새것이 위에 있습니다. 설계 결정은 
 - **차트의 모양** `equion 파일.equion graph g_y Y CP R --transform yoy --set "R=right level" --line "2008Q4=위기" --forecast 2020Q1` — 모양(선 · 막대 ·
   쌓은 막대 · 영역 · 점), 값(수준 · 로그 · 차분 · 전기 대비 · 전년 대비 · 지수), 왼쪽과 오른쪽 축의 제목 · 범위 · 로그 눈금, 기준선, 전망 구간, 범례 자리.
   시리즈 없이 치면 준 것만 고치고 `auto` 는 자동으로 되돌린다. 라이브러리는 `wf.graph(…, look={…})`. 색은 전처럼 Lectern 에서 고른다.
+- **되돌리기** `equion 파일.equion undo` · `redo` — 마지막으로 고친 명령부터 하나씩, 누가 한 일이든. 파일은 그 일을 하기 전의 내용이 되고 고친 차례는 하나 올라간다.
+  equion 명령 밖에서 바뀐 파일은 되돌리지 않는다. 앞 내용은 이 PC 의 사용자 폴더(`%LOCALAPPDATA%\equion\undo`)에 파일마다 50번 · 30일 · 200MB 까지 두고
+  오래된 것부터 지운다. `EQUION_UNDO=0` 이면 두지 않는다. 작업 프로세스에는 요청 `undo` · `redo` 와 `objects` 의 `undo` · `redo` · `undo_why`, `history` 의 `undone`.
 - **풀이 결과 다시 보기** `equion 파일.equion solution 모형 [--scenario 이름]` — 다시 풀지 않고 solve · forecast 와 같은 표를. 객체 화면의 '보기' 에도.
 - **작업 프로세스**(규약 판은 2 그대로): 요청 `values`(값 격자 — 반올림하지 않은 수, 고칠 수 있는지와 까닭, 다음 기간), `objects` 의 항목마다 지문 `digest`(같으면 그
   객체의 보기도 같다), `line` 의 `readonly`(파일을 고치는 줄이면 하지 않고 denied), `run` · `line` 응답의 `view`(같은 표를 다시 볼 보기 명령), 틀린 칸의 자리

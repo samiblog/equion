@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 
 from ..reporting import markdown as md
-from . import eqfile
+from . import eqfile, undo
 from .output import verbose
 
 
@@ -91,6 +91,7 @@ class Result:
     changed: bool = False
     command: Optional[str] = None     # 한 일에 남긴 명령(run_action 이 채운다)
     view: Optional[str] = None        # 고친 결과의 표를 다시 볼 보기 명령(같은 표가 나오는 것이 있을 때만 — D77)
+    written: bool = False             # 동작이 파일을 스스로 썼다(되돌리기 — 한 일에 적지 않는다)
 
 
 @dataclass
@@ -190,6 +191,8 @@ def run_action(path: str, name: str, args: dict = None, opts: dict = None, who: 
             return res
         eqfile.check_writable(path)                   # 계산하기 전에 — 읽기 전용이면 바로 알린다
         with eqfile.locked(path):
+            with open(path, "rb") as f:
+                before = f.read()                     # 되돌리기용 — 고치기 앞의 글 그대로
             wf = eqfile.read(path)
             now = wf._source["revision"]
             if revision is not None and int(revision) != now:
@@ -197,10 +200,12 @@ def run_action(path: str, name: str, args: dict = None, opts: dict = None, who: 
                                            "다시 읽은 뒤 고르세요. 아무것도 바꾸지 않았습니다")
             res = a.run(wf, ctx, **args, **opts)
             res.command = ctx.command                 # 동작이 줄여 적었을 수 있다(edit)
-            if res.changed:
-                wf._log.append({"at": eqfile.now_iso(), "who": who, "cmd": ctx.command, "summary": res.summary})
+            if res.changed and not res.written:
+                done = {"at": eqfile.now_iso(), "who": who, "cmd": ctx.command, "summary": res.summary}
+                wf._log.append(done)
                 eqfile.write(wf, path)
                 res.data["revision"] = wf._source["revision"]
+                undo.record(path, before, done)
             return res
     finally:
         verbose(old)
@@ -247,11 +252,25 @@ def new_file(path: str, data: str = None, freq: str = None, start: str = None, e
                         "summary": f"새 파일 — {_range_text(wf)} · 시리즈 {len(wf.data.columns)}" + (f" ({src}에서)" if src else "")})
         if force and os.path.exists(path):
             wf._source = None
-        eqfile.write(wf, path, force=force)
+        _write_new(wf, path, force)
     finally:
         verbose(old)
     body = _overview_md(wf, os.path.basename(path))
     return Result(f"새 파일 {os.path.basename(path)}", body, data=_overview_data(wf, path), summary="새 파일", changed=True)
+
+
+def _write_new(wf, path: str, force: bool) -> None:
+    """새 파일로 쓴다. 있던 파일을 덮었으면 되돌릴 수 있게 앞의 글을 남기고, 아니면 전에 같은 자리에 있던 파일의 것을 지운다."""
+    with eqfile.locked(path):
+        before = None
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                before = f.read()
+        eqfile.write(wf, path, force=force)
+        if before is None:
+            undo.forget(path)
+        else:
+            undo.record(path, before, wf._log[-1])
 
 
 def snapshot(project, path: str, models: Sequence[str] = (), title: str = None, force: bool = False, who: str = None) -> Result:
@@ -280,7 +299,7 @@ def snapshot(project, path: str, models: Sequence[str] = (), title: str = None, 
                         "summary": f"프로젝트 {project.name}에서" + (f" · 자료 {vint}" if vint else "")
                                    + (f" · 모형 {', '.join(models)}" if models else "")})
         wf._source = None
-        eqfile.write(wf, path, force=True)
+        _write_new(wf, path, True)
     finally:
         verbose(old)
     body = _overview_md(wf, os.path.basename(path))
@@ -693,12 +712,53 @@ def _log(wf, ctx, last=20, script=False):
         return Result("다시 돌릴 명령", _doc(f"{fname} — 다시 돌릴 명령", f"한 일 {len(lines)}개를 차례대로 — 그대로 치면 같은 파일이 됩니다.",
                                        [("명령", body)]), data={"script": lines})
     sel = items[-int(last):] if last else items
+    undone = undo.state(ctx.path)["undone"]
+    gone = f" 되돌려 둔 일 {len(undone)}개 — `{undone[-1]['cmd']}` 부터 redo 로 다시 합니다." if undone else ""
     if not sel:
-        return Result("한 일", _doc(f"{fname} — 한 일", "아직 한 일이 없습니다."), data={"log": []})
+        return Result("한 일", _doc(f"{fname} — 한 일", "아직 한 일이 없습니다." + gone), data={"log": [], "undone": undone})
     df = pd.DataFrame([{"언제": str(x.get("at", ""))[:16].replace("T", " "), "누가": _WHO_KO.get(x.get("who"), x.get("who")),
                         "명령": f"`{x.get('cmd', '')}`", "결과": x.get("summary", "")} for x in sel])
-    return Result("한 일", _doc(f"{fname} — 한 일", f"한 일 {len(items)}개 가운데 끝 {len(sel)}개.", [("한 일", T.table("한 일", df))]),
-                  data={"log": sel, "total": len(items)})
+    return Result("한 일", _doc(f"{fname} — 한 일", f"한 일 {len(items)}개 가운데 끝 {len(sel)}개." + gone, [("한 일", T.table("한 일", df))]),
+                  data={"log": sel, "total": len(items), "undone": undone})
+
+
+def _step_text(x: dict) -> str:
+    return f"`{x['cmd']}` ({_WHO_KO.get(x.get('who'), x.get('who'))} · {str(x.get('at', ''))[:16].replace('T', ' ')})"
+
+
+def _moved(ctx, back: bool) -> Result:
+    """되돌리기 · 다시 하기 — 파일을 그때의 내용으로 바꿔 쓴 뒤 무엇을 했고 다음은 무엇인지."""
+    fname = os.path.basename(ctx.path)
+    x = undo.move(ctx.path, back)
+    wf = eqfile.read(ctx.path)
+    left = undo.state(ctx.path)
+    old = eqfile.stale(wf)
+    what = "되돌렸습니다" if back else "다시 했습니다"
+    lines = [f"{_step_text(x)} — {x.get('summary') or ''}".rstrip(" —")]
+    if left["undo"]:
+        lines.append(f"- 한 번 더 되돌리면(`undo`): {_step_text(left['undo'])}")
+    if left["redo"]:
+        lines.append(f"- 다시 하려면(`redo`): {_step_text(left['redo'])}")
+    secs = [("한 것", "\n".join([lines[0], ""] + lines[1:]).rstrip())]
+    if old:
+        secs.append(("낡은 결과", "\n".join(f"- {s['detail']}" for s in old)))
+    rev = wf._source["revision"]
+    return Result(what, _doc(f"{fname} — {what}", f"파일은 {'그 일을 하기 전' if back else '그 일을 한 뒤'}의 내용이고, 고친 차례는 {rev} 입니다.", secs),
+                  data={"undone" if back else "redone": x, "undo": left["undo"], "redo": left["redo"], "stale": old, "revision": rev},
+                  summary=f"{what} — {x['cmd']}", changed=True, written=True)
+
+
+@action(FileAction("undo", "되돌리기", "파일", True,
+                   help="마지막으로 이 파일을 고친 명령 하나를 되돌린다 — 이 PC에서 최근 30일, 50번까지. 누가 한 일인지 함께 보인다",
+                   example="equion toy.equion undo"))
+def _undo(wf, ctx):
+    return _moved(ctx, True)
+
+
+@action(FileAction("redo", "되돌린 것 다시 하기", "파일", True, help="되돌린 명령을 다시 한다 — 그 뒤에 새로 고친 것이 없을 때",
+                   example="equion toy.equion redo"))
+def _redo(wf, ctx):
+    return _moved(ctx, False)
 
 
 @action(FileAction("check", "검사", "보기", False, help="형식과 낡은 결과(지문이 맞지 않는 추정·풀이)",

@@ -174,7 +174,7 @@ class Server:
         self.ops = {"hello": self.hello, "list": self.list, "outline": self.outline, "catalog": self.catalog,
                     "view": self.view, "run": self.run, "new": self.new, "check": self.check, "docs": self.docs,
                     "screen": self.screen, "form": self.form, "objects": self.objects, "verbs": self.verbs, "line": self.line, "complete": self.complete,
-                    "history": self.history, "values": self.values}
+                    "history": self.history, "values": self.values, "undo": self.undo, "redo": self.redo}
 
     # -- 요청마다 ------------------------------------------------------------
     def hello(self, protocol: int = PROTOCOL, client: str = "lectern", client_version: str = None, ui: dict = None) -> dict:
@@ -402,8 +402,20 @@ class Server:
     def history(self, path: str, limit: int = 100) -> dict:
         """0.12.0 — 이 파일의 한 일로 된 명령 기록(새것 먼저 — 명령 · 누가 · 언제 · 결과 한 줄). 보기만 한 명령은 파일에 남지 않는다."""
         from . import quick as Q
+        from ..workfile import undo
         full = inside(self.root, path)
-        return {"path": _rel(self.root, full), "items": Q.history(self._wf(full), max(1, min(int(limit), 1000)))}
+        gone = [{**x, "undone": True} for x in undo.state(full)["undone"]]   # 되돌려 둔 일 — 파일의 한 일에는 없다
+        return {"path": _rel(self.root, full), "items": gone + Q.history(self._wf(full), max(1, min(int(limit), 1000)))}
+
+    def undo(self, path: str, revision: int = None) -> dict:
+        """0.13.0 — 마지막으로 고친 명령 하나를 되돌린다. 답은 run 과 같고 undone 에 그 명령."""
+        out = self.run("undo", path, revision=revision)
+        return {**out, "undone": out["data"]["undone"]}
+
+    def redo(self, path: str, revision: int = None) -> dict:
+        """0.13.0 — 되돌린 명령을 다시 한다. 답은 run 과 같고 redone 에 그 명령."""
+        out = self.run("redo", path, revision=revision)
+        return {**out, "redone": out["data"]["redone"]}
 
     def screen(self, name: str = "start", context: dict = None) -> dict:
         """판 2 — 화면 하나의 자료. start: 파일이 없으면 '예제로 바로 시작', 새 파일 폼, 이 프로젝트의 Equion 파일.
@@ -431,10 +443,11 @@ class Server:
 
     def objects(self, path: str) -> dict:
         """0.12.0 — 사이드바의 객체 목록: 묶음(시리즈 · 풀이 결과 · 그룹 · 식 · … · 메모)마다 이름·아이콘·한 줄 설명·낡음·접어 둘지."""
-        from ..workfile import eqfile
+        from ..workfile import eqfile, undo
         from . import objects as O
         full = inside(self.root, path)
-        return O.object_list(eqfile.read(full), _rel(self.root, full), self.ui)
+        s = undo.state(full)
+        return {**O.object_list(eqfile.read(full), _rel(self.root, full), self.ui), "undo": s["undo"], "redo": s["redo"], "undo_why": s["why"]}
 
     def verbs(self, path: str, names: list = None) -> dict:
         """0.12.0 — 고른 이름들로 할 수 있는 일(오른쪽 메뉴): 보기·할 일마다 이름표·도움말·명령 줄·누르면 할 명령(do)."""

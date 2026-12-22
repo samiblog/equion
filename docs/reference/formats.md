@@ -552,6 +552,11 @@ True ['baseline']
 터미널)이 고쳤으면(`revision`이 달라졌으면) 덮어쓰지 않고 `ConflictError`를 냅니다(`force=True`면 덮어씁니다). 임시 파일에 다 쓴 뒤
 바꿔 끼우므로 반쪽 파일이 남지 않습니다. 다른 워크파일을 같은 이름으로 저장하면 덮어쓰고 `revision`은 이어집니다.
 
+**되돌리기용 앞 내용**(0.13.0): 파일 동작이 파일을 고칠 때마다 고치기 앞의 글을 이 PC의 사용자 폴더에 둡니다 — Windows
+`%LOCALAPPDATA%\equion\undo`, macOS `~/Library/Application Support/equion/undo`, 그 밖 `~/.local/state/equion/undo`. 파일마다(전체 경로로 정한
+이름의) 폴더 하나에 `index.json`(명령 · 누가 · 언제 · 지금 자리)과 그때그때의 글(`.gz`)이 듭니다. 한도는 파일마다 50번 · 30일 · 200MB이고 넘으면 오래된
+것부터 지웁니다. `.equion` 파일에는 아무것도 더하지 않습니다. `EQUION_UNDO=0`이면 두지 않고, `EQUION_UNDO_DIR`로 자리를 바꿉니다.
+
 **검사**: `equion check 파일.equion`이 모양(머리 · 기간 · 값의 길이와 숫자 · 이름 겹침 · 객체 종류)과 낡은 결과를 봅니다 — 모양이
 틀리면 종료 코드 3, 낡은 결과는 알리되 0(`--strict`면 3), `--json`이면 `{"ok", "problems", "stale", …}`. 모양의 정의는 JSON Schema
 파일(패키지의 `equion/workfile/equion.schema.json`)에도 있습니다.

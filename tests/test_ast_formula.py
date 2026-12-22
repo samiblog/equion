@@ -21,6 +21,7 @@ import pandas as pd
 
 # 같은 폴더의 ast_formula 모듈 임포트
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # 프로젝트 루트
+os.environ.setdefault("EQUION_UNDO", "0")                  # 사용자 폴더에 되돌리기용 내용을 남기지 않게
 from equion.formula.ast_formula import (
     user_to_pandas,
     user_to_solver,

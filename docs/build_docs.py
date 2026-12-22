@@ -625,6 +625,7 @@ def main(argv=None) -> int:
     # 작업 기록의 '누가'는 실행 환경(Claude Code 안이면 claude)에 따라 다르다 — 문서 출력은 어디서 만들어도 같게
     os.environ["EQUION_WHO"] = "python"
     base = tempfile.mkdtemp(prefix="eqn-docs-")
+    os.environ.update(EQUION_UNDO="1", EQUION_UNDO_DIR=os.path.join(base, ".undo"))   # 되돌리기용 앞 내용은 사용자 폴더 대신 여기에
     expected_exports = set()
     try:
         files = doc_files(a.only)
