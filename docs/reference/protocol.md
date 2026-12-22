@@ -45,7 +45,7 @@ equion serve --stdio 폴더 [--who lectern]
 | docs | 없음 | 함께 설치된 사람용 문서 — 문서마다 file · title · group · text(md). group 은 chapter(Lectern 사용설명서의 Equion 장) · guide(따라하기) · manual(사용설명서) (0.10.1, group 은 0.11.1) | 아니오 |
 | screen | name, context | 화면 하나의 블록들 — 시작 화면(start), 객체 화면(object — 0.12.0) (판 2, 0.11.0) | 아니오 |
 | form | action, path, values, changed, context | 동작 하나의 폼 — 칸·값·오류·미리보기·만들 수 있는지·단추 글 (판 2, 0.11.0) | 아니오 |
-| objects | path | 사이드바의 객체 목록 — 묶음마다 이름·종류·아이콘·한 줄 설명·낡음·접어 둘지 (0.12.0), 지문(digest)과 되돌릴 일(undo · redo · undo_why — 0.13.0) | 아니오 |
+| objects | path | 사이드바의 객체 목록 — 묶음마다 이름·종류·아이콘·한 줄 설명·낡음·접어 둘지 (0.12.0), 지문(digest)과 되돌릴 일(undo · redo · undo_why — 0.13.0), 낡은 결과(stale)와 머리의 조각(parts — 0.14.0) | 아니오 |
 | verbs | path, names | 고른 이름들로 할 수 있는 일 — 오른쪽 메뉴의 항목(이름표·갈래·도움말·명령 줄·누르면 할 명령) (0.12.0) | 아니오 |
 | line | path, text, dry, charts, revision, readonly | 빠른 실행 줄 한 줄을 동작 하나로 읽어 run 처럼 한다. dry 면 읽은 명령만, `?` 면 칠 수 있는 꼴, `? 동작` 이면 그 동작의 설명서 (0.12.0), readonly 면 파일을 고치는 줄은 거절 (0.13.0) | 동작에 따라 |
 | complete | path, text, cursor, history | 명령 줄의 제안 — 지금 치는 낱말에 맞는 이름들, 흐린 글자와 받으면 바꿀 곳, 지금 칠 것의 설명 (0.12.0) | 아니오 |
@@ -120,6 +120,21 @@ equion serve --stdio 폴더 [--who lectern]
 - **complete 의 응답**: `{"text", "cursor", "state", "items": [{"label", "insert", "kind", "detail"}], "token": {"from", "to", "text"}, "ghost", "accept": {"from", "to", "text"}, "ghost_from"?, "hint"}`. `items` 는 지금 치는 낱말(`token`)에 맞는 것 — 첫 낱말이면 동작 · 줄이기 · 시리즈, 식 안이면 시리즈 · 그룹 · 함수(`dlog(` · `@pc(` …), 자리마다 그 종류(wald 는 식, solve 는 모형, `--scenario` 는 그 모형의 시나리오, 경로는 폴더 안의 자료 파일), `--` 뒤면 그 동작의 선택지, 고를 값이 있는 선택지 뒤면 그 값, 기간 자리면 자료 · 표본의 처음과 끝(해를 치면 그 해의 분기 · 달). 빈 줄이면 기록(`kind` history). `ghost` 는 커서 뒤에 흐리게 이을 글이고 받으면 `accept` 의 범위를 그 글로 바꾼다 — 앞서 친 줄(화면이 보낸 `history` 먼저, 그다음 파일의 한 일)이 지금 글로 시작하면 그 줄의 나머지(`ghost_from` 이 history), 아니면 첫 제안의 나머지다. `hint` 는 `{"action", "label", "help", "usage", "parts": [{"text", "kind", "current"}], "now": {"name", "help"}, "example", "changes"}` — 지금 동작의 꼴과 지금 칠 칸, 모르는 명령이면 `{"error"}`. 파일이 그대로면 다시 읽지 않으므로 칠 때마다 불러도 된다.
 - **history 의 응답**: `{"path", "items": [{"cmd", "who", "at", "summary"}]}` — 보기만 한 명령(show · an)은 파일에 남지 않으므로 화면이 따로 기억한다(complete 의 `history`).
 - **요청 글 objects**: 고른 것을 'Claude 에게 맡기기' 할 때 — `{path}` · `{names}`(띄어 쓴 이름들). Claude 는 `equion 파일 verbs 이름…` 으로 같은 메뉴를 명령과 함께 본다.
+
+- **objects 의 stale · parts**(0.14.0): `stale` 은 낡은 결과의 목록 `[{"object", "kind": "equation" 또는 "solution", "scenario"?, "detail"}]` 이고 없으면 빈 목록이다. `parts` 는 `head` 를 나눈 조각 `[{"text", "tip"?, "do"?}]` 이다 — 이으면(` · `) `head` 이고, `do` 가 있는 조각은 누르면 그 폼을 연다(지금은 표본). 화면은 조각의 말을 읽지 않는다.
+- **다시 계산**(0.14.0)은 요청이 아니라 파일 동작 `refresh` 다. 낡은 것이 있을 때만 `verbs` 에 나온다 — 파일 전체는 `file.refresh`(이름표에 수), 고른 것은 낡은 이름만 `names` 에 담긴다. 답의 `data` 는 아래와 같고, 다시 한 것이 없으면 `changed` 가 거짓이다. 진행 줄은 `다시 계산 — 이름`.
+
+```json
+{"done": [{"object": "eq_i", "kind": "equation", "method": "OLS", "n_obs": [178, 178], "r_squared": [0.0473, 0.0454],
+           "largest": {"name": "d(RL(-1))", "before": 0.0146, "after": 0.0111, "se": 0.0057}},
+          {"object": "nara", "kind": "solution", "scenario": "baseline", "forecast": false, "start": "2005Q1", "end": "2019Q4",
+           "counts": {"ok": 60, "partial": 0, "fallback": 0, "failed": 0},
+           "largest": {"name": "I", "period": "2012Q4", "before": 189.34, "after": 190.86, "pct": 0.8}}],
+ "failed": [{"object": "eq_v", "kind": "equation", "why": "…"}], "left": [], "series": [{"name": "YD", "expr": "YD = Y - G", "n": 1, "first": "2001Q2", "last": "2001Q2"}], "made": []}
+```
+
+- **이름 바꾸기**(`rename`)의 `data.renamed` 는 `[[옛 이름, 새 이름], …]` 이다 — 풀이 결과 시리즈까지. 화면은 이것으로 열린 창과 고른 것을 옮긴다. 그 일을 되돌리거나 다시 할 때도 같은 칸이 온다(되돌리면 거꾸로).
+- **견주기**(`compare`)의 폼은 칸 하나(select)이고 고를 것은 이 파일을 뺀 폴더 안의 작업 파일이다. 폴더 밖의 경로는 `denied`.
 
 이 낱말을 모르는 화면(Lectern 0.136 까지)은 새 요청을 쓰지 않으므로 그대로다. 객체 화면의 단추는 buttons 를 모르면 md 로 간다.
 
@@ -226,7 +241,7 @@ equion serve --stdio 폴더 [--who lectern]
 
 - **objects 의 세 칸**: `undo` 는 되돌릴 일, `redo` 는 다시 할 일이고 없으면 null 이다. `undo_why` 는 있어야 할 것을 되돌리지 못할 때의 까닭 한 문장이다. 파일이 equion 밖에서 바뀌었을 때 온다. 새 파일 · 옮긴 파일 · 복사한 파일은 셋 다 null 이다.
 - **누가**: `who` 가 화면이 아니면(`claude` · `terminal`) 되돌리기 전에 사람에게 묻는 것이 좋다.
-- **undo · redo 의 답**: run 과 같다(`changed` · `revision` · `command` · `summary` · `outline`, `data.stale`). `undone`(redo 면 `redone`)에 그 일이 온다. 고친 차례는 언제나 하나 올라간다. 본 판이 다르거나 파일이 밖에서 바뀌었으면 `conflict`, 되돌릴 것이 없으면 `input` 이고 파일은 그대로다.
+- **undo · redo 의 답**: run 과 같다(`changed` · `revision` · `command` · `summary` · `outline`, `data.stale`). `undone`(redo 면 `redone`)에 그 일이 온다. `data.renamed` 는 이 일로 이름이 바뀐 것 `[[방금까지의 이름, 지금 이름], …]` 이고, 이름을 바꾼 일이 아니면 빈 목록이다(0.14.0). 고친 차례는 언제나 하나 올라간다. 본 판이 다르거나 파일이 밖에서 바뀌었으면 `conflict`, 되돌릴 것이 없으면 `input` 이고 파일은 그대로다.
 - **history**: 되돌려 둔 일이 맨 앞에 `"undone": true` 로 온다. 나머지는 지금 파일의 한 일 전부이고(`limit` 은 여기에만 센다) 그 칸이 없다. 같은 일이면 `cmd` 와 `at` 이 objects 의 것과 글자까지 같다. 되돌린 뒤 새로 고치면 `redo` 는 null 이 되고 그 줄들도 없어진다.
 - **명령 줄**: `undo` · `redo` 는 파일의 동작이기도 하다(`equion 파일.equion undo`). readonly 인 line 에서는 `denied` 다. 그 자체는 한 일에 남지 않는다.
 - **시험할 때**: 환경 변수 `EQUION_UNDO_DIR` 로 임시 폴더를 주거나 `EQUION_UNDO=0` 으로 끈다.

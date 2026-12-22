@@ -95,6 +95,13 @@ def _public(step: dict) -> dict:
     return {k: step.get(k) for k in ("cmd", "who", "at", "summary")}
 
 
+def _pairs(step: dict) -> list:
+    """이름을 바꾼 일이면 [[옛 이름, 새 이름], …] — 되돌릴 때 화면이 열어 둔 창을 옮긴다(D79)."""
+    xs = step.get("renamed")
+    ok = isinstance(xs, list) and all(isinstance(x, (list, tuple)) and len(x) == 2 and all(isinstance(n, str) for n in x) for x in xs)
+    return [list(x) for x in xs] if ok else []
+
+
 def _age(step: dict) -> float:
     try:
         return (datetime.now(timezone.utc) - datetime.fromisoformat(step["at"])).total_seconds() / 86400
@@ -106,7 +113,7 @@ def _age(step: dict) -> float:
 # 쓰기 — 파일 동작이 부른다
 # ---------------------------------------------------------------------------
 def record(path: str, before: bytes, step: dict) -> None:
-    """동작 하나가 파일을 고친 뒤 — 앞의 글(before)과 그 동작(cmd · who · at · summary)을 남긴다. 되돌려 두었던 것들은 이제 다시 할 수 없으니 지운다.
+    """동작 하나가 파일을 고친 뒤 — 앞의 글(before)과 그 동작(cmd · who · at · summary, 이름을 바꿨으면 renamed)을 남긴다. 되돌려 두었던 것들은 이제 다시 할 수 없으니 지운다.
     실패해도 오류를 내지 않는다."""
     if not _on():
         return
@@ -122,7 +129,7 @@ def record(path: str, before: bytes, step: dict) -> None:
         for n in range(d["at"] + 1, len(d["steps"]) + 1):
             _remove(_snap(home, d["first"] + n))
         _put(home, d["first"] + d["at"], before)
-        d["steps"] = d["steps"][:d["at"]] + [_public(step)]
+        d["steps"] = d["steps"][:d["at"]] + [{**_public(step), **({"renamed": _pairs(step)} if _pairs(step) else {})}]
         d["at"] += 1
         d["tip"] = tip
         _trim(home, d)
@@ -134,7 +141,8 @@ def record(path: str, before: bytes, step: dict) -> None:
 
 
 def move(path: str, back: bool) -> dict:
-    """되돌리기(back) · 다시 하기 — 파일을 앞(뒤) 상태의 내용으로 바꿔 쓴다. 돌려주는 것: 그 명령(cmd · who · at · summary).
+    """되돌리기(back) · 다시 하기 — 파일을 앞(뒤) 상태의 내용으로 바꿔 쓴다. 돌려주는 것: 그 명령(cmd · who · at · summary)과
+    이 일로 바뀐 이름 renamed([[방금까지의 이름, 지금 이름], …] — 이름을 바꾼 일이 아니면 빈 목록).
 
     오류
         ConflictError: 파일이 equion 밖에서 바뀌었다 · NothingToUndo: 되돌릴(다시 할) 것이 없다 — 어느 쪽도 파일을 건드리지 않는다."""
@@ -167,7 +175,7 @@ def move(path: str, back: bool) -> dict:
     write_bytes(path, new)
     d["at"], d["tip"] = to, _sha(new)
     _save(home, d)
-    return _public(step)
+    return {**_public(step), "renamed": [x[::-1] if back else x for x in _pairs(step)]}
 
 
 def forget(path: str) -> None:

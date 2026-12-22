@@ -792,6 +792,14 @@ def main():
           wn_.obj("e").eq.cov_type == "hac" and wn_.obj("e").spec == "I c Y(-1) H2 ZZ" and quiet(wn_.obj("e").refresh).eq.cov_type == "hac"
           and [str(c) for c in wn_.obj("g_all")._columns()] == ["ZZ" if c == "COV" else c for c in before_])
 
+    wk_ = eqn.datasets.load("toy_q")
+    wk_._wt.data.data = wk_.data.rename(columns={"CN": "민간 소비", "I": "투자"})     # 가져온 파일의 한글 열 이름
+    wk_.graph("g_k", ["민간 소비", "투자", "Y"])
+    wk_.text("t_k", "투자는 Y를 따라간다")
+    r1_, r2_, r3_ = wk_.rename("민간 소비", "CN"), wk_.rename("투자", "I"), wk_.rename("Y", "GDP")
+    check("한글이거나 빈칸이 든 열 이름도 바꾼다 — 그래프까지, 메모에는 토씨가 붙은 이름도 찾아 알린다", wk_.obj("g_k").series == ["CN", "I", "GDP"]
+          and r1_["texts"] == [] and r3_["texts"] == ["t_k"] and quiet(wk_.equation("e_k").ls, "CN c GDP I").nobs == 200, f"{r1_} {r2_} {r3_}")
+
     wr, wq = world(), world(scale=1.02)
     wr["R"] = wr["R"] * 1.02
     wr.smpl("2000Q1", "2005Q4")                          # 지금 표본은 다시 계산과 상관이 없어야 한다

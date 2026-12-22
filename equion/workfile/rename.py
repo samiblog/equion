@@ -22,11 +22,19 @@ def swap(text: str, names: Mapping[str, str]) -> str:
         >>> swap("dlog(CP) c dlog(cp(-1)) @trend CP.yoy  # CP 의 식", {"cp": "CONS"})
         'dlog(CONS) c dlog(CONS(-1)) @trend CONS.yoy  # CP 의 식'
     """
+    whole = names.get(str(text).strip().lower())
+    if whole is not None:                                  # 이름 하나뿐인 글 — 빈칸이 든 열 이름도
+        return whole
     body, hash_, note = str(text).partition("#")
     return _WORD.sub(lambda m: names.get(m.group(0).lower(), m.group(0)), body) + hash_ + note
 
 
-_WORD = re.compile(r"(?<![A-Za-z0-9_@.])[A-Za-z_][A-Za-z0-9_]*")
+_WORD = re.compile(r"(?<![\w@.])[^\W\d]\w*")
+
+
+def _told(md: str, names: Mapping[str, str]) -> bool:
+    """메모의 글에 그 이름이 나오나 — 한글 토씨가 붙은 것(CP를)도."""
+    return any(re.search(rf"(?<![A-Za-z0-9_@.]){re.escape(k)}(?![A-Za-z0-9_])", str(md), re.IGNORECASE) for k in names)
 
 
 def _each(xs, names) -> list:
@@ -161,7 +169,7 @@ def _apply(wf, old: str, new: str, names: Dict[str, str], series: bool) -> dict:
     stale = {(x["object"].lower(), str(x.get("scenario") or "").lower()) for x in eqfile.stale(wf)}
     objs, resid = wf._dump_objects()
     kind = "series" if series else wf._objects[old.lower()].kind
-    texts = [o["name"] for o in objs if o["type"] == "text" and swap(o["md"].replace("#", " "), names) != o["md"].replace("#", " ")]
+    texts = [o["name"] for o in objs if o["type"] == "text" and _told(o["md"], names)]
     wide = {}                                              # 그래프의 이름 무늬(CP*) — 바꾼 뒤에 다른 것이 잡히면 이름으로 적는다
     fresh, touched = [], []
     for o in objs:

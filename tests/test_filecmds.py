@@ -980,6 +980,12 @@ def _refresh_section(tmp):
           and [x["name"] for x in j["series"]["diff"]] == ["G"] and j["series"]["diff"][0]["first"] == "2001Q1" and j["equations"][0]["name"] == "eq_c"
           and j["objects"]["only_b"] == [{"name": "n1", "kind": "text"}] and j["file"][0]["what"] == "표본" and "| 메모 | n1 | 넷째.equion |" in o
           and "## 다른 식" in o and "(없음)" not in o.split("## 다른 식")[0], f"{o}{e}"[:2500])
+    shutil.copy(h, os.path.join(home, "다섯째.equion"))
+    c, o, e = run(["다섯째.equion", "genr", "U = U + 0*@trend"], home)
+    c1, o1, _ = run(["다섯째.equion", "show"], home)
+    c2, o2, _ = run(["셋째.equion", "compare", "다섯째.equion"], home)
+    check("S14b 식의 지시자가 만든 열(TREND) — genr 의 결과와 한 일이 알리고, 개요가 무엇인지 말하고, 견주기에는 나오지 않는다", c == 0 and "TREND" in o
+          and "TREND" in doc(os.path.join(home, "다섯째.equion"))["log"][-1]["summary"] and "식의 @trend 이 만든 열" in o1 and "은(는) 같습니다" in o2, f"{o}{o2}"[:900])
     bad = [run(["셋째.equion", "compare", x], home) for x in ("셋째.equion", "없다.equion", "새.csv")]
     check("S15 compare — 같은 파일 · 없는 파일 · 자료 파일은 3 과 까닭", all(b[0] == 3 for b in bad) and "같은 파일" in bad[0][2] and "없습니다" in bad[1][2] and "작업 파일" in bad[2][2],
           str([b[2] for b in bad]))

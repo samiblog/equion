@@ -226,7 +226,7 @@ def run_action(path: str, name: str, args: dict = None, opts: dict = None, who: 
                 wf._log.append(done)
                 eqfile.write(wf, path)
                 res.data["revision"] = wf._source["revision"]
-                undo.record(path, before, done)
+                undo.record(path, before, {**done, "renamed": res.data.get("renamed")})
             return res
     finally:
         verbose(old)
@@ -411,7 +411,8 @@ def _series_rows(wf) -> List[dict]:
         s = wf.data[c]
         ok = s.dropna()
         meta = wf._meta.get(c) or {}
-        out.append({"name": str(c), "unit": meta.get("unit"), "desc": meta.get("desc"),
+        mark = wf._data.indicators.get(c)                  # 사람이 만들지 않은 열 — 무엇인지 말해 둔다
+        out.append({"name": str(c), "unit": meta.get("unit"), "desc": meta.get("desc") or (f"식의 {mark} 이 만든 열" if mark else None),
                     "first": wf._label(ok.index[0]) if len(ok) else None,
                     "last": wf._label(ok.index[-1]) if len(ok) else None,
                     "last_value": _num(ok.iloc[-1]) if len(ok) else None,
@@ -755,6 +756,7 @@ def _moved(ctx, back: bool) -> Result:
     """되돌리기 · 다시 하기 — 파일을 그때의 내용으로 바꿔 쓴 뒤 무엇을 했고 다음은 무엇인지."""
     fname = os.path.basename(ctx.path)
     x = undo.move(ctx.path, back)
+    names = x.pop("renamed")
     wf = eqfile.read(ctx.path)
     left = undo.state(ctx.path)
     old = eqfile.stale(wf)
@@ -769,7 +771,8 @@ def _moved(ctx, back: bool) -> Result:
         secs.append(("낡은 결과", _stale_text(old)))
     rev = wf._source["revision"]
     return Result(what, _doc(f"{fname} — {what}", f"파일은 {'그 일을 하기 전' if back else '그 일을 한 뒤'}의 내용이고, 고친 차례는 {rev} 입니다.", secs),
-                  data={"undone" if back else "redone": x, "undo": left["undo"], "redo": left["redo"], "stale": old, "revision": rev},
+                  data={"undone" if back else "redone": x, "undo": left["undo"], "redo": left["redo"], "stale": old, "revision": rev,
+                        "renamed": names},
                   summary=f"{what} — {x['cmd']}", changed=True, written=True)
 
 
@@ -824,12 +827,16 @@ def _import(wf, ctx, file, names=()):
 def _genr(wf, ctx, expr):
     if "=" not in expr:
         raise ActionError(f"'이름 = 식' 꼴이어야 합니다: {expr!r}")
+    had = set(wf._data.indicators)
     s = wf.genr(expr)
+    more = [str(c) for c in wf._data.indicators if c not in had]
     name = str(getattr(s, "name", None) or expr.split("=", 1)[0].strip())
     ok = s.dropna()
     return Result("genr", _doc(f"{name} — {os.path.basename(ctx.path)}", f"`{expr}` — 값 {len(ok)}개"
-                               + (f"({wf._label(ok.index[0])}~{wf._label(ok.index[-1])})" if len(ok) else "") + "."),
-                  data={"name": name, "n": int(len(ok))}, summary=f"{name} — 값 {len(ok)}개", changed=True)
+                               + (f"({wf._label(ok.index[0])}~{wf._label(ok.index[-1])})" if len(ok) else "") + "."
+                               + (f" 식의 지시자가 쓰는 열도 이 파일에 생겼습니다: {', '.join(more)}." if more else "")),
+                  data={"name": name, "n": int(len(ok)), **({"indicators": more} if more else {})},
+                  summary=f"{name} — 값 {len(ok)}개" + (f" · 지시자 열 {', '.join(more)}" if more else ""), changed=True)
 
 
 @action(FileAction("smpl", "표본", "자료", True,

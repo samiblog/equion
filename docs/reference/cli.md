@@ -191,7 +191,7 @@ helptext("info", "--help")
 `.equion` 파일 하나를 대상으로 하는 일입니다(D68). 첫 인자가 `.equion`으로 끝나면 그 파일의 동작으로 읽고, 동작 없이 부르면 개요(`show`)를 보입니다.
 결과는 Lectern 문서 모양의 md(첫 줄 제목 · 요약 · 표 캡션은 표 위)이고, `--json`이면 사전 하나, `--charts`면 vega-lite 차트 블록을 넣습니다(차트 자료는
 차트 안에, 색은 적지 않는다). `--cite`면 차트를 넣고 표·차트마다 자료 줄을 답니다 — 보고서에 그대로 옮길 글이고, Lectern Studio 가 그 줄로 표가 낡았는지 봅니다. `--out 파일.md`면 화면 대신 그 파일에 씁니다(UTF-8 — 이미 있으면 `--force`). 고치는 동작은 파일의 자물쇠를 쥔 채 읽기 → 고치기 → 한 일(`log`) 한 줄 → 쓰기를 한 번에 합니다. 보는 동작(`show` · `series` ·
-`log` · `check` · `an`)은 파일을 바꾸지 않습니다. 동작 목록과 선택지는 동작 등록(`equion.workfile.actions`)에서 나오며 화면의 폼과 Claude용 안내의 표도
+`log` · `check` · `compare` · `an`)은 파일을 바꾸지 않습니다. 동작 목록과 선택지는 동작 등록(`equion.workfile.actions`)에서 나오며 화면의 폼과 Claude용 안내의 표도
 같은 등록을 봅니다.
 
 ```python
@@ -225,6 +225,7 @@ helptext("toy.equion", "an", "--help")
     forecast   전망 — 필요하면 기간을 늘리고 외생 경로를 채운 뒤 푼다 (파일을 고친다)
     memo       메모 — 메모(Markdown 글)를 쓴다 — 분석의 설명·판단·할 일 (파일을 고친다)
     graph      그래프 — 그래프 객체를 만들거나 고친다 — 모양·축·값·기준선. 시리즈를 적으면 새로 정하고, 적지 않으면 준 것만 고친다(auto 는 자동으로) (파일을 고친다)
+    refresh    다시 계산 — 낡은 식을 다시 추정하고 그것을 쓰는 풀이까지 다시 푼다 — 추정법·표본·공분산·풀이 구간은 처음 계산할 때의 것 그대로 (파일을 고친다)
     title      제목 — 파일의 제목·메모 (파일을 고친다)
     an         분석 — 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 …
     edit       값 고치기 — 시리즈의 값을 손으로 고친다 — 칸 여럿을 한 번에(하나라도 틀리면 아무것도 고치지 않는다), 풀이 결과는 못 고친다 (파일을 고친다)
@@ -238,6 +239,8 @@ helptext("toy.equion", "an", "--help")
     system     시스템 추정 — 식 여럿을 함께 추정한다(SUR·3SLS·FIML — 오차의 상관과 동시성) — 결과는 시스템 객체로 (파일을 고친다)
     fcsteval   예측 평가 — RMSE·MAE·MAPE·Theil U — 예측이 둘이면 Diebold-Mariano 검정(두 예측의 정확도가 같은가)
     verbs      할 수 있는 일 — 고른 것으로 할 수 있는 일과 그 명령 — 화면의 오른쪽 메뉴·객체 창과 같은 표
+    rename     이름 바꾸기 — 시리즈나 객체의 이름을 바꾸고 그 이름을 쓰는 식·항등식·시나리오·그룹·그래프까지 함께 바꾼다(다시 계산하지 않는다) (파일을 고친다)
+    compare    다른 파일과 견주기 — 다른 작업 파일과 견준다 — 한쪽에만 있는 것, 값이 다른 시리즈, 다른 식(계수까지)과 모형. 어느 파일도 고치지 않는다
 
 옵션:
   -h, --help   도움말을 보이고 끝낸다
@@ -262,6 +265,7 @@ helptext("toy.equion", "an", "--help")
   equion toy.equion forecast m 2020Q1 2021Q4 --exog-fill last
   equion toy.equion memo note "소비함수는 2SLS로"
   equion toy.equion graph g_y Y CN R --transform yoy --set "R=right level" --title 국민소득
+  equion toy.equion refresh
   equion toy.equion title "소비함수 점검" --note "2026년 1분기 자료"
   equion toy.equion an unitroot CN Y --trend ct
   equion toy.equion edit CN=812.3@2019Q4 "Y=1900 1912.5@2019Q3"
@@ -275,6 +279,8 @@ helptext("toy.equion", "an", "--help")
   equion 나라.equion system sys1 --add eq_cp --add eq_i --method 3sls
   equion 나라.equion fcsteval Y Y_0 Y_1 --start 2015Q1 --end 2019Q4
   equion 나라.equion verbs Y CP I
+  equion toy.equion rename CN CONS
+  equion toy.equion compare toy-2.equion
 사용법: equion toy.equion an [-h] 분석 ...
 
 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 …

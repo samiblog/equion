@@ -1590,6 +1590,16 @@ def _refresh_section(tmp):
         check("R13 이름 바꾸기 — 시리즈 · 식 · 모형의 할 일(풀이 결과 · 시나리오에는 없다) · 답의 renamed 로 열린 탭을 옮긴다",
               ids == {"CP": ["series.rename"], "eq_c": ["eq.rename"], "nara": ["model.rename"], "CP_0": [], "nara:g5": []}
               and r["data"]["renamed"] == [["CP", "CONS"], ["CP_0", "CONS_0"], ["CP_1", "CONS_1"]] and w.ok("screen", name="object", context={"path": F, "names": ["CONS"]})["names"] == ["CONS"], f"{ids} {r['data']}"[:400])
+        r = w.ok("run", path=F, action="rename", args={"old": "CONS", "new": "CC"})
+        u, d = w.ok("undo", path=F), w.ok("redo", path=F)
+        w.ok("undo", path=F)
+        w.ok("run", path=F, action="smpl", args={"start": "1985Q1", "end": "2019Q4"})
+        u2 = w.ok("undo", path=F)
+        h = w.ok("objects", path=F)
+        go = [["CONS", "CC"], ["CONS_0", "CC_0"], ["CONS_1", "CC_1"]]
+        check("R17 이름 바꾸기를 되돌리고 다시 한 답의 renamed — 방금까지의 이름과 지금 이름(되돌리면 거꾸로), 이름을 바꾼 일이 아니면 빈 목록", r["data"]["renamed"] == go == d["data"]["renamed"]
+              and u["data"]["renamed"] == [x[::-1] for x in go] and u2["data"]["renamed"] == [] and set(u["undone"]) == {"cmd", "who", "at", "summary"} and set(h["redo"]) == set(u["undone"]),
+              f"{u['data']} {d['data']['renamed']} {u2['data']}"[:600])
         c = [[x["insert"] for x in w.ok("complete", path=F, text=t)["items"]] for t in ("refresh n", "compare ", "rename CON")]
         check("R14 명령 줄의 제안 — 이름 · 작업 파일만", any(x.startswith("nara") for x in c[0]) and [x.strip().strip('"') for x in c[1]] == ["둘째.equion", "옛것/나라.equion"] and c[2] == ["CONS"], f"{c}")
         r = w.call("line", path=F, text="compare 둘째.equion", readonly=True)

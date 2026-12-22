@@ -721,18 +721,18 @@ $ equion 나라.equion log --script
 
 ```powershell
 equion new '나라.equion' --example macro_q --title '가상 나라 분기 모형'
-equion '나라.equion' smpl 1985Q1 2019Q4
-equion '나라.equion' est eq_cp 'dlog(CP) c dlog(Y) dlog(CP(-1)) @inst dlog(G) dlog(X) dlog(CP(-1)) dlog(Y(-1))'
-equion '나라.equion' est eq_i 'dlog(I) c dlog(Y) dlog(I(-1)) d(R(-1))'
-equion '나라.equion' est eq_m 'dlog(M) c dlog(Y) dlog(M(-1))'
-equion '나라.equion' model nara --add eq_cp --add eq_i --add eq_m --identity 'Y = CP + I + G + X - M + SD'
-equion '나라.equion' solve nara --start 2010Q1 --end 2019Q4
-equion '나라.equion' scenario nara g5 --shock G=+5%@2015Q1:2019Q4
-equion '나라.equion' solve nara --scenario g5 --start 2010Q1 --end 2019Q4
-equion '나라.equion' genr 'DY = Y_1 - Y_0'
-equion '나라.equion' forecast nara 2025Q1 2026Q4 --exog-fill last
-equion '나라.equion' graph g_y Y Y_0 --title '소득 — 실측과 전망' --start 2005Q1 --end 2026Q4 --line '2008Q4=금융위기' --line '2020Q2=코로나' --forecast 2025Q1
-equion '나라.equion' memo judgement '# 분기 모형 첫 판\n\n2SLS 소비함수와 투자·수입 함수로 2010~2019년을 재현했다. 정부지출 5% 시나리오의 소득 효과를 보았다.'
+equion 나라.equion smpl 1985Q1 2019Q4
+equion 나라.equion est eq_cp 'dlog(CP) c dlog(Y) dlog(CP(-1)) @inst dlog(G) dlog(X) dlog(CP(-1)) dlog(Y(-1))'
+equion 나라.equion est eq_i 'dlog(I) c dlog(Y) dlog(I(-1)) d(R(-1))'
+equion 나라.equion est eq_m 'dlog(M) c dlog(Y) dlog(M(-1))'
+equion 나라.equion model nara --add eq_cp --add eq_i --add eq_m --identity 'Y = CP + I + G + X - M + SD'
+equion 나라.equion solve nara --start 2010Q1 --end 2019Q4
+equion 나라.equion scenario nara g5 --shock G=+5%@2015Q1:2019Q4
+equion 나라.equion solve nara --scenario g5 --start 2010Q1 --end 2019Q4
+equion 나라.equion genr 'DY = Y_1 - Y_0'
+equion 나라.equion forecast nara 2025Q1 2026Q4 --exog-fill last
+equion 나라.equion graph g_y Y Y_0 --title '소득 — 실측과 전망' --start 2005Q1 --end 2026Q4 --line '2008Q4=금융위기' --line '2020Q2=코로나' --forecast 2025Q1
+equion 나라.equion memo judgement '# 분기 모형 첫 판\n\n2SLS 소비함수와 투자·수입 함수로 2010~2019년을 재현했다. 정부지출 5% 시나리오의 소득 효과를 보았다.'
 ```
 ````
 

@@ -35,8 +35,7 @@ def _top(wf, idx, a: np.ndarray, b: np.ndarray, off: np.ndarray) -> Optional[dic
 
 
 def _series(a, b, results: bool) -> Dict[str, Any]:
-    ca = {str(c).lower(): str(c) for c in a.data.columns}
-    cb = {str(c).lower(): str(c) for c in b.data.columns}
+    ca, cb = ({str(c).lower(): str(c) for c in w.data.columns if c not in w._data.indicators} for w in (a, b))     # 지시자(@trend …)의 열은 사람이 만든 것이 아니다
     made = {k for k in {**ca, **cb} if k in a._results or k in b._results}
     ca, cb = ({k: v for k, v in c.items() if (k in made) == results} for c in (ca, cb))
     idx = a.data.index.union(b.data.index)
