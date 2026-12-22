@@ -193,7 +193,8 @@ $ equion 연습.equion --help
                않는다)
     forecast   전망 — 필요하면 기간을 늘리고 외생 경로를 채운 뒤 푼다 (파일을 고친다)
     memo       메모 — 메모(Markdown 글)를 쓴다 — 분석의 설명·판단·할 일 (파일을 고친다)
-    graph      그래프 — 그래프 객체(선) — show로 본다 (파일을 고친다)
+    graph      그래프 — 그래프 객체를 만들거나 고친다 — 모양·축·값·기준선. 시리즈를 적으면 새로 정하고, 적지 않으면 준
+               것만 고친다(auto 는 자동으로) (파일을 고친다)
     title      제목 — 파일의 제목·메모 (파일을 고친다)
     an         분석 — 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 …
     edit       값 고치기 — 시리즈의 값을 손으로 고친다 — 칸 여럿을 한 번에(하나라도 틀리면 아무것도 고치지 않는다), 풀이
@@ -236,7 +237,7 @@ $ equion 연습.equion --help
   equion toy.equion solution m --scenario high_g
   equion toy.equion forecast m 2020Q1 2021Q4 --exog-fill last
   equion toy.equion memo note "소비함수는 2SLS로"
-  equion toy.equion graph g_y Y Y_0 --title 국민소득
+  equion toy.equion graph g_y Y CN R --transform yoy --set "R=right level" --title 국민소득
   equion toy.equion title "소비함수 점검" --note "2026년 1분기 자료"
   equion toy.equion an unitroot CN Y --trend ct
   equion toy.equion edit CN=812.3@2019Q4 "Y=1900 1912.5@2019Q3"
@@ -471,14 +472,57 @@ $ equion 연습.equion wald eq_s "c(2)=1"
 ### 5.5 메모
 
 메모는 Markdown 글입니다. 줄바꿈은 \n으로 씁니다. 판단·할 일·보고서 초안을 메모로 남기면 Lectern에서 문서처럼 보입니다.
-그래프는 시리즈 몇 개를 선으로 묶은 객체이고, 제목은 파일의 제목과 머리 메모입니다.
+제목은 파일의 제목과 머리 메모입니다.
+
+그래프는 시리즈 몇 개를 한 그림에 묶어 이름 붙인 객체입니다. 시리즈만 적으면 선 그래프이고, 모양은 정한 것만 바뀌며 나머지는 자동입니다(0.13.0). 색과 글꼴은 equion이 정하지 않고 Lectern에서 고릅니다.
+
+표 4. 그래프의 모양
+
+| 정하는 것 | 선택지 | 뜻 |
+|---|---|---|
+| 모양 | `--kind` | line 선 · bar 막대 · stacked 쌓은 막대 · area 영역 · point 점 |
+| 값 | `--transform` | level 수준 · log 로그 · diff 차분 · pct 전기 대비 % · yoy 전년 같은 기 대비 % · index 지수(`--base` 기간이 100) |
+| 시리즈마다 | `--set "R=right level"` | 그 시리즈만 오른쪽 축(right) · 모양 · 값을 다르게. 여러 번 줄 수 있습니다 |
+| 축 | `--ytitle --yrange --yscale` | 왼쪽 축의 제목 · 범위(`0:100`, 한쪽만은 `0:`) · 로그 눈금. 오른쪽 축은 y2title · y2range · y2scale |
+| 기준선 | `--line` | 기간이면 세로(`2008Q4=위기`), 값이면 가로(`2=목표`, 오른쪽 축은 `right:0`) |
+| 전망 구간 | `--forecast` | 그 기간부터 끝까지 옅게 칠합니다 |
+| 범례 · 구간 | `--legend --start --end` | 범례 자리(bottom · top · right · none)와 그릴 기간 |
+
+시리즈를 적으면 그래프를 새로 정하고, 적지 않으면 준 것만 고칩니다. `auto` 는 그것을 자동으로 되돌립니다. 음수로 시작하는 범위는 `--yrange=-5:5` 처럼 붙여 씁니다. 전년 대비처럼 앞 기간이 필요한 값은 그림의 구간보다 앞의 자료까지 써서 셈하므로 처음 기간이 비지 않습니다.
+
+```console
+$ equion 연습.equion graph g_y Y CP R --transform yoy --set "R=right level" --line "2008Q4=위기" --start 2005Q1
+$ equion 연습.equion graph g_y --kind bar --line auto
+```
+<!-- out -->
+```text
+$ equion 연습.equion graph g_y Y CP R --transform yoy --set "R=right level" --line "2008Q4=위기" --start 2005Q1
+# g_y — 연습.equion
+
+선 차트 — Y(전년 같은 기 대비 %) · CP(전년 같은 기 대비 %) · R(오른쪽 축, 수준), 2005Q1~2024Q4. 기준선 1개.
+
+## 그래프
+
+그림 1. g_y — 차트는 Lectern의 Equion 탭에서 보입니다(명령줄은 --charts).
+
+$ equion 연습.equion graph g_y --kind bar --line auto
+# g_y — 연습.equion
+
+막대 차트 — Y(전년 같은 기 대비 %) · CP(전년 같은 기 대비 %) · R(오른쪽 축, 수준), 2005Q1~2024Q4.
+
+## 그래프
+
+그림 1. g_y — 차트는 Lectern의 Equion 탭에서 보입니다(명령줄은 --charts).
+```
+
+모양을 정한 그래프가 든 파일은 형식 판 3 으로 저장되어 0.12 이하의 equion 은 '새 판' 이라며 열지 않습니다. 그 그래프를 지우면 다시 낮은 판으로 저장됩니다.
 
 ### 5.6 분석
 
 분석은 등록된 통계 분석을 시리즈·식·모형에 돌립니다. 파일은 그대로이고, 메모 이름을 주면 결과(표와 차트)를 메모로 남깁니다.
 표본 선택지는 상대 기간도 받습니다 — 2000Q1:last는 2000년 1분기부터 자료 끝까지, last-39:last는 끝 40기입니다.
 
-표 4. 파일에서 도는 분석
+표 5. 파일에서 도는 분석
 
 | 분석 | 하는 일 | 대상 |
 |---|---|---|
@@ -537,7 +581,7 @@ $ equion 연습.equion verbs Y CP
 
 파일을 연 Lectern 의 Equion 화면 맨 아래에는 화면 너비만큼 긴 명령 줄이 있습니다(equion 0.12.0 · Lectern 0.137 부터). Equion 화면에서 `/` 를 누르면 그 줄로 갑니다. 오른쪽 터미널의 입력 줄처럼 치고 Enter 로 하며, 대상은 그 화면의 파일입니다. 치는 글은 이 설명서의 명령에서 `equion 파일.equion` 을 뺀 것이고, 줄이기는 셋뿐입니다.
 
-표 5. 빠른 실행 줄의 줄이기
+표 6. 빠른 실행 줄의 줄이기
 
 | 친 글 | 읽는 명령 |
 |---|---|
@@ -568,7 +612,7 @@ Claude는 다음을 지킵니다 — 계산은 명령으로, 파일 JSON은 손�
 Lectern 0.131 이상이 설치되어 있으면 Equion을 등록해 Lectern 안에서 .equion 파일로 일합니다. 등록은 한 번이고, Equion을 새 판으로 올린 뒤에도 같은 자리에 설치했으면 다시 하지 않아도 됩니다.
 Windows 설치 파일로 설치했으면 설치하며 등록까지 됩니다([설치](../start/install.md)) — 아래 명령은 확인하거나 다시 할 때 씁니다.
 
-표 6. Lectern에 등록하기
+표 7. Lectern에 등록하기
 
 | 할 일 | 명령 | 하는 일 |
 |---|---|---|
@@ -675,7 +719,7 @@ $ equion snapshot 운영.equion -p 운영
 
 ## 9. 문제 해결
 
-표 7. 흔한 오류와 할 일
+표 8. 흔한 오류와 할 일
 
 | 메시지 | 까닭과 할 일 |
 |---|---|
@@ -695,7 +739,7 @@ $ equion snapshot 운영.equion -p 운영
 예제 이름으로 바로 쓸 수 있는 자료입니다. 가상 나라 자료(macro)는 미국 연방 정부 기관의 공개 통계를 조금씩 바꿔 만든 가상 자료이고, 작은 자료(toy)는
 알려진 참 모형에서 만든 가상 자료입니다. 둘 다 실제 통계가 아닙니다 — [예제 자료](../reference/datasets.md).
 
-표 8. 예제 자료
+표 9. 예제 자료
 
 | 이름 | 주기와 기간 | 내용 |
 |---|---|---|

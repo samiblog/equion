@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/samiblog/equion/equion.schema.json",
-  "title": ".equion file (format_version 1 and 2)",
+  "title": ".equion file (format_version 1 to 3)",
   "description": "One analysis in one text file: data, equations and estimates, models, scenarios, solutions, graphs, tables, notes and the log of what was done (equion D69). Sections in order: head, workfile, objects, log, series, residuals, pages. Numbers are written in the shortest form that reads back to the same float; missing values are null.",
   "type": "object",
   "required": ["format", "format_version", "revision", "workfile"],
   "properties": {
     "format": {"const": "equion"},
-    "format_version": {"type": "integer", "minimum": 1, "maximum": 2, "description": "1, or 2 when the file holds a group object (equion 0.12.0, D76) — a reader that knows a lower version refuses the file"},
+    "format_version": {"type": "integer", "minimum": 1, "maximum": 3, "description": "1; 2 when the file holds a group object (equion 0.12.0, D76); 3 when it holds a graph with a chosen look (equion 0.13.0, D77) — a reader that knows a lower version refuses the file"},
     "written_by": {"type": "string", "description": "the equion version that wrote the file, e.g. 'equion 0.10.0'"},
     "title": {"type": "string"},
     "note": {"type": "string"},
@@ -67,7 +67,8 @@
         "scenarios": {"type": "array", "description": "model: overrides, excludes, add-factors, shocks, controls"},
         "solved": {"type": "array", "description": "model: one entry per solved scenario with its options and fingerprint"},
         "md": {"type": "string", "description": "text: a note in Markdown"},
-        "members": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": "group: series names or expressions (format_version 2)"}
+        "members": {"type": "array", "items": {"type": "string"}, "minItems": 1, "description": "group: series names or expressions (format_version 2)"},
+        "look": {"type": "object", "description": "graph: what the person chose — transform, base, set (per series: axis, kind, transform), left and right (title, range, scale), legend, lines, forecast; anything absent is automatic (format_version 3)"}
       }
     },
     "logEntry": {

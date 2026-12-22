@@ -1852,15 +1852,17 @@ class GraphObject:
     kind = "graph"
 
     def __init__(self, wf, name: str, series, kind: str = "line", title: str = None,
-                 start=None, end=None):
+                 start=None, end=None, look: dict = None):
+        from . import look as L
         self._wf = wf
         self.name = name
         self.series = series.split() if isinstance(series, str) else list(series)
-        if kind not in ("line", "bar", "stacked"):
-            raise ValueError(f"그래프 kind는 'line'·'bar'·'stacked' 중 하나입니다(받은 값 {kind!r})")
+        if kind not in L.KINDS:
+            raise ValueError(f"그래프 kind는 {'·'.join(repr(k) for k in L.KINDS)} 중 하나입니다(받은 값 {kind!r})")
         self.chart = kind
         self.title = title
         self.start, self.end = start, end
+        self.look = L.clean(look)              # 사람이 정한 모양만(비면 모두 자동 — D77)
 
     def __repr__(self):
         return f"<그래프 {self.name}: {' '.join(self.series)}>"
@@ -1888,9 +1890,30 @@ class GraphObject:
         s, e = self._wf._bounds(self.start, self.end)
         return self._wf.to_pandas(self._columns()).iloc[s:e + 1]
 
+    @property
+    def styled(self) -> bool:
+        """모양을 하나라도 정했나 — 거짓이면 모두 자동인 선 그래프."""
+        return bool(self.look) or self.chart != "line"
+
+    def plot(self):
+        """그릴 것 한 벌(`look.Plot`) — 값의 변환·축·범위를 자료로 푼 것(`labels` 기간 · `series` 시리즈마다 값 · `axes` · `lines` · `forecast`).
+
+        오류
+            ValueError: 그릴 수 없는 모양(0 이하의 값에 로그 눈금 등)
+
+        예
+            >>> wf = eqn.datasets.load("toy_q")
+            >>> p = wf.graph("g1", "Y R", look={"transform": "yoy", "set": {"R": {"axis": "right", "transform": "level"}}}).plot()
+            >>> [(s["name"], s["axis"], s["transform"]) for s in p.series]
+            [('Y', 'left', 'yoy'), ('R', 'right', 'level')]
+        """
+        from . import look as L
+        return L.resolve(self._wf, self._columns(), self.chart, self.look, self.start, self.end)
+
     def output(self) -> GraphOutput:
         """그래프 출력(GraphOutput — .html() · .spec() · .save())."""
-        return GraphOutput(self.data(), title=self.title or self.name, kind=self.chart, name=self.name)
+        return GraphOutput(self.data(), title=self.title or self.name, kind=self.chart, name=self.name,
+                           plot=self.plot() if self.look or self.chart in ("area", "point") else None)
 
     def figure(self):
         """plotly Figure(plotly가 있을 때: pip install 'equion[plot]')."""

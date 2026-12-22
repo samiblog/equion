@@ -610,6 +610,7 @@ def _main(tmp) -> int:
     _objects_section(tmp)
     _complete_section(tmp)
     _values_section(tmp)
+    _chart_section(tmp)
 
     print("[J] Lectern에 등록 — equion lectern install · status · uninstall (F5)")
     from equion.cli import lectern as L
@@ -971,6 +972,119 @@ def _complete_section(tmp):
     w.close()
 
 
+def _chart_section(tmp):
+    print("[Z] 차트 고치기 — 폼과 미리보기 · 없는 이름의 까닭 (D77)")
+    from equion.cli import ui as U
+    root = os.path.join(tmp, "차트 폴더")
+    os.makedirs(root)
+    full = {k: list(v) for k, v in U.VOCAB.items()}
+    w = Worker(root)
+    w.ok("hello", protocol=2, client="Lectern Studio", client_version="0.140.0", ui=full)
+    w.ok("run", action="new", values={"source": "example", "example": "macro_q"})
+    F = "나라.equion"
+    path = os.path.join(root, F)
+
+    def form(values=None, changed=None, **kw):
+        return w.ok("form", path=F, action="graph", values=values, changed=changed, **kw)
+
+    def save(values, **kw):
+        return w.call("run", path=F, action="graph", values=values, **kw)
+
+    def field(f, name):
+        return next((x for x in f["fields"] if x["name"] == name), None)
+
+    item = next(x for x in w.ok("verbs", path=F, names=["Y", "CP", "R"])["items"] if x["id"] == "many.graph")
+    f = form(item["do"]["values"])
+    rows = [x for x in f["fields"] if x["name"].startswith("s:")]
+    check("Z1 새 그래프 — 시리즈마다 한 줄에 세 칸 · 빈 칸은 자동이고 그 값이 보인다 · 미리보기는 맨 위의 차트",
+          f["ready"] and [x["section"] for x in rows] == ["Y"] * 3 + ["CP"] * 3 + ["R"] * 3 and all(x["row"] and x["live"] and x["label"] for x in rows)
+          and field(f, "o:kind")["choices"][0] == {"value": "", "label": "자동 — 선"} and field(f, "o:start")["placeholder"] == "자동 — 표본의 처음 1980Q1"
+          and f["preview"]["kind"] == "chart" and f["preview"]["before"] == f["fields"][0]["name"] and "```vega-lite" in f["preview"]["md"], f"{f['preview']}"[:300])
+    v = {**f["values"], "a:name": "g_y", "o:transform": "yoy", "s:R:axis": "right", "s:R:transform": "level", "o:line": "2008Q4=위기\n0"}
+    before = eqfile.current_revision(path)
+    f = form(v, "s:R:axis")
+    again = form(v, "s:R:axis")
+    check("Z2 다시 물으면 그 값의 차트 — 같은 값이면 글자까지 같고, 오른쪽 축의 칸이 생기고, 파일은 그대로", f["preview"]["md"] == again["preview"]["md"]
+          and field(f, "o:y2range")["placeholder"].startswith("자동 — ") and field(f, "s:R:axis")["value"] == "right"
+          and eqfile.current_revision(path) == before and f["submit"] == "저장 — 그래프 g_y", f["submit"])
+    r = save(f["values"], revision=before)["result"]
+    check("Z3 저장 — 명령 한 줄 · 정한 것만 data.look 에 · 미리보기와 저장한 뒤의 차트가 같다", r["changed"] and r["view"] == "show g_y"
+          and r["command"] == "graph g_y Y CP R --transform yoy --set 'R=right level' --line '2008Q4=위기' --line 0"
+          and set(r["data"]["look"]) == {"transform", "set", "lines"} and r["md"].split("## 그래프\n\n")[1].strip() == f["preview"]["md"].strip(), r["command"])
+    o = form(context={"name": "g_y"})
+    check("Z4 있는 그래프를 열면 정한 값이 칸에 · 나머지는 빈 칸(자동)", o["title"] == "차트 고치기" and field(o, "s:R:axis")["value"] == "right"
+          and field(o, "o:line")["value"] == "2008Q4=위기\n0" and not field(o, "o:kind").get("value") and o["preview"]["md"] == f["preview"]["md"]
+          and w.ok("form", path=F, action="graph", values={"a:name": "g_y"})["values"] == o["values"], f"{o['values']}")
+    w.ok("line", path=F, text="graph g_y --title 터미널에서")
+    late = save(o["values"], revision=eqfile.current_revision(path))
+    n = form(o["values"], "o:title")
+    act = n["preview"]["actions"][0]
+    fresh = form(act["do"]["values"])
+    check("Z5 폼을 연 뒤 그 그래프가 바뀌면 — 모르고 저장하면 conflict, 다시 물으면 무엇이 바꿨는지와 '지금 모양으로', 알고 나면 저장된다",
+          not late["ok"] and late["kind"] == "conflict" and n["ready"] and "graph g_y --title" in n["preview"]["md"] and "```vega-lite" in n["preview"]["md"]
+          and field(fresh, "o:title")["value"] == "터미널에서" and "actions" not in form(n["values"], "o:title")["preview"]
+          and save(n["values"])["ok"], f"{late} {n['preview']['md'][:200]}")
+    w.ok("line", path=F, text="memo note1 상관없는 일")
+    w.ok("line", path=F, text="edit R=1@2024Q4")
+    n2 = form(form(context={"name": "g_y"})["values"], "o:title")
+    check("Z6 다른 일(메모·값 고치기)은 바뀐 것으로 보지 않는다", "actions" not in n2["preview"])
+    w.ok("line", path=F, text="graph g_z I G")
+    base = form(context={"name": "g_y"})["values"]
+    a, b = form({**base, "a:name": "g_new"}, "a:name"), form({**base, "a:name": "g_z"}, "a:name")
+    c, d = form({**base, "a:name": "cp"}, "a:name"), form({**base, "a:name": "note1"}, "a:name")
+    check("Z7 이름을 바꾸면 — 새 그래프로 · 있는 다른 그래프를 바꿈 · 시리즈나 다른 객체의 이름은 그 칸의 오류(차트는 그대로 보인다)",
+          "g_y 는 그대로" in field(a, "a:name")["help"] and a["submit"] == "저장 — 새 그래프 g_new" and "g_z" in field(b, "a:name")["help"]
+          and "바꿉니다" in b["submit"] and not c["ready"] and "시리즈 CP" in c["errors"]["a:name"] and "메모" in d["errors"]["a:name"]
+          and "```vega-lite" in c["preview"]["md"], f"{a['submit']} {b['submit']} {c['errors']} {d['errors']}")
+    sly = save({**base, "a:name": "g_z"})
+    check("Z8 다시 묻기 전에 다른 그래프의 이름으로 저장 — 모르고 덮지 않게 conflict · 새 이름은 된다", not sly["ok"] and sly["kind"] == "conflict"
+          and save({**base, "a:name": "g_new"})["ok"] and eqfile.read(path)._objects["g_z"].series == ["I", "G"], f"{sly}")
+    errs = {k: form({**base, k: x}, k) for k, x in (("o:yrange", "9:1"), ("o:line", "2008Q9"), ("o:start", "2030Q1"), ("a:series", "Y NOPE"), ("o:forecast", "내년"))}
+    e2 = form({**base, "s:R:axis": "", "o:y2title": "남은 것", "o:yscale": "log"}, "o:yscale")
+    check("Z9 틀린 칸은 그 칸에 까닭 — 미리보기는 까닭 글만(bad), 저장할 수 없다", all(k in f["errors"] and not f["ready"] and f["preview"]["bad"]
+          and "```" not in f["preview"]["md"] and field(f, k)["error"] for k, f in errs.items()) and "o:yscale" in e2["errors"],
+          str({k: f["errors"] for k, f in errs.items()}))
+    gone = form({**base, "a:series": "Y CP"}, "a:series")
+    r = save({**base, "a:series": "Y CP"})
+    check("Z10 시리즈를 빼면 그 시리즈에 정한 것도 빠진다(남은 칸의 값이 와도)", not any(k.startswith("s:R") for k in gone["values"])
+          and r["ok"] and "R" not in r["result"]["command"], f"{r}")
+    plain = [form({"a:name": "g_plain", "a:series": "Y CP R", **x})["preview"]["md"] for x in ({}, {"o:title": "제목"}, {"o:transform": "yoy"})]
+    specs = [json.loads(m.split("```vega-lite\n")[1].split("```")[0]) for m in plain]
+    text = [json.dumps(s, ensure_ascii=False) for s in specs]
+    pf = form({"a:name": "g_plain", "a:series": "Y CP R"})
+    check("Z10b 정한 것이 하나도 없어도 자동의 말대로 그린다 — 범례는 아래 · 적은 차례, 값을 바꿔도 범례는 그대로",
+          field(pf, "o:legend")["choices"][0]["label"] == "자동 — 아래" and all('"orient": "bottom"' in t and '"domain": ["Y", "CP", "R"]' in t for t in text), text[0][-500:])
+    fresh = form({k: x for k, x in base.items() if k != "h:base"}, "o:title")
+    check("Z10c h:base 를 빼고 다시 물으면 지금 지문을 채우고 알리지 않는다(저장한 뒤의 화면)", fresh["values"]["h:base"] == form(context={"name": "g_y"})["values"]["h:base"]
+          and "actions" not in fresh["preview"])
+    empty = form()
+    check("Z11 메뉴에서 바로 열면 이름은 저절로 · 시리즈를 적기 전에는 붉은 글 없이 기다린다", empty["values"]["a:name"] == "gr1" and not empty["errors"]
+          and not empty["ready"] and "시리즈" in empty["why"], f"{empty['why']}")
+    for t in ("graph g_log Y --yscale log --kind point --legend none", "graph g_ix Y CP --transform index --base 2015Q1 --kind stacked --set CP=line"):
+        w.ok("line", path=F, text=t)
+    same = {n: (form(context={"name": n})["values"], eqfile.read(path)._objects[n].look) for n in ("g_log", "g_ix")}
+    for n, (vals, _) in same.items():
+        save(vals)
+    now = eqfile.read(path)._objects
+    check("Z12 열어서 그대로 저장하면 모양이 같다", all(now[n].look == lk for n, (_, lk) in same.items()) and now["g_log"].chart == "point" and now["g_ix"].chart == "stacked")
+    old = Worker(root)
+    old.ok("hello", protocol=2, client="Lectern", client_version="0.139.0", ui={**full, "features": [x for x in full["features"] if x not in ("preview-chart", "row-fields")]})
+    of = old.ok("form", path=F, action="graph", values={"a:name": "g_y", "a:series": "Y CP R"})
+    check("Z13 차트를 그리지 못하는 화면에는 한 문장 · 한 줄 칸 표시도 없다", "```" not in of["preview"]["md"] and of["preview"]["md"].startswith("선 차트 — Y · CP · R")
+          and not any("row" in x for x in of["fields"]), of["preview"]["md"])
+    old.close()
+    u = w.ok("values", path=F, names=["더미", "D1", "dlog(ZZ)", "c", "g_z"], count=1)
+    by = {x["name"]: x for x in u["unknown"]}
+    check("Z14 없는 이름만 물어도 정상 답 — 새 시리즈로 만들 수 있나와 까닭", u["columns"] == [] and u["total"] == 180 and u["missing"] == list(by) and by["D1"] == {"name": "D1", "new": True}
+          and all(not by[k]["new"] and by[k]["why"] for k in ("더미", "dlog(ZZ)", "c", "g_z")) and "영문자" in by["더미"]["why"], f"{u['unknown']}")
+    w.ok("run", action="new", values={"source": "empty", "freq": "Q", "start": "2000Q1", "end": "2004Q4", "name": "빈"})
+    fv = [x for x in w.ok("verbs", path="빈.equion", names=[])["items"] if x["id"] == "file.edit"]
+    sc = json.dumps(w.ok("screen", name="object", context={"path": "빈.equion"}), ensure_ascii=False)
+    r = w.ok("run", path="빈.equion", action="edit", args={"cells": [{"name": "D1", "period": "2000Q1", "value": 1}]}, opts={"new": True})
+    check("Z15 빈 파일의 할 일에도 '값 고치기'(시리즈 모두의 격자) — 첫 시리즈를 거기서", fv and fv[0]["do"] == {"grid": []} and '{"grid": []}' in sc and r["data"]["created"] == ["D1"], f"{fv}")
+    w.close()
+
+
 def _values_section(tmp):
     print("[Y] 값 격자 · 지문 · 보기만 하는 줄 · 풀이 결과 다시 보기 (D77)")
     from equion.cli import objects as O
@@ -996,7 +1110,7 @@ def _values_section(tmp):
     for t in ("smpl 1985Q1 2019Q4", "YD = Y - G", "ls eq_cp dlog(CP) c dlog(Y) dlog(CP(-1))", "ls eq_m dlog(M) c dlog(Y)",
               'model nara --add eq_cp --add eq_m --identity "Y = CP + I + G + X - M + SD"', "solve nara --start 2010Q1 --end 2019Q4",
               "scenario nara s1 --shock G=+5%@2015Q1:2019Q4", "solve nara --scenario s1 --start 2010Q1 --end 2019Q4",
-              "group g1 Y CP dlog(Y)", "graph gr1 Y CP", "graph gr2 X M", "memo note1 Y 는 생산이다", "an var dlog(Y) dlog(CP) --keep v1"):
+              "group g1 Y CP dlog(Y)", "graph gr1 Y CP", "graph gr2 X M --kind area --set M=right --line 2016=여기", "memo note1 Y 는 생산이다", "an var dlog(Y) dlog(CP) --keep v1"):
         r = line(t)
         if not r["ok"]:
             check(f"Y 준비: {t}", False, r["error"])
@@ -1019,7 +1133,7 @@ def _values_section(tmp):
     check("Y4 이름을 주지 않으면 파일의 시리즈 모두(풀이 결과는 빼고) · 끝까지 읽으면 다음 기간들(ahead)",
           not any(c["kind"] == "result" for c in allv["columns"]) and allv["count"] == allv["total"] and allv["ahead"][0] == "2025Q1" and len(allv["ahead"]) == 40)
     odd = [w.ok("values", path=F, names=["Y"], start=9999), w.ok("values", path=F, names=["Y"], start=-9999, count=1), w.ok("values", path=F, names=["Y"], count=0)]
-    bad = [w.call("values", path=F, names="Y"), w.call("values", path=F, names=["없는것"]), w.call("values", path=F, names=["Y"], start="가"),
+    bad = [w.call("values", path=F, names="Y"), w.call("values", path=F, names=[], count="많이"), w.call("values", path=F, names=["Y"], start="가"),
            w.call("values", path="../x.equion"), w.call("values", path=F, names=["Y"], count=-1)]
     check("Y5 구간 밖은 빈 표 · 틀린 것은 input, 폴더 밖은 denied",
           [o["count"] for o in odd] == [0, 1, 0] and odd[1]["start"] == 0 and [b["kind"] for b in bad] == ["input", "input", "input", "denied", "input"], f"{bad}"[:300])

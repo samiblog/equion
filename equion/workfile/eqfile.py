@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 
 FORMAT = "equion"
-FORMAT_VERSION = 2      # 읽을 수 있는 가장 새 판. 판 2 = 그룹 객체(D76) — 그룹이 없는 파일은 판 1 로 쓴다(옛 equion 도 연다)
+FORMAT_VERSION = 3      # 읽을 수 있는 가장 새 판. 판 2 = 그룹 객체(D76) · 판 3 = 모양을 정한 그래프(D77) — 쓰지 않은 파일은 낮은 판 그대로(옛 equion 도 연다)
 EXT = ".equion"
 SCHEMA_FILE = os.path.join(os.path.dirname(__file__), "equion.schema.json")
 
@@ -334,12 +334,16 @@ def _body(wf) -> dict:
 
 
 def needed_version(wf) -> int:
-    """이 워크파일을 쓰는 데 필요한 형식 판 — 그룹 객체가 있으면(페이지 안도) 2, 아니면 1(옛 equion 도 연다, D76)."""
-    def has_group(w) -> bool:
-        if any(getattr(o, "kind", None) == "group" for o in w._objects.values()):
-            return True
-        return any(has_group(p) for p in getattr(w, "_pages", {}).values())
-    return 2 if has_group(wf) else 1
+    """이 워크파일을 쓰는 데 필요한 형식 판 — 모양을 정한 그래프가 있으면 3(D77), 그룹 객체가 있으면 2(D76), 아니면 1. 페이지 안도 본다.
+    옛 equion 이 모르는 것을 말없이 버리고 다시 쓰지 않게, 꼭 필요한 만큼만 올린다."""
+    from .look import NEW_KINDS
+
+    def need(o) -> int:
+        kind = getattr(o, "kind", None)
+        if kind == "graph" and (getattr(o, "look", None) or o.chart in NEW_KINDS):
+            return 3
+        return 2 if kind == "group" else 1
+    return max([1, *(need(o) for o in wf._objects.values()), *(needed_version(p) for p in getattr(wf, "_pages", {}).values())])
 
 
 def to_document(wf, revision: int = 1, created: str = None, modified: str = None) -> dict:
@@ -471,6 +475,12 @@ def _check_body(b: dict, where: str, deep: bool) -> List[str]:
         if o["type"] == "group" and (not isinstance(o.get("members"), list) or not o["members"]
                                      or not all(isinstance(x, str) and x.strip() for x in o["members"])):
             out.append(f"{where}그룹 {nm}의 members가 글 목록이 아닙니다")
+        if o["type"] == "graph" and "look" in o:
+            from .look import clean
+            try:
+                clean(o["look"])
+            except ValueError as e:
+                out.append(f"{where}그래프 {nm}: {e}")
         if nm.lower() in onames:
             out.append(f"{where}객체 {nm}이(가) 두 번 나옵니다")
         if nm.lower() in names:

@@ -414,7 +414,7 @@ wf = eqn.datasets.klein("TableF10-3.csv")
 | [`var`](#workfilevar) | `(name, series, lags=1, trend='c')` | VAR(p)을 추정한 객체를 만든다(같은 이름이 있으면 바꾼다 — 추정이 실패하면 이전 객체를 그대로 둔다). |
 | [`vecm`](#workfilevecm) | `(name, series, lags_diff=1, rank=1, deterministic='ci')` | VECM(Johansen 최우)을 추정한 객체를 만든다(추정이 실패하면 이전 객체를 그대로 둔다). |
 | [`model`](#workfilemodel) | `(name)` | 모델 객체(없으면 만든다) — 이어서 .merge(추정식) · .append(항등식) · .solve(). |
-| `graph` | `(name, series, kind='line', title=None, start=None, end=None)` | 그래프 객체. series: 이름 목록 또는 공백 구분 문자열(와일드카드 가능). |
+| [`graph`](#workfilegraph) | `(name, series, kind='line', title=None, start=None, end=None, look=None)` | 그래프 객체 — 시리즈 여럿을 한 그림에. 같은 이름이면 바꾼다. |
 | [`group`](#workfilegroup) | `(name, *members)` | 그룹 객체 — 시리즈·식 여럿에 붙인 이름(D76). 구성원을 주면 그것으로 정하고(있으면 바꾼다), 주지 않으면 있는 그룹을 돌려준다. |
 | `table` | `(name, data, title=None)` | 표 객체(DataFrame·출력 객체·방정식 등). |
 | [`text`](#workfiletext) | `(name, md=None)` | 메모 객체 — Markdown 글 하나(분석의 설명·판단·할 일). 워크파일과 함께 저장된다. |
@@ -1144,6 +1144,34 @@ eq = wf.equation("eq_i").ls("I c Y(-1) R")
 m = wf.model("toy").merge(eq, "CN c Y CN(-1)").append("Y = CN + I + G")
 m.endogenous
 # ['CN', 'I', 'Y']
+```
+
+### Workfile.graph
+
+`graph(name, series, kind='line', title=None, start=None, end=None, look=None)`
+
+그래프 객체 — 시리즈 여럿을 한 그림에. 같은 이름이면 바꾼다.
+
+**매개변수**
+
+- `series`: 이름 목록 또는 공백 구분 문자열(와일드카드 가능)
+- `kind`: 'line'(선) · 'bar'(막대) · 'stacked'(쌓은 막대) · 'area'(영역) · 'point'(점)
+- `title`: 제목 / start, end: 구간(없으면 표본)
+- `look`: 모양(0.13.0, D77) — 정한 것만 적고 나머지는 자동이다. 색·글꼴은 없다. transform 'level'·'log'·'diff'·'pct'(전기 대비 %)·'yoy'(전년 같은 기 대비 %)·'index'(base 기간 = 100) · set 시리즈마다 {'R': {'axis': 'right', 'kind': 'bar', 'transform': 'level'}} · left·right 축마다 {'title', 'range': [0, None], 'scale': 'log'} · legend 'bottom'·'top'·'right'·'none' · lines 기준선 [{'at': '2020Q1', 'text': '충격'}, {'value': 2, 'axis': 'left'}] · forecast 전망의 처음 기간
+
+**오류**
+
+- `KeyError`: 없는 시리즈
+- `ValueError`: 모르는 모양, 그릴 수 없는 모양(0 이하의 값에 로그 눈금 등), 빈 구간
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+g = wf.graph("g_y", "Y R", look={"transform": "yoy", "set": {"R": {"axis": "right", "transform": "level"}}})
+[(s["label"], s["axis"], s["transform"]) for s in g.plot().series]
+# [('Y', 'left', 'yoy'), ('R (오른쪽)', 'right', 'level')]
 ```
 
 ### Workfile.group
@@ -2894,6 +2922,8 @@ k = wf.vecm("k1", ["RL", "R"], rank=1)
 | 이름 | 서명 | 설명 |
 |---|---|---|
 | [`data`](#graphobjectdata) | `()` | 그래프에 쓰는 자료(DataFrame, 그래프의 구간). |
+| `styled` | `속성` | 모양을 하나라도 정했나 — 거짓이면 모두 자동인 선 그래프. |
+| [`plot`](#graphobjectplot) | `()` | 그릴 것 한 벌(`look.Plot`) — 값의 변환·축·범위를 자료로 푼 것(`labels` 기간 · `series` 시리즈마다 값 · `axes` · `lines` · `forecast`). |
 | `output` | `()` | 그래프 출력(GraphOutput — .html() · .spec() · .save()). |
 | `figure` | `()` | plotly Figure(plotly가 있을 때: pip install 'equion[plot]'). |
 | `show` | `()` | 그래프를 보인다(노트북에서는 그림, 스크립트에서는 요약). |
@@ -2913,6 +2943,26 @@ wf = eqn.datasets.load("toy_q")
 g = wf.graph("g1", "Y CN", start="2019Q1", end="2019Q4")
 g.data().shape
 # (4, 2)
+```
+
+### GraphObject.plot
+
+`plot()`
+
+그릴 것 한 벌(`look.Plot`) — 값의 변환·축·범위를 자료로 푼 것(`labels` 기간 · `series` 시리즈마다 값 · `axes` · `lines` · `forecast`).
+
+**오류**
+
+- `ValueError`: 그릴 수 없는 모양(0 이하의 값에 로그 눈금 등)
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+p = wf.graph("g1", "Y R", look={"transform": "yoy", "set": {"R": {"axis": "right", "transform": "level"}}}).plot()
+[(s["name"], s["axis"], s["transform"]) for s in p.series]
+# [('Y', 'left', 'yoy'), ('R', 'right', 'level')]
 ```
 
 ### GraphObject.save

@@ -1199,7 +1199,7 @@ class Workfile:
             wf._register(quiet(cls.from_json, wf, d))
         elif t == "graph":
             wf._register(GraphObject(wf, d["name"], d["series"], kind=d.get("kind", "line"),
-                                     title=d.get("title"), start=d.get("start"), end=d.get("end")))
+                                     title=d.get("title"), start=d.get("start"), end=d.get("end"), look=d.get("look")))
         elif t == "table":
             fr = pd.read_json(io.StringIO(json.dumps(d["frame"])), orient="split")
             wf._register(TableObject(wf, d["name"], fr, title=d.get("title")))
@@ -1357,11 +1357,36 @@ class Workfile:
         """
         return self._get_or_new(name, ModelObject)
 
-    def graph(self, name: str, series, kind: str = "line", title: str = None, start=None, end=None) -> GraphObject:
-        """그래프 객체. series: 이름 목록 또는 공백 구분 문자열(와일드카드 가능)."""
-        g = GraphObject(self, name, series, kind=kind, title=title, start=start, end=end)
-        g._columns()
+    def graph(self, name: str, series, kind: str = "line", title: str = None, start=None, end=None,
+              look: dict = None) -> GraphObject:
+        """그래프 객체 — 시리즈 여럿을 한 그림에. 같은 이름이면 바꾼다.
+
+        매개변수
+            series: 이름 목록 또는 공백 구분 문자열(와일드카드 가능)
+            kind: 'line'(선) · 'bar'(막대) · 'stacked'(쌓은 막대) · 'area'(영역) · 'point'(점)
+            title: 제목 / start, end: 구간(없으면 표본)
+            look: 모양(0.13.0, D77) — 정한 것만 적고 나머지는 자동이다. 색·글꼴은 없다.
+                transform 'level'·'log'·'diff'·'pct'(전기 대비 %)·'yoy'(전년 같은 기 대비 %)·'index'(base 기간 = 100) ·
+                set 시리즈마다 {'R': {'axis': 'right', 'kind': 'bar', 'transform': 'level'}} ·
+                left·right 축마다 {'title', 'range': [0, None], 'scale': 'log'} · legend 'bottom'·'top'·'right'·'none' ·
+                lines 기준선 [{'at': '2020Q1', 'text': '충격'}, {'value': 2, 'axis': 'left'}] · forecast 전망의 처음 기간
+
+        오류
+            KeyError: 없는 시리즈
+            ValueError: 모르는 모양, 그릴 수 없는 모양(0 이하의 값에 로그 눈금 등), 빈 구간
+
+        예
+            >>> wf = eqn.datasets.load("toy_q")
+            >>> g = wf.graph("g_y", "Y R", look={"transform": "yoy", "set": {"R": {"axis": "right", "transform": "level"}}})
+            >>> [(s["label"], s["axis"], s["transform"]) for s in g.plot().series]
+            [('Y', 'left', 'yoy'), ('R (오른쪽)', 'right', 'level')]
+        """
+        from . import look as L
+        g = GraphObject(self, name, series, kind=kind, title=title, start=start, end=end, look=look)
+        g.look = L.check(self, g._columns(), kind, g.look)
         self._bounds(start, end)
+        if g.look:
+            g.plot()                           # 그릴 수 없는 모양은 만들 때 알린다
         self._objects.pop(name.lower(), None)
         return self._register(g)
 
@@ -1495,7 +1520,7 @@ class Workfile:
                 objs.append(o.to_json())
             elif isinstance(o, GraphObject):
                 objs.append({"type": "graph", "name": o.name, "series": o.series, "kind": o.chart,
-                             "title": o.title, "start": _s(o.start), "end": _s(o.end)})
+                             "title": o.title, "start": _s(o.start), "end": _s(o.end), **({"look": o.look} if o.look else {})})
             elif isinstance(o, TableObject):
                 objs.append({"type": "table", "name": o.name, "title": o.title,
                              "frame": json.loads(o.frame.to_json(orient="split", date_format="iso"))})

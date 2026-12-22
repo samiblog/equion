@@ -23,7 +23,8 @@ VOCAB: Dict[str, Tuple[str, ...]] = {
     "fields": ("text", "textarea", "number", "check", "select", "cards", "buttons", "project-file", "project-folder", "period"),
     "commands": ("open", "form", "run", "view", "docs", "ask", "object", "grid"),      # grid: 0.13.0 — 값 격자(D77)
     "features": ("suggest", "suffix", "more", "sections", "preview", "live", "notice",
-                 "objects", "multi", "verbs", "object-screen", "quickline"),      # 0.12.0 — 객체 중심(D76)
+                 "objects", "multi", "verbs", "object-screen", "quickline",       # 0.12.0 — 객체 중심(D76)
+                 "preview-chart", "row-fields"),      # 0.13.0 — 미리보기의 차트 · 한 줄에 놓는 칸(D77)
     "icons": ("equation", "model", "note", "chart", "table", "other", "series", "group", "scenario"),
 }
 BASE: Dict[str, Tuple[str, ...]] = {
@@ -173,10 +174,13 @@ def _option_value(typ: str, default: Any, raw: Any) -> Any:
     return None if default is not None and text == str(default) else text
 
 
-def request(action: str, values: Optional[dict]) -> Tuple[dict, dict]:
+def request(action: str, values: Optional[dict], wf=None) -> Tuple[dict, dict]:
     """폼의 값(칸 이름 → 글) → run 의 (args, opts). 빈 칸은 보내지 않는다(동작의 기본값). 꼭 적을 칸이 비었으면 ActionError."""
     from ..workfile import actions as A
     a = A.get(action)
+    if a.name == "graph":                              # 시리즈마다 칸이 있는 폼(D77)
+        from . import chartform
+        return chartform.request(values or {}, wf)
     values = values or {}
     args: Dict[str, Any] = {}
     opts: Dict[str, Any] = {}
@@ -264,6 +268,9 @@ def file_form(wf, action: str, values: Optional[dict] = None, changed: Optional[
     from ..workfile import actions as A
     ui = ui or UI()
     a = A.get(action)
+    if a.name == "graph":
+        from . import chartform
+        return chartform.form(wf, values, changed, context, ui)
     vals = dict(values or {})
     ctx = context or {}
     series = [str(c) for c in wf.data.columns]

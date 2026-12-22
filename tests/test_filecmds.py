@@ -341,14 +341,16 @@ def _main(tmp):
     c, o, _ = run([f, "show", "CN"])
     check("H1 명령줄 기본은 차트를 한 줄로(터미널·AI가 읽을 분량)", "```vega-lite" not in o and "그림 1." in o and "Lectern" in o)
     c, o, _ = run([f, "show", "g_y", "--charts"])
-    blocks = [b.split("```")[0] for b in o.split("```vega-lite\n")[1:]]
+    c2, o2, _ = run([f, "series", "CN", "Y", "--charts"])
+    blocks = [b.split("```")[0] for b in (o + o2).split("```vega-lite\n")[1:]]
     specs = [json.loads(b) for b in blocks]
     def colours(x):
         s = json.dumps(x)
         return any(k in s for k in ('"scheme"', '"#', '"fill"', '"stroke":', '"background"', '"font"'))
     check("H2 --charts — 자료는 차트 안(values) · 색·글꼴을 적지 않는다(계열은 열로)",
-          c == 0 and specs and all("values" in s["data"] for s in specs) and not any(colours(s) for s in specs)
-          and specs[0]["encoding"]["color"] == {"field": "시리즈", "type": "nominal", "title": None}, f"{len(specs)}")
+          c == c2 == 0 and len(specs) == 2 and all("values" in s["data"] for s in specs) and not any(colours(s) for s in specs)
+          and specs[1]["encoding"]["color"] == {"field": "시리즈", "type": "nominal", "title": None}
+          and '"domain": ["Y", "Y_0", "Y_1"]' in json.dumps(specs[0]) and '"range"' not in json.dumps(specs[0]), f"{len(specs)}")
     c, o, _ = run([f, "an", "corr", "CN", "Y", "I", "--charts"])
     heat = [json.loads(b.split("```")[0]) for b in o.split("```vega-lite\n")[1:]]
     check("H3 상관 색 격자도 색 조합을 적지 않는다", heat and not any(colours(s) for s in heat), f"{len(heat)}")
@@ -359,7 +361,7 @@ def _main(tmp):
         r = A.run_action(fm, *a, charts=True)
         s = json.loads(r.md.split("```vega-lite\n")[1].split("```")[0])
         return (s.get("encoding") or s["layer"][0]["encoding"])["x"]
-    q = specs[0]["encoding"]["x"]
+    q = specs[1]["encoding"]["x"]
     m, h, g = xenc("show", {"target": "U"}), xenc("an", {"analysis": "hist", "target": ["U"]}), xenc("series", {"names": ["U", "R"]})
     check("H4 월 차트·히스토그램의 가로축은 자료의 차례(글자 차례면 1·10·11·12·2월) — 분기는 그대로",
           all("sort" in x and x["sort"] is None for x in (m, h, g)) and "sort" not in q, f"{m} {h} {q}")
@@ -628,6 +630,46 @@ def _edit_cells(tmp):
     run([q, "delete", "CP_0"])
     c4, o4, e4 = run([q, "solution", "m1"])
     check("M9 결과 시리즈를 지웠으면 까닭", c4 == 3 and "다시 푸세요" in e4, e4[:200])
+
+    print("\n== N. 차트 고치기 (D77) ==")
+
+    def spec(*a):
+        c, o, e = run([q, *a, "--charts"])
+        return c, (json.loads(o.split("```vega-lite\n")[1].split("```")[0]) if c == 0 and "```vega-lite" in o else None), o, e
+    c, s, o, e = spec("graph", "g_y", "Y", "CP", "R", "--transform", "yoy", "--set", "R=right level", "--yrange=-5:10", "--line", "2008Q4=위기",
+                      "--line", "right:0", "--forecast", "2018Q1", "--start", "2005Q1", "--end", "2019Q4", "--title", "소득과 금리")
+    text = json.dumps(s, ensure_ascii=False)
+    check("N1 축 둘·변환·범위·기준선·전망 구간 — 색은 적지 않고 기간은 자료의 차례", c == 0 and s["resolve"] == {"scale": {"y": "independent"}}
+          and '"orient": "right"' in text and '"domain": [-5.0, 10.0]' in text and "위기" in text and '"rect"' in text
+          and not any(k in text for k in ('"scheme"', '"#', '"fill"', '"stroke":', '"font"')) and s["data"]["values"][0]["기간"] == "2005Q1"
+          and text.count('"type": "ordinal"') == text.count('"type": "ordinal", "sort": null'), e[:300] or text[-600:])
+    y = {r["기간"]: r["값"] for r in s["data"]["values"] if r["시리즈"] == "Y"}
+    raw = eqfile.read(q)["Y"]
+    check("N2 값 — 전년 같은 기 대비 %는 구간 앞의 자료로 셈한다(처음 기간도 있다)",
+          abs(y["2005Q1"] - (raw["2005Q1"].iloc[0] / raw["2004Q1"].iloc[0] - 1) * 100) < 1e-5, f"{y['2005Q1']}")
+    cmd = doc(q)["log"][-1]["cmd"]
+    c2, o2, e2 = run([q, *shlex.split(cmd)])
+    check("N3 한 일에 남은 명령을 그대로 치면 같은 그래프(-5 로 시작하는 범위도)", c2 == 0 and "--yrange=-5:10" in cmd
+          and doc(q)["objects"][-1]["look"] == eqfile.read(q)._objects["g_y"].look and "소득과 금리" in o2, f"{cmd} {e2}")
+    c, o, e = run([q, "graph", "g_y", "--kind", "bar", "--yrange", "auto", "--line", "auto", "--set", "CP=line"])
+    g = eqfile.read(q)._objects["g_y"]
+    check("N4 시리즈 없이 치면 준 것만 고친다 — auto 는 자동으로, 나머지는 그대로", c == 0 and g.chart == "bar" and "left" not in g.look
+          and "lines" not in g.look and g.look["forecast"] == "2018Q1" and g.title == "소득과 금리" and g.look["set"]["R"] == {"axis": "right", "transform": "level"}
+          and g.look["set"]["CP"] == {"kind": "line"}, f"{g.look} {e}")
+    c, o, e = run([q, "graph", "g_y", "Y", "CP"])
+    g = eqfile.read(q)._objects["g_y"]
+    check("N5 시리즈를 적으면 새로 정한다(예전과 같다)", c == 0 and not g.styled and g.title is None and g.series == ["Y", "CP"], f"{g.look}")
+    before = doc(q)["revision"]
+    bad = {("graph", "g_none", "--kind", "bar"): "없습니다", ("graph", "g_y"): "고칠 것", ("graph", "m1", "Y"): "모형 객체", ("graph", "Y", "CP"): "겹치지 않게",
+           ("graph", "g_y", "--yscale", "log", "--kind", "area"): "로그 눈금", ("graph", "g_y", "--set", "Y"): "시리즈=낱말",
+           ("graph", "g_y", "--set", "Y=파랑"): "모르는 모양", ("graph", "g_y", "--yrange", "9:1"): "작아야", ("graph", "g_y", "--line", "2300Q1"): "기준선"}
+    got = {k: run([q, *k]) for k in bad}
+    check("N6 틀린 것은 까닭과 함께 3 — 다른 객체를 덮지 않고 파일은 그대로", all(got[k][0] == 3 and bad[k] in got[k][2] for k in bad)
+          and doc(q)["revision"] == before and eqfile.read(q)._objects["m1"].kind == "model", str({k[1:]: v[2][:90] for k, v in got.items() if v[0] != 3 or bad[k] not in v[2]}))
+    run([q, "graph", "g_log", "CP", "--yscale", "log"])
+    run([q, "edit", "CP=-1@2019Q4"])
+    c, o, e = run([q, "show", "g_log"])
+    check("N7 자료가 바뀌어 그릴 수 없게 되면 까닭 — 다른 보기는 그대로", c == 3 and "로그 눈금" in e and run([q, "show"])[0] == 0, e[:200])
 
 
 def test_suite():

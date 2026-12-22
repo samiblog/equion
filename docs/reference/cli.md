@@ -222,7 +222,7 @@ helptext("toy.equion", "an", "--help")
     solution   풀이 결과 — 이미 푼 결과를 다시 본다 — solve·forecast 가 낸 것과 같은 표·흐름(다시 풀지 않는다)
     forecast   전망 — 필요하면 기간을 늘리고 외생 경로를 채운 뒤 푼다 (파일을 고친다)
     memo       메모 — 메모(Markdown 글)를 쓴다 — 분석의 설명·판단·할 일 (파일을 고친다)
-    graph      그래프 — 그래프 객체(선) — show로 본다 (파일을 고친다)
+    graph      그래프 — 그래프 객체를 만들거나 고친다 — 모양·축·값·기준선. 시리즈를 적으면 새로 정하고, 적지 않으면 준 것만 고친다(auto 는 자동으로) (파일을 고친다)
     title      제목 — 파일의 제목·메모 (파일을 고친다)
     an         분석 — 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 …
     edit       값 고치기 — 시리즈의 값을 손으로 고친다 — 칸 여럿을 한 번에(하나라도 틀리면 아무것도 고치지 않는다), 풀이 결과는 못 고친다 (파일을 고친다)
@@ -257,7 +257,7 @@ helptext("toy.equion", "an", "--help")
   equion toy.equion solution m --scenario high_g
   equion toy.equion forecast m 2020Q1 2021Q4 --exog-fill last
   equion toy.equion memo note "소비함수는 2SLS로"
-  equion toy.equion graph g_y Y Y_0 --title 국민소득
+  equion toy.equion graph g_y Y CN R --transform yoy --set "R=right level" --title 국민소득
   equion toy.equion title "소비함수 점검" --note "2026년 1분기 자료"
   equion toy.equion an unitroot CN Y --trend ct
   equion toy.equion edit CN=812.3@2019Q4 "Y=1900 1912.5@2019Q3"

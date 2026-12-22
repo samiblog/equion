@@ -300,7 +300,13 @@ class Server:
                 raise ValueError(f"{action}: values 와 args·opts 는 함께 주지 않습니다")
             if action not in A.ACTIONS:
                 raise Denied(f"모르는 동작입니다: {action} — 할 수 있는 것: {', '.join(A.ACTIONS)}")
-            args, opts = U.request(action, values)
+            wf = self._wf(inside(self.root, path)) if action == "graph" else None
+            args, opts = U.request(action, values, wf)
+            if wf is not None:
+                from . import chartform
+                why = chartform.moved(wf, values)          # 폼이 '바뀌었다' 고 알린 적이 없다(알렸으면 h:base 가 새 지문이다)
+                if why:
+                    raise eqfile.ConflictError(why)
         full = inside(self.root, path)
         if revision is not None:                           # 폼을 채운 때 본 판 — 그사이 터미널(Claude)이 고쳤으면 알린다
             now = _head(full)["revision"]

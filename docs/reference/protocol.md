@@ -69,7 +69,7 @@ equion serve --stdio 폴더 [--who lectern]
 | blocks | md · form · list · buttons |
 | fields | text · textarea · number · check · select · cards · buttons · project-file · project-folder · period |
 | commands | open · form · run · view · docs · ask · object · grid |
-| features | suggest · suffix · more · sections · preview · live · notice · objects · multi · verbs · object-screen · quickline |
+| features | suggest · suffix · more · sections · preview · live · notice · objects · multi · verbs · object-screen · quickline · preview-chart · row-fields |
 | icons | equation · model · note · chart · table · other · series · group · scenario |
 
 - **블록**: `md` 는 Lectern 문서 조각, `form` 은 그 자리에 동작의 폼(form 요청으로 받는다), `list` 는 누르면 명령을 하는 줄들(비었을 때의 글 `empty`), `buttons` 는 단추들(`primary` 하나를 두드러지게, 아래 `note`).
@@ -143,7 +143,8 @@ equion serve --stdio 폴더 [--who lectern]
 ```
 
 - **values**: 반올림하지 않은 수. 결측은 null, 로그 0 처럼 무한인 값은 글 `"-Infinity"` · `"Infinity"` 다(파일 형식과 같다).
-- **names**: 시리즈 · 그룹 · 식. 그룹은 구성원으로 펴고, 같은 시리즈는 한 번만 싣는다. 비우면 파일의 시리즈 모두(풀이 결과는 빼고). 파일에 없는 이름은 `missing` 에 담고 나머지를 준다(모두 없으면 `input`).
+- **names**: 시리즈 · 그룹 · 식. 그룹은 구성원으로 펴고, 같은 시리즈는 한 번만 싣는다. 비우면 파일의 시리즈 모두(풀이 결과는 빼고).
+- **missing · unknown**: 파일에 없는 이름은 `missing` 에 담고 나머지를 준다. 모두 없어도 `columns` 가 빈 정상 답이다. `unknown` 은 같은 이름마다 `{"name": "D1", "new": true}` 또는 `{"name": "더미", "new": false, "why": "시리즈 이름은 영문자나 밑줄로 시작하고 …"}` 로, 그 이름으로 새 시리즈를 만들 수 있는지와 안 되는 까닭이다. 값을 치기 전에 이름을 가리는 데 쓴다.
 - **editable · why · made · note**: 풀이 결과와 식은 고칠 수 없고 `why` 가 까닭이다. 식으로 만든 시리즈(genr)는 파일에 값으로만 있으므로 고칠 수 있다. 그 식을 다시 하면 덮인다는 것을 `note` 로 알린다.
 - **sample**: 표본의 처음과 끝 줄 번호. 표본 밖의 칸도 고칠 수 있다 — 표본은 추정과 풀이의 구간일 뿐이다.
 - **ahead**: 파일의 끝까지 읽었을 때 그다음 기간들(10년 치). 격자의 아래에 빈 줄로 보이고, 거기에 적으면 `extend` 와 함께 보낸다.
@@ -184,7 +185,34 @@ equion serve --stdio 폴더 [--who lectern]
 
 같은 표를 다시 보는 길. 고치는 동작의 응답에 `view` 가 있으면 그 보기 명령이 같은 표를 낸다(추정은 `show eq_cp`, 풀이와 전망은 `solution nara --scenario s1`). 문서에 적힌 명령처럼 믿을 수 없는 줄은 `line` 에 `"readonly": true` 를 붙여 한 번에 본다 — 파일을 고치는 줄이면 하지 않고 `denied` 다.
 
-할 일 '값 고치기' 의 `do` 는 명령 낱말 `grid` 를 아는 화면에 `{"grid": ["Y", "CP"]}` 를 준다(그 이름들로 격자를 연다). 모르는 화면에는 폼(`{"form": "edit", …}`)이다.
+할 일 '값 고치기' 의 `do` 는 명령 낱말 `grid` 를 아는 화면에 `{"grid": ["Y", "CP"]}` 를 준다(그 이름들로 격자를 연다). 모르는 화면에는 폼(`{"form": "edit", …}`)이다. 아무것도 고르지 않은 파일의 할 일에서는 `{"grid": []}` 이고 시리즈 모두를 연다. 시리즈가 없는 새 파일에서도 같다.
+
+### 4.3 차트 고치기 (0.13.0)
+
+새 요청은 없다. 그래프 객체의 모양은 동작 `graph` 의 폼으로 읽고 고친다. 할 일 '차트 고치기'(그래프)와 '그래프로 저장'(시리즈)이 `{"form": "graph", "values": {"a:name": "g_y"}}` 를 준다.
+
+```json
+{"id": 9, "op": "form", "args": {"path": "나라.equion", "action": "graph", "context": {"name": "g_y"}}}
+```
+
+```json
+{"action": "graph", "title": "차트 고치기", "ready": true, "submit": "저장 — 그래프 g_y",
+ "values": {"a:name": "g_y", "a:series": "Y CP R", "o:transform": "yoy", "s:R:axis": "right", "s:R:transform": "level", "h:from": "g_y", "h:base": "g_y:1-01fe19d423b2b064"},
+ "preview": {"kind": "chart", "before": "a:name", "md": "그림 1. g_y\n\n```vega-lite\n{…}\n```"},
+ "fields": [
+   {"name": "a:name", "label": "이름", "kind": "text", "value": "g_y", "required": true, "live": true, "help": "이 이름으로 파일에 둡니다 — 이름을 바꾸면 새 그래프로 저장합니다"},
+   {"name": "o:kind", "label": "모양", "kind": "select", "live": true, "choices": [{"value": "", "label": "자동 — 선"}, {"value": "bar", "label": "막대"}, "…"]},
+   {"name": "o:yrange", "label": "범위", "kind": "text", "live": true, "placeholder": "자동 — -8.538:16.86", "section": "왼쪽 축", "row": true},
+   {"name": "s:R:axis", "label": "축", "kind": "select", "value": "right", "live": true, "section": "R", "row": true, "choices": [{"value": "", "label": "자동 — 왼쪽"}, "…"]}, "…"]}
+```
+
+- **자동과 정한 것**: 값이 없는 칸이 자동이다. 그때의 값은 고를 것의 첫 줄이나 `placeholder` 의 '자동 — …' 에 있다. 비우면 자동으로 돌아간다.
+- **칸은 equion 이 정한다**: 시리즈마다 축 · 모양 · 값 세 칸이고 `section` 이 그 시리즈다. 오른쪽 축의 칸은 그 축을 쓰는 시리즈가 있을 때만 나온다. `"row": true` 는 그 section 의 칸을 한 줄에 놓으라는 표시다(features 의 `row-fields` 를 알린 화면에만).
+- **미리보기**: 폼을 지금 칸의 값으로 다시 물으면 그 값으로 그린 차트가 `preview.md` 에 온다. 파일은 고치지 않는다. 같은 값이면 글자까지 같고, 저장한 뒤 `show` 가 내는 차트와도 같다. features 의 `preview-chart` 를 알리지 않은 화면에는 모양을 적은 한 문장이다. 값이 틀리면 `bad` 가 참이고 `md` 는 까닭 글뿐이며, 그 칸에 `error` 가 있다.
+- **h:from · h:base**: 칸이 없는 값이다. 화면은 받은 대로 돌려보낸다. `h:base` 는 그 이름의 그래프가 그때 어떤 모양이었는지의 지문이다. 다시 물을 때 그사이 바뀌었으면 `preview.md` 의 앞에 무엇이 바꿨는지 한 문장이, `preview.actions` 에 '지금 모양으로 다시 열기' 가 오고, `h:base` 는 새 지문이 된다. 알린 뒤에는 저장된다. 알리기 전에 저장하면 `conflict` 다. 저장한 뒤 폼을 이어 쓰려면 `h:base` 를 빼고 다시 묻는다 — 지금 지문이 채워진다. 다시 묻기 전에 있는 다른 그래프의 이름으로 저장해도 그렇다.
+- **저장**: `run` 에 `values` 를 그대로 준다. 응답의 `command` 는 `graph g_y Y CP R --transform yoy --set 'R=right level'` 같은 한 줄이고, `data.look` 은 정한 것만 담는다.
+
+차트의 글은 vega-lite 한 블록이고 색을 적지 않는다. 월 자료처럼 글자 차례와 시간의 차례가 다르면 가로축에 `"sort": null` 이 있다.
 
 ## 5. 오류의 종류
 

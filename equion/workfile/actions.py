@@ -160,11 +160,9 @@ def command_text(name: str, args: dict, opts: dict) -> str:
         if o.type == "bool":
             if v:
                 words.append(flag)
-        elif o.type == "list":
-            for x in v:
-                words += [flag, str(x)]
         else:
-            words += [flag, str(v)]
+            for x in (v if o.type == "list" else [v]):
+                words += [f"{flag}={x}"] if str(x).startswith("-") else [flag, str(x)]     # -5:10 은 선택지로 읽히지 않게 붙여 쓴다
     return shlex.join(words)
 
 
@@ -540,12 +538,9 @@ def _show_object(wf, o, fname: str) -> Result:
     if isinstance(o, ModelObject):
         return _show_model(wf, o, title, T)
     if isinstance(o, GraphObject):
-        cols = o._columns()
-        s0, e0 = wf._bounds(o.start, o.end)
-        frame = wf.data[cols].iloc[s0:e0 + 1]
-        lead = f"시리즈 {', '.join(cols)} · {wf._label(frame.index[0])}~{wf._label(frame.index[-1])}."
-        return Result(o.name, _doc(title, lead, [("그래프", T.chart(o.title or o.name, _line_spec(frame, wf)))]),
-                      data={"name": o.name, "kind": "graph", "series": cols})
+        cols, lead, chart = _graph_chart(wf, o, T)
+        return Result(o.name, _doc(title, lead, [("그래프", chart)]),
+                      data={"name": o.name, "kind": "graph", "series": cols, "look": graph_look(o)})
     if isinstance(o, TableObject):
         return Result(o.name, _doc(title, f"{o.frame.shape[0]}행 {o.frame.shape[1]}열.",
                                    [("표", T.table(o.title or o.name, o.frame, index=True))]),
@@ -1128,22 +1123,136 @@ def _memo(wf, ctx, name, text, append=False):
     return res
 
 
-@action(FileAction("graph", "그래프", "메모", True,
-                   args=[Arg("name", "그래프 이름", kind="object", metavar="이름"), Arg("series", "시리즈(여럿)", nargs="+", kind="series", metavar="시리즈")],
-                   options=[Opt("title", help="제목", metavar="글"), Opt("start", help="처음 기간", metavar="기간"), Opt("end", help="끝 기간", metavar="기간")],
-                   help="그래프 객체(선) — show로 본다", example="equion toy.equion graph g_y Y Y_0 --title 국민소득"))
-def _graph(wf, ctx, name, series, title=None, start=None, end=None):
-    series = _expand_groups(wf, series)
-    _need_series(wf, [s for s in series if "*" not in s and "?" not in s])
+def _graph_chart(wf, o, T) -> Tuple[List[str], str, str]:
+    """그래프 객체 하나를 그린다 → (시리즈, 앞머리 한 줄, 차트 글). 모양을 정했든 아니든 한 길로 — 무엇 하나를 정했을 때 다른 것이 함께 바뀌지 않게."""
+    from . import look as L
+    cols = o._columns()
     try:
-        g = wf.graph(name, list(series), title=title, start=start, end=end)
+        p = o.plot()
+    except ValueError as e:
+        raise ActionError(f"그래프 {o.name}: {e}") from None
+    return cols, L.sentence(p, o.chart), T.chart(o.title or o.name, L.vega(p))
+
+
+def graph_look(o) -> dict:
+    """그래프에서 사람이 정한 것만 — 자동으로 둔 것은 없다(제목 · 종류 · 구간 · 모양)."""
+    out = {"title": o.title, "kind": o.chart if o.chart != "line" else None, "start": str(o.start) if o.start is not None else None,
+           "end": str(o.end) if o.end is not None else None}
+    return {**{k: v for k, v in out.items() if v}, **o.look}
+
+
+_AXIS_OPTS = {"ytitle": ("left", "title"), "yrange": ("left", "range"), "yscale": ("left", "scale"),
+              "y2title": ("right", "title"), "y2range": ("right", "range"), "y2scale": ("right", "scale")}
+
+
+def graph_options(o) -> dict:
+    """그래프 객체 → 동작 graph 의 선택지(폼의 처음 값 · 다시 만들 명령)."""
+    from . import look as L
+    lk = o.look
+    out: dict = {k: v for k, v in graph_look(o).items() if k in ("title", "kind", "start", "end", "transform", "base", "legend", "forecast")}
+    if lk.get("set"):
+        out["set"] = [f"{n}={L.words_text(d)}" for n, d in lk["set"].items()]
+    for k, (side, q) in _AXIS_OPTS.items():
+        v = (lk.get(side) or {}).get(q)
+        if v:
+            out[k] = L.range_text(v) if q == "range" else v
+    if lk.get("lines"):
+        out["line"] = [L.line_text(x) for x in lk["lines"]]
+    return out
+
+
+def make_graph(wf, name: str, series: Sequence[str], opts: dict, old=None):
+    """선택지로 그래프 객체를 만든다(파일에 넣지는 않는다) — 폼의 미리보기와 동작 graph 가 함께 쓴다.
+
+    series 가 비면 old 를 고친다: 준 선택지만 바꾸고 'auto' 는 자동으로 되돌린다. 틀린 것은 ActionError."""
+    from . import look as L
+    from .objects import GraphObject
+    opts = {k: v for k, v in opts.items() if v not in (None, "", [])}
+    have = dict(graph_options(old)) if old is not None and not series else {}
+    if have or (old is not None and not series):
+        series = old.series
+    try:
+        sets: Dict[str, dict] = {}
+        for src in (have.pop("set", []), opts.pop("set", [])):
+            for text in src:
+                n, eq, words = str(text).partition("=")
+                n = n.strip()
+                if not eq or not n:
+                    raise ValueError(f"--set 은 '시리즈=낱말' 로 적습니다(예: R=right · \"R=right bar level\") — 받은 것: {text}")
+                key = next((k for k in sets if k.lower() == n.lower()), str(wf._col(n) or n))
+                sets[key] = {} if words.strip().lower() == "auto" else {**sets.get(key, {}), **L.parse_words(words)}
+        v = {**have, **opts}
+        v = {k: x for k, x in v.items() if not (str(x).strip().lower() == "auto" or (isinstance(x, list) and [str(y).lower() for y in x] == ["auto"]))}
+        look: dict = {k: v.get(k) for k in ("transform", "base", "legend", "forecast")}
+        look["set"] = sets
+        for k, (side, q) in _AXIS_OPTS.items():
+            if v.get(k):
+                look.setdefault(side, {})[q] = L.parse_range(v[k], f"{L.AXES[side]} 축 범위") if q == "range" else str(v[k])
+        look["lines"] = [L.parse_line(wf, x) for x in v.get("line", [])]
+        series = [str(s) for s in _expand_groups(wf, series)]
+        _need_series(wf, [s for s in series if not any(c in s for c in "*?[")])
+        g = GraphObject(wf, name, series, kind=v.get("kind") or "line", title=v.get("title"), start=v.get("start"), end=v.get("end"))
+        g.look = L.check(wf, g._columns(), g.chart, look)
+        wf._bounds(g.start, g.end)
+        if g.styled:
+            g.plot()
+        return g
     except KeyError as e:
         raise ActionError(e.args[0] if e.args else str(e)) from None
     except ValueError as e:
+        raise e if isinstance(e, ActionError) else ActionError(str(e)) from None
+
+
+def _choice(name: str, table, help: str) -> Opt:
+    return Opt(name, "choice", None, (*table, "auto"), help=help)
+
+
+def _graph_opts() -> List[Opt]:
+    from . import look as L
+    return [
+        Opt("title", help="제목", metavar="글"), Opt("start", help="처음 기간", metavar="기간"), Opt("end", help="끝 기간", metavar="기간"),
+        _choice("kind", L.KINDS, "모양 — " + " · ".join(f"{k} {v}" for k, v in L.KINDS.items()) + "(기본 line)"),
+        _choice("transform", L.TRANSFORMS, "값 — " + " · ".join(f"{k} {v}" for k, v in L.TRANSFORMS.items()) + "(기본 level)"),
+        Opt("base", help="index 의 기준 기간(그 값이 100 — 기본은 그래프의 처음)", metavar="기간"),
+        Opt("set", "list", help="시리즈 하나의 축·모양·값 — 여러 번 줄 수 있다(예: R=right · \"G=bar level\")", metavar="이름=낱말"),
+        Opt("ytitle", help="왼쪽 축 제목", metavar="글"), Opt("yrange", help="왼쪽 축 범위(0:100 · 0: · 음수는 --yrange=-5:5)", metavar="처음:끝"),
+        _choice("yscale", L.SCALES, "왼쪽 축 눈금(log 는 값이 모두 양수일 때)"),
+        Opt("y2title", help="오른쪽 축 제목", metavar="글"), Opt("y2range", help="오른쪽 축 범위", metavar="처음:끝"),
+        _choice("y2scale", L.SCALES, "오른쪽 축 눈금"),
+        _choice("legend", L.LEGENDS, "범례 자리(기본 bottom — 시리즈가 하나면 없음)"),
+        Opt("line", "list", help="기준선 — 기간이면 세로, 값이면 가로(예: 2020Q1=충격 · 2=목표 · right:0). 여러 번 줄 수 있다", metavar="자리=글"),
+        Opt("forecast", help="전망의 처음 기간 — 거기부터 끝까지 옅게 칠한다", metavar="기간")]
+
+
+@action(FileAction("graph", "그래프", "메모", True,
+                   args=[Arg("name", "그래프 이름", kind="object", metavar="이름"),
+                         Arg("series", "시리즈(여럿) — 있는 그래프의 모양만 고치려면 적지 않는다", nargs="*", kind="series", metavar="시리즈")],
+                   options=_graph_opts(),
+                   help="그래프 객체를 만들거나 고친다 — 모양·축·값·기준선. 시리즈를 적으면 새로 정하고, 적지 않으면 준 것만 고친다(auto 는 자동으로)",
+                   example='equion toy.equion graph g_y Y CN R --transform yoy --set "R=right level" --title 국민소득'))
+def _graph(wf, ctx, name, series=None, **opts):
+    from .objects import GraphObject
+    old = wf._objects.get(str(name).lower())
+    if old is not None and not isinstance(old, GraphObject):
+        raise ActionError(f"'{name}'은(는) {_KIND_KO.get(old.kind, old.kind)} 객체입니다 — 그래프 이름을 다르게(예: g_{str(name).lower()})")
+    if wf._col(name) is not None:
+        raise ActionError(_name_clash(wf, name, "그래프", f"g_{str(name).lower()}"))
+    given = [k for k, v in opts.items() if v not in (None, "", [])]
+    if not series:
+        if old is None:
+            raise ActionError(f"그래프 '{name}' 이(가) 없습니다 — 새로 만들려면 시리즈를 적습니다(예: graph {name} Y CP)")
+        if not given:
+            raise ActionError(f"고칠 것을 적습니다(예: graph {name} --kind bar) — 보기만 하려면 show {name}")
+    g = make_graph(wf, old.name if old is not None and not series else name, list(series or []), opts, old)
+    wf._objects.pop(str(name).lower(), None)
+    try:
+        wf._register(g)
+    except ValueError as e:
         raise ActionError(str(e)) from None
     res = _show_object(wf, g, os.path.basename(ctx.path))
-    res.summary = f"그래프 {name}: {' '.join(series)}"
+    res.summary = f"그래프 {g.name}: {' '.join(g.series)}" + ("" if series else f" — {' · '.join(given)} 고침")
     res.changed = True
+    res.view = command_text("show", {"target": g.name}, {})
     return res
 
 

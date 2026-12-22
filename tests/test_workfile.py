@@ -216,6 +216,15 @@ def main():
     g = wf.graph("g1", "P P_*")
     check("그래프(와일드카드)·그림 정의(spec)", list(g.data().columns) == ["P", "P_0", "P_1"]
           and len(g.output().spec()["data"]) == 3)
+    gl = wf.graph("g2", "Y R I", kind="stacked", look={"transform": "pct", "set": {"R": {"axis": "right", "transform": "level", "kind": "line"}},
+                  "right": {"range": [0, 20]}, "lines": [{"at": "2010Q1", "text": "여기"}, {"value": 0}], "forecast": "2011Q1"})
+    sp, y = gl.output().spec(), wf["Y"]
+    k = gl.plot().labels.index("2010Q1")
+    check("그래프의 모양(D77) — 값은 구간 앞의 시차까지 써서 바꾸고, 축 둘·범위·기준선·전망 구간이 plotly 그림에",
+          abs(gl.plot().series[0]["values"][k] - (y["2010Q1"].iloc[0] / y["2009Q4"].iloc[0] - 1) * 100) < 1e-9
+          and [t.get("yaxis") for t in sp["data"]] == [None, "y2", None] and [t["type"] for t in sp["data"]] == ["bar", "scatter", "bar"]
+          and sp["layout"]["yaxis2"]["range"] == [0, 20] and sp["layout"]["barmode"] == "relative" and len(sp["layout"]["shapes"]) == 3
+          and sp["layout"]["annotations"][0]["text"] == "여기", f"{sp['layout']}")
     tb = wf.table("t1", eq)
     check("표 객체(방정식 → 계수표)", tb.frame.shape[0] == 3)
     eqn.spool.mode = "silent"

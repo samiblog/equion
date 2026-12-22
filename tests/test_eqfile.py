@@ -14,6 +14,7 @@ test_eqfile.py — .equion 파일(D69) 테스트.
   G. 옛 형식과 명령줄: .eqw 그대로 · 기본 확장자 .equion · wfopen · convert · check(--strict·--json)
   H. 스키마 파일과 크기
   I. 그룹과 형식 판 2(D76): 그룹 왕복 · 그룹이 있을 때만 판 2(없으면 판 1 — 옛 equion 도 연다) · 판 1 파일 그대로 읽기 · 틀린 구성원 · 지우면 판 1로
+  J. 모양을 정한 그래프와 형식 판 3(D77): 왕복 · 정한 것만 · 필요할 때만 판 3 · 모르는 칸 · 그릴 수 없는 모양
 """
 
 import contextlib
@@ -338,10 +339,10 @@ def _main(tmp, t0):
           g.members == ["CN", "I", "dlog(Y)"] and bg is not None and bg.kind == "group" and bg.members == g.members
           and same_frame(bg.frame(), g.frame()), f"{getattr(bg, 'members', None)}")
     check("I2 형식 판 — 그룹이 없으면 1(옛 equion 도 연다) · 그룹이 있으면 2", d1["format_version"] == 1 and d2["format_version"] == 2
-          and eqfile.FORMAT_VERSION == 2 and {"type": "group", "name": "g_dem", "members": ["CN", "I", "dlog(Y)"]} in d2["objects"],
+          and eqfile.FORMAT_VERSION == 3 and {"type": "group", "name": "g_dem", "members": ["CN", "I", "dlog(Y)"]} in d2["objects"],
           f"{d1['format_version']} {d2['format_version']}")
-    check("I3 판 1 파일은 그대로 읽는다 · 판 3 은 '새것'", eqn.wfopen(os.path.join(tmp, "toy_a.equion")) is not None
-          and raises(lambda: eqfile.loads(json.dumps(dict(d2, format_version=3))), eqfile.EquionFileError, "새것"))
+    check("I3 판 1 파일은 그대로 읽는다 · 모르는 판은 '새것'", eqn.wfopen(os.path.join(tmp, "toy_a.equion")) is not None
+          and raises(lambda: eqfile.loads(json.dumps(dict(d2, format_version=4))), eqfile.EquionFileError, "새것"))
     bad = json.loads(json.dumps(d2))
     for o in bad["objects"]:
         if o["type"] == "group":
@@ -354,8 +355,48 @@ def _main(tmp, t0):
     gw.save(gp)
     check("I6 그룹을 지우면 다시 판 1", json.load(open(gp, encoding="utf-8"))["format_version"] == 1)
     schema = json.loads(open(eqfile.SCHEMA_FILE, encoding="utf-8").read())
-    check("I7 스키마 — 판 1·2 · group 객체의 members", schema["properties"]["format_version"]["maximum"] == 2
+    check("I7 스키마 — 판 1~3 · group 객체의 members", schema["properties"]["format_version"]["maximum"] == 3
           and "members" in schema["$defs"]["object"]["properties"])
+
+    print("\n== J. 모양을 정한 그래프와 형식 판 3 (D77) ==")
+    jw = eqn.datasets.load("toy_q")
+    jp = os.path.join(tmp, "look.equion")
+
+    def saved():
+        jw.save(jp)
+        return json.load(open(jp, encoding="utf-8"))
+    jw.graph("g_old", "Y CN")
+    jw.graph("g_bar", "I G", kind="bar")
+    j1 = saved()
+    look = {"transform": "yoy", "set": {"r": {"axis": "right", "transform": "level"}}, "left": {"title": "%", "range": [None, 10]},
+            "lines": [{"at": "2008q4", "text": "위기"}, {"value": 0}], "forecast": "2015Q1", "legend": "top"}
+    g = jw.graph("g_y", "Y CN R", look=look)
+    j2 = saved()
+    back = eqn.wfopen(jp)._objects["g_y"]
+    check("J1 모양이 저장·열기를 거쳐 그대로 — 이름·기간은 파일의 표기로", back.look == g.look and list(g.look["set"]) == ["R"]
+          and g.look["lines"] == [{"at": "2008Q4", "text": "위기"}, {"value": 0.0, "axis": "left"}] and back.plot() == g.plot(), f"{back.look}")
+    check("J2 형식 판 — 예전 그래프(선·막대)만 있으면 1, 모양을 정한 그래프가 있으면 3 · 문서에는 정한 것만",
+          j1["format_version"] == 1 and all("look" not in o for o in j1["objects"]) and j2["format_version"] == 3
+          and next(o for o in j2["objects"] if o["name"] == "g_y")["look"] == g.look, f"{j1['format_version']} {j2['format_version']}")
+    jw.delete("g_y")
+    v0 = saved()["format_version"]
+    jw.graph("g_a", "Y", kind="area")
+    check("J3 지우면 다시 1 · 새 종류(영역·점)도 3", v0 == 1 and saved()["format_version"] == 3)
+    page = json.loads(json.dumps(j2))
+    for o in page["objects"]:
+        if o["name"] == "g_y":
+            o["look"]["색"] = "빨강"
+    with open(jp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(page, ensure_ascii=False))
+    odd = {"글": "yoy", "꼴": {"set": ["R"]}, "안쪽": {"set": {"R": "right"}}, "범위": {"left": {"range": [0]}}, "선": {"lines": ["2008Q4"]}}
+    check("J4 손으로 고쳐 모르는 모양 칸이 든 파일 — 어느 그래프의 무엇인지 짚고 열지 않는다(말없이 버리고 다시 쓰지 않게)",
+          raises(lambda: eqn.wfopen(jp), eqfile.EquionFileError, "g_y") and any("색" in x for x in eqfile.check_document(page))
+          and all(raises(lambda v=v: jw.graph("g_odd", "Y R", look=v), ValueError) for v in odd.values()), f"{eqfile.check_document(page)}")
+    bads = [({"transform": "sqrt"}, "sqrt"), ({"set": {"NOPE": {"axis": "right"}}}, "NOPE"), ({"left": {"scale": "log"}, "transform": "diff"}, "로그"),
+            ({"left": {"range": [5, 1]}}, "작아야"), ({"lines": [{"value": 1, "axis": "right"}]}, "오른쪽"), ({"forecast": "2050Q1"}, "전망"),
+            ({"transform": "index", "base": "1900Q1"}, "기준"), ({"legend": "안쪽"}, "범례"), ({"colour": 1}, "colour")]
+    check("J5 그릴 수 없는 모양은 만들 때 까닭과 함께 — 그래프는 생기지 않는다",
+          all(raises(lambda k=k: jw.graph("g_bad", "Y", look=k), ValueError, m) for k, m in bads) and "g_bad" not in jw._objects)
 
     print(f"\n결과: {len(PASS)}/{len(PASS) + len(FAIL)} 통과 ({time.time() - t0:.1f}초)")
     if FAIL:

@@ -158,6 +158,20 @@ def ahead_labels(wf) -> List[str]:
     return [format_period(last + i, wf.freq) for i in range(1, n + 1)]
 
 
+def _unknown(wf, word: str, err: Exception) -> dict:
+    """없는 이름 하나 — 이 이름으로 새 시리즈를 만들 수 있나(new)와 안 되는 까닭(why). 격자가 값을 치기 전에 가린다."""
+    if re.search(r"[()+\-*/^@,\s]", word):
+        return {"name": word, "new": False, "why": f"계산할 수 없는 식입니다 — {err.args[0] if err.args else err}"}
+    try:
+        wf._check_series_name(word)
+    except ValueError as e:
+        why = str(e)
+        if why.startswith("시리즈 이름이 올바르지"):
+            why = "시리즈 이름은 영문자나 밑줄로 시작하고 영문자 · 숫자 · 밑줄만 씁니다(예: D1 · TAX)"
+        return {"name": word, "new": False, "why": why}
+    return {"name": word, "new": True}
+
+
 def read_values(wf, names: Sequence[str] = None, start: int = 0, count: int = None) -> dict:
     """시리즈 값을 구간으로 — 행은 기간, 열은 시리즈. 그룹은 구성원으로 펴고, 식(dlog(Y))은 계산해 고칠 수 없는 열로 준다.
 
@@ -180,7 +194,7 @@ def read_values(wf, names: Sequence[str] = None, start: int = 0, count: int = No
         words = _expand_groups(wf, asked)
     else:
         words = [str(c) for c in wf.data.columns if str(c).lower() not in wf._results]
-    cols, missing, seen = [], [], set()
+    cols, missing, unknown, seen = [], [], [], set()
     for w in words:
         c = wf._col(w)
         key = (c or w).lower()
@@ -192,10 +206,9 @@ def read_values(wf, names: Sequence[str] = None, start: int = 0, count: int = No
             continue
         try:
             cols.append((str(w), "expr", wf._eval_series(w)))
-        except Exception:  # noqa: BLE001 — 없는 이름·틀린 식
+        except Exception as e:  # noqa: BLE001 — 없는 이름·틀린 식
             missing.append(str(w))
-    if missing and not cols:
-        raise ActionError(f"없는 시리즈: {', '.join(missing)} — 있는 시리즈는 show로 봅니다")
+            unknown.append(_unknown(wf, str(w), e))
     total_cols = len(cols)
     cols = cols[:MAX_COLUMNS]
     a = max(0, T + start) if start < 0 else min(start, T)
@@ -219,7 +232,7 @@ def read_values(wf, names: Sequence[str] = None, start: int = 0, count: int = No
         columns.append(col)
     return {"revision": (wf._source or {}).get("revision"), "freq": wf.freq, "total": T, "start": a, "count": b - a,
             "sample": [s0, e0] if T else None, "periods": [wf._label(t) for t in wf.index[a:b]], "columns": columns,
-            "columns_total": total_cols, "missing": missing, "ahead": ahead_labels(wf) if b == T else [],
+            "columns_total": total_cols, "missing": missing, "unknown": unknown, "ahead": ahead_labels(wf) if b == T else [],
             "limits": {"edit": MAX_EDIT, "columns": MAX_COLUMNS}}
 
 

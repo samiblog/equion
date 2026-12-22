@@ -213,12 +213,14 @@ def _js_tag(include_js) -> str:
 
 class GraphOutput(Output):
     """그래프. 그림 정의(spec)를 직접 만들어 plotly.js로 그린다 — plotly 파이썬 패키지는 선택(`figure()`·이미지 저장).
-    kind: 'line' · 'bar'(나란히) · 'stacked'(쌓은 막대 — 기여도). 노트북에서는 그래프로, 글자 환경에서는 요약 한 줄로."""
+    kind: 'line' · 'bar'(나란히) · 'stacked'(쌓은 막대 — 기여도). 노트북에서는 그래프로, 글자 환경에서는 요약 한 줄로.
+    plot 은 모양을 정한 그래프 객체가 넘기는 그릴 것 한 벌(`look.Plot`) — 있으면 그것을 그린다."""
     kind = "graph"
 
     def __init__(self, data: pd.DataFrame, title: str = "", kind: str = "line",
-                 name: str = None, labels: Dict[str, str] = None):
+                 name: str = None, labels: Dict[str, str] = None, plot=None):
         super().__init__(title, name)
+        self.plot = plot
         self.frame = data
         self.chart = kind
         self.labels = labels or {}
@@ -244,6 +246,9 @@ class GraphOutput(Output):
                   "paper_bgcolor": "white", "plot_bgcolor": "white", "colorway": list(_COLORWAY),
                   "font": {"color": "#2a3f5f"}, "hovermode": "closest",
                   "xaxis": dict(_AXIS), "yaxis": dict(_AXIS)}
+        if self.plot is not None:
+            from . import look as L
+            return L.plotly(self.plot, x, layout)
         if self.chart == "stacked":                     # 기여도: 양수는 위로, 음수는 아래로 쌓는다
             layout["barmode"] = "relative"
         return {"data": traces, "layout": layout}
