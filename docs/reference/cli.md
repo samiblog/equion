@@ -55,7 +55,7 @@ Equion — 방정식 추정·연립 모델 풀이: 스크립트 실행·검사·
     report     보고서 — 결과만 보내기(명령 블록 없이) · 검사 · 새 기록으로 바꾸기
     script     스크립트(.eqs) — 작업 기록으로 초안 · 같은 일을 하는 Python으로
     guide      Claude(AI)용 모형 작업 안내 · Claude Code 스킬 초안
-    serve      작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1·2)
+    serve      작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1~3)
     lectern    Lectern에 등록 — 사이드바에 Equion 탭(install · uninstall · status)
 
 옵션:

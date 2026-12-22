@@ -22,6 +22,7 @@ from typing import Dict, List, Sequence
 import numpy as np
 import pandas as pd
 
+from .. import progress
 from ..formula import ir
 
 
@@ -204,40 +205,43 @@ def decompose(model, scenario, base, s: int, e: int, variables: Sequence[str] = 
     if method not in ("shapley", "single"):
         raise ValueError("method는 'shapley' 또는 'single'")
     cache = {}
+    runs = 2 ** n if method == "shapley" else min(2 ** n, n + 2)   # 풀 횟수
 
     def run(subset):
         key = frozenset(subset)
         if key not in cache:
+            tell(len(cache), f"{len(cache) + 1}번째 풀이")
             sc = base.copy("_decomp", "_d") if base is not None else Scenario("_decomp", "_d")
             for i in sorted(subset):
                 drivers[i][1](sc)
             res = sc.run(model, s, e, mode=mode, store=False, verbose=False, **opts)
             cache[key] = res.values
         return cache[key]
-    v0 = run(())
-    vN = run(range(n))
-    cols = list(variables) if variables else list(v0.columns)
-    missing = [c for c in cols if c not in v0.columns]
-    if missing:
-        raise KeyError(f"모델 결과에 없는 변수: {missing}")
-    total = (vN[cols] - v0[cols])
-    contrib = {c: pd.DataFrame(0.0, index=v0.index, columns=[d[0] for d in drivers]) for c in cols}
-    if method == "single":
-        for i, (lab, _) in enumerate(drivers):
-            d = run((i,))[cols] - v0[cols]
+    with progress.task("요인으로 나누기", runs) as tell:
+        v0 = run(())
+        vN = run(range(n))
+        cols = list(variables) if variables else list(v0.columns)
+        missing = [c for c in cols if c not in v0.columns]
+        if missing:
+            raise KeyError(f"모델 결과에 없는 변수: {missing}")
+        total = (vN[cols] - v0[cols])
+        contrib = {c: pd.DataFrame(0.0, index=v0.index, columns=[d[0] for d in drivers]) for c in cols}
+        if method == "single":
+            for i, (lab, _) in enumerate(drivers):
+                d = run((i,))[cols] - v0[cols]
+                for c in cols:
+                    contrib[c][lab] = d[c]
             for c in cols:
-                contrib[c][lab] = d[c]
-        for c in cols:
-            contrib[c]["상호작용"] = total[c] - contrib[c][[d[0] for d in drivers]].sum(axis=1)
-    else:
-        fact = math.factorial
-        for i, (lab, _) in enumerate(drivers):
-            others = [j for j in range(n) if j != i]
-            acc = pd.DataFrame(0.0, index=v0.index, columns=cols)
-            for r in range(n):
-                w = fact(r) * fact(n - r - 1) / fact(n)
-                for S in itertools.combinations(others, r):
-                    acc += w * (run(S + (i,))[cols] - run(S)[cols])
-            for c in cols:
-                contrib[c][lab] = acc[c]
+                contrib[c]["상호작용"] = total[c] - contrib[c][[d[0] for d in drivers]].sum(axis=1)
+        else:
+            fact = math.factorial
+            for i, (lab, _) in enumerate(drivers):
+                others = [j for j in range(n) if j != i]
+                acc = pd.DataFrame(0.0, index=v0.index, columns=cols)
+                for r in range(n):
+                    w = fact(r) * fact(n - r - 1) / fact(n)
+                    for S in itertools.combinations(others, r):
+                        acc += w * (run(S + (i,))[cols] - run(S)[cols])
+                for c in cols:
+                    contrib[c][lab] = acc[c]
     return Decomposition(method, total, contrib, [d[0] for d in drivers], len(cache))

@@ -22,6 +22,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
+from .. import progress
 from ..reporting import markdown as md
 from . import eqfile, undo
 from .output import verbose
@@ -199,6 +200,7 @@ def run_action(path: str, name: str, args: dict = None, opts: dict = None, who: 
                 raise eqfile.ConflictError(f"{os.path.basename(path)}이(가) 그사이 바뀌었습니다(본 판 {revision} → 지금 {now}) — "
                                            "다시 읽은 뒤 고르세요. 아무것도 바꾸지 않았습니다")
             res = a.run(wf, ctx, **args, **opts)
+            progress.check()                          # 여기까지는 멈출 수 있다 — 쓰기 시작하면 끝까지 쓴다
             res.command = ctx.command                 # 동작이 줄여 적었을 수 있다(edit)
             if res.changed and not res.written:
                 done = {"at": eqfile.now_iso(), "who": who, "cmd": ctx.command, "summary": res.summary}

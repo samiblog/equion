@@ -23,9 +23,20 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from .. import progress
 from .regression import RCOND, _inv_sqrt, pinv_svd
 
 METHODS = ("ols", "sur", "tsls", "3sls", "fiml")
+
+
+def _turns():
+    """minimize 의 callback — 한 걸음마다 어디까지 왔는지 알린다(값은 보지 않는다)."""
+    n = [0]
+
+    def turn(_x):
+        n[0] += 1
+        progress.step("FIML 추정", n[0], None, f"{n[0]}회째")
+    return turn
 
 
 @dataclass
@@ -147,6 +158,7 @@ def fit_linear(ys: List[np.ndarray], Xs: List[np.ndarray], method: str = "ols", 
         cov = _cov_sandwich(Xr, N, Ainv, S)
         return SystemFit(method, b, cov, E, S, it)
     while True:                                             # SUR·3SLS: Σ̂로 GLS(반복 가능)
+        progress.check()
         W = _inv_sqrt(S)
         b_new, Ainv, _ = _stack_fit(ys, Xr, N, b0, W)
         it += 1
@@ -212,7 +224,7 @@ def fit_fiml(ys: List[np.ndarray], Xs: List[np.ndarray], A: np.ndarray, B: np.nd
     def neggrad(theta):
         return -(N.T @ grad_b(b0 + N @ theta))
     th0 = np.linalg.lstsq(N, np.asarray(start, dtype=float) - b0, rcond=None)[0]
-    res = minimize(negll, th0, jac=neggrad, method="BFGS", options={"gtol": gtol, "maxiter": maxiter})
+    res = minimize(negll, th0, jac=neggrad, method="BFGS", callback=_turns(), options={"gtol": gtol, "maxiter": maxiter})
     if not np.isfinite(res.fun):
         raise ValueError("FIML: 로그우도를 계산할 수 없습니다(야코비안이 특이) — 시작값·식을 확인하세요")
     theta = res.x
@@ -225,6 +237,7 @@ def fit_fiml(ys: List[np.ndarray], Xs: List[np.ndarray], A: np.ndarray, B: np.nd
         return (H + H.T) / 2
     # BFGS가 기울기 1e-6 근처에서 멈추는 경우가 있어 뉴턴 단계로 마무리한다(로그우도가 줄지 않을 때만 받아들임)
     for _ in range(20):
+        progress.check()
         g = neggrad(theta)
         if np.max(np.abs(g)) < 1e-10:
             break
@@ -383,6 +396,7 @@ def fit_nonlinear(resid_fn, jac_fn, start, method: str = "ols", Zs: List[np.ndar
     S_used = S
     moved = 0.0
     while True:                                             # NL-SUR · NL-3SLS: Σ̂로 다시(반복 가능)
+        progress.check()
         S_used = S
         if method == "sur":
             vf, jf = sur_fns(_inv_sqrt(S))
@@ -470,7 +484,7 @@ def fit_fiml_nonlinear(resid_fn, jac_fn, J_fn, dJ_fn, start, R=None, q=None, max
         raise ValueError("FIML: 시작값에서 로그우도를 계산할 수 없습니다(야코비안이 특이하거나 잔차가 수가 아님) — start를 확인하세요")
     _check_sigma(_sigma(np.asarray(resid_fn(b0 + N @ th0), dtype=float)))
     try:
-        res = minimize(negll, th0, jac=neggrad, method="BFGS", options={"gtol": gtol, "maxiter": maxiter})
+        res = minimize(negll, th0, jac=neggrad, method="BFGS", callback=_turns(), options={"gtol": gtol, "maxiter": maxiter})
     except np.linalg.LinAlgError:
         raise ValueError("FIML: 잔차 공분산이나 야코비안이 특이합니다(잔차가 0인 식 · 서로 같은 식) — 식을 확인하세요") from None
     if not np.isfinite(res.fun):
@@ -483,6 +497,7 @@ def fit_fiml_nonlinear(resid_fn, jac_fn, J_fn, dJ_fn, start, R=None, q=None, max
         H = np.column_stack([(neggrad(th + h[j] * I[j]) - neggrad(th - h[j] * I[j])) / (2 * h[j]) for j in range(len(th))])
         return (H + H.T) / 2
     for _ in range(20):
+        progress.check()
         g = neggrad(theta)
         if np.max(np.abs(g)) < 1e-10:
             break

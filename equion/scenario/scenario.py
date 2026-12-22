@@ -24,6 +24,7 @@ import numpy as np
 import pandas as pd
 
 from ..system.simulate import Control, SimulationError, SimulationResult
+from .. import progress
 from ..log import engine as _log
 
 
@@ -327,30 +328,32 @@ def stochastic_simulation(model, start, end, reps: int = 200, seed: int = None,
     out_draws = []
     n_failed = 0
     cols = None
-    for r in range(reps):
-        AF = AF0.copy()
-        for t in range(s, e + 1):
-            if joint:
-                AF[t, :] += R[rng.choice(full_rows), :]
-            else:
-                for k in range(n_eq):
-                    if len(col_rows[k]):
-                        AF[t, k] += R[rng.choice(col_rows[k]), k]
-        P = P0.copy()
-        for off, k, L in chol:
-            if L is not None:
-                P[off:off + k] = P0[off:off + k] + L @ rng.standard_normal(k)
-        sim = model.simulate(s, e, mode=mode, sim_id=f"stoch_{r}", add_factors=AF, overrides=ov,
-                             excludes=ex, controls=ctrls, coefficients=P, verbose=False,
-                             on_fail=on_fail, **kw)
-        if cols is None:
-            cols = list(sim.values.columns)
-        vals = sim.values[cols].to_numpy(dtype=float)
-        if any(st["status"] in ("failed", "fallback") for st in sim.status):
-            n_failed += 1
-        out_draws.append(vals)
-        if verbose and (r + 1) % max(1, reps // 10) == 0:
-            _log.info(f"[STOCH] {r + 1}/{reps} 반복")
+    with progress.task("확률적 모의", reps) as tell:
+        for r in range(reps):
+            tell(r, f"{r + 1}번째")
+            AF = AF0.copy()
+            for t in range(s, e + 1):
+                if joint:
+                    AF[t, :] += R[rng.choice(full_rows), :]
+                else:
+                    for k in range(n_eq):
+                        if len(col_rows[k]):
+                            AF[t, k] += R[rng.choice(col_rows[k]), k]
+            P = P0.copy()
+            for off, k, L in chol:
+                if L is not None:
+                    P[off:off + k] = P0[off:off + k] + L @ rng.standard_normal(k)
+            sim = model.simulate(s, e, mode=mode, sim_id=f"stoch_{r}", add_factors=AF, overrides=ov,
+                                 excludes=ex, controls=ctrls, coefficients=P, verbose=False,
+                                 on_fail=on_fail, **kw)
+            if cols is None:
+                cols = list(sim.values.columns)
+            vals = sim.values[cols].to_numpy(dtype=float)
+            if any(st["status"] in ("failed", "fallback") for st in sim.status):
+                n_failed += 1
+            out_draws.append(vals)
+            if verbose and (r + 1) % max(1, reps // 10) == 0:
+                _log.info(f"[STOCH] {r + 1}/{reps} 반복")
     D = np.stack(out_draws)                  # reps × H × V
     index = model.data.data.index[s:e + 1]
     with np.errstate(all="ignore"):

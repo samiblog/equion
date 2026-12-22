@@ -26,6 +26,7 @@ import pandas as pd
 from .analyzer import Block, ModelSystem, StructureError
 from .compiler import compile_equation_full, ensure_compiled
 from .solver import DEFAULT_FALLBACK, GROWTH_MAX, JACOBIANS, RCOND_MIN, equilibrated_rcond, solve_block
+from .. import progress
 from ..log import engine as _log
 
 MODES = ("dynamic", "static", "fit")
@@ -396,6 +397,7 @@ def run_simulation(system: ModelSystem, df: pd.DataFrame, start: int, end: int,
         it = 0
         with np.errstate(all="ignore"):
             for it in range(1, opts.maxiter + 1):
+                progress.step("모형 풀이(전 기간을 함께)", it - 1, None, f"{it}회째")
                 if nr < opts.ftol:
                     break
                 J = Jac(x)
@@ -455,6 +457,7 @@ def run_simulation(system: ModelSystem, df: pd.DataFrame, start: int, end: int,
                     S[r_, j] = last
         fill_terminal()
         for t in range(start, end + 1):           # 기간별 식·미지수 집합과 시작값(Fair-Taylor 1회)
+            progress.step("모형 풀이", t - start, end - start + 1, lambda: label(df.index[t]))
             st_, fx = one_period(t, 1)
             statuses.append(st_)
             fixed[t] = fx
@@ -499,6 +502,7 @@ def run_simulation(system: ModelSystem, df: pd.DataFrame, start: int, end: int,
             fill_terminal()
             statuses, fixed = [], {}
             for t in range(start, end + 1):
+                progress.step(f"모형 풀이(선행변수 {passes}회째)", t - start, end - start + 1, lambda: label(df.index[t]))
                 s, fx = one_period(t, passes)
                 statuses.append(s)
                 fixed[t] = fx
@@ -533,6 +537,7 @@ def run_simulation(system: ModelSystem, df: pd.DataFrame, start: int, end: int,
             _log.info(f"[MCE] Fair-Taylor {passes}회 반복 — 상태 {cnt}")
     else:
         for k, t in enumerate(range(start, end + 1), 1):
+            progress.step("모형 풀이", k - 1, end - start + 1, lambda: label(df.index[t]))
             s, fx = one_period(t, 1)
             statuses.append(s)
             fixed[t] = fx

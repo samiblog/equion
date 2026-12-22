@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""작업 프로세스 — `equion serve --stdio [폴더]` (D70, 규약 판 1·2). Lectern의 Equion 탭이 띄워 두고 표준 입출력으로 JSON 한 줄씩 주고받는다.
+"""작업 프로세스 — `equion serve --stdio [폴더]` (D70, 규약 판 1~3). Lectern Studio 의 분석 공간이 띄워 두고 표준 입출력으로 JSON 한 줄씩 주고받는다.
 
 Lectern은 equion을 불러오지 않는다 — 등록된 equion 실행 파일을 전체 경로로 띄우고, 돌려받은 글(Lectern 문서 md와 화면 자료 JSON)만 그린다.
 규약의 정의는 docs/reference/protocol.md.
@@ -14,8 +14,10 @@ Lectern은 equion을 불러오지 않는다 — 등록된 equion 실행 파일�
   늘어난 요청은 hello 의 ops 로 알리고, 그것을 아는 화면만 쓴다(옛 화면은 그대로).
 - 요청 `{"id": …, "op": 이름, "args": {…}}` → 응답 `{"id": …, "ok": true, "result": …, "seconds": …, "said": …}`
   또는 `{"id": …, "ok": false, "error": 글, "kind": input·denied·busy·conflict·internal, "seconds": …, "said": …}`
-- 한 번에 하나씩 한다. 표준 입력이 닫히거나 `bye`면 끝난다(종료 코드 0). 취소는 프로세스를 끝내는 것 — 파일은 임시 파일에 쓴 뒤
-  바꿔 끼우므로 반쯤 쓴 채 남지 않는다.
+- 판 3(0.13.0, D77 c): 오래 걸리는 요청은 답에 앞서 `{"id": …, "progress": {"text", "done", "total"}}` 줄을 보낸다(hello 에서 판 3 을
+  말한 화면에만). 요청 `cancel` 은 하던 일이나 기다리는 일을 멈춘다 — 그 요청의 답이 kind `cancelled` 로 오고 파일은 그대로다.
+- 한 번에 하나씩 한다. 표준 입력이 닫히거나 `bye`면 받아 둔 일을 끝내고 끝난다(종료 코드 0). 프로세스를 끝내도 파일은 임시 파일에
+  쓴 뒤 바꿔 끼우므로 반쯤 쓴 채 남지 않는다.
 - 경로는 모두 그 폴더 안의 상대 경로만(밖·숨김·`\\\\서버` 경로는 denied). 동작은 등록(`equion.workfile.actions`)에 있는 것만.
   Python 단계는 돌리지 않는다(EQUION_NO_PYTHON).
 """
@@ -26,14 +28,17 @@ import io
 import json
 import math
 import os
+import queue
 import re
 import sys
+import threading
 import time
 import traceback
 from typing import Any, Dict, List, Optional
 
-PROTOCOL = 2
-SUPPORTED = (1, 2)
+PROTOCOL = 3
+SUPPORTED = (1, 2, 3)
+GROUPS = ("보기", "자료", "추정", "모형", "메모", "파일", "분석")      # 메뉴의 차례 — 동작을 어디서 등록하든 자리가 바뀌지 않게
 EXTENSION = ".equion"
 SKIP_DIRS = {"node_modules", "__pycache__", "venv", "env", "site-packages", "work", "out", "WT", "HS", "dist", "build"}
 MAX_LIST = 2000
@@ -174,7 +179,7 @@ class Server:
         self.ops = {"hello": self.hello, "list": self.list, "outline": self.outline, "catalog": self.catalog,
                     "view": self.view, "run": self.run, "new": self.new, "check": self.check, "docs": self.docs,
                     "screen": self.screen, "form": self.form, "objects": self.objects, "verbs": self.verbs, "line": self.line, "complete": self.complete,
-                    "history": self.history, "values": self.values, "undo": self.undo, "redo": self.redo}
+                    "history": self.history, "values": self.values, "undo": self.undo, "redo": self.redo, "cancel": self.cancel}
 
     # -- 요청마다 ------------------------------------------------------------
     def hello(self, protocol: int = PROTOCOL, client: str = "lectern", client_version: str = None, ui: dict = None) -> dict:
@@ -271,7 +276,8 @@ class Server:
         for a in acts:
             if a["name"] == "an":
                 a["analyses"] = ans
-        groups = list(dict.fromkeys(a["group"] for a in acts))
+        have = list(dict.fromkeys(a["group"] for a in acts))
+        groups = [g for g in GROUPS if g in have] + [g for g in have if g not in GROUPS]
         from .. import datasets
         examples = [{"name": n, "desc": datasets.describe(n).splitlines()[0].split(". ")[0]} for n in datasets.names()]   # 새 파일 폼의 예제 자료
         return {"actions": acts, "groups": groups, "examples": examples, "protocol": self.protocol}
@@ -536,8 +542,13 @@ class Server:
         full = inside(self.root, path)
         return eqfile.check_file(full)
 
+    def cancel(self, id: Any) -> dict:                     # noqa: A002 — 규약의 이름
+        """멈춤 — 표준 입출력에서는 읽는 쪽(serve_stdio)이 하던 일과 나란히 답한다. 여기 오는 것은 이미 끝난 뒤다."""
+        return {"id": id, "state": "none"}
+
     # -- 한 요청 --------------------------------------------------------------
-    def handle(self, req: Any) -> dict:
+    def handle(self, req: Any, report=None, stopped=None) -> dict:
+        """요청 하나. report: 진행을 받을 함수(판 3 의 화면에만), stopped: 멈추라고 했는지."""
         began = time.perf_counter()
         said = io.StringIO()
         rid = req.get("id") if isinstance(req, dict) else None
@@ -564,10 +575,15 @@ class Server:
         from ..workfile import eqfile
         from ..work.lock import FileBusy, ProjectBusy
         from ..workfile.actions import ActionError
+        from .. import progress
         try:
-            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said), \
+                    progress.listen(report if self.protocol >= 3 else None, stopped):
+                progress.check()                           # 기다리는 사이에 멈추라고 했으면 시작하지 않는다
                 result = fn(**args)
             return {"id": rid, "ok": True, "result": plain(result), "seconds": time.perf_counter() - began, "said": said.getvalue()}
+        except progress.Cancelled:
+            return fail("멈췄습니다 — 파일은 그대로입니다", "cancelled")
         except Denied as e:
             return fail(str(e), "denied")
         except eqfile.ConflictError as e:
@@ -592,9 +608,13 @@ def serve_stdio(root: str, inp=None, out=None, who: str = "lectern") -> int:
     if inp is None:
         inp = io.TextIOWrapper(sys.stdin.buffer, encoding="utf-8", errors="replace")
 
+    writing = threading.Lock()                             # 읽는 쪽(cancel 의 답)과 계산하는 쪽이 함께 쓴다
+
     def send(obj: dict) -> None:
-        out.write(json.dumps(plain(obj), ensure_ascii=False, allow_nan=False) + "\n")
-        out.flush()
+        text = json.dumps(plain(obj), ensure_ascii=False, allow_nan=False) + "\n"
+        with writing:
+            out.write(text)
+            out.flush()
 
     root = os.path.abspath(root)
     if not os.path.isdir(root):
@@ -611,17 +631,65 @@ def serve_stdio(root: str, inp=None, out=None, who: str = "lectern") -> int:
     server = Server(root, who=who)
     send({"ready": True, "protocol": PROTOCOL, "equion": equion.__version__, "root": root, "pid": os.getpid(),
           "seconds": time.perf_counter() - began})
-    for line in inp:
-        line = line.strip()
-        if not line:
-            continue
+    inbox: queue.Queue = queue.Queue()
+    guard = threading.Lock()
+    waiting: List[Any] = []                                # 받아 둔 요청과 하는 중인 요청의 id
+    stops: List[Any] = []                                  # 그 가운데 멈추라고 한 것
+
+    def read() -> None:
+        """표준 입력을 읽어 차례에 넣는다. cancel 은 차례를 기다리지 않고 여기서 답한다."""
         try:
-            req = json.loads(line)
-        except ValueError:
-            send({"id": None, "ok": False, "error": "요청이 JSON 한 줄이 아닙니다", "kind": "input", "seconds": 0.0, "said": ""})
-            continue
-        if isinstance(req, dict) and req.get("op") == "bye":
-            send({"id": req.get("id"), "ok": True, "result": {"bye": True}, "seconds": 0.0, "said": ""})
-            break
-        send(server.handle(req))
+            for line in inp:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    req = json.loads(line)
+                except ValueError:
+                    send({"id": None, "ok": False, "error": "요청이 JSON 한 줄이 아닙니다", "kind": "input", "seconds": 0.0, "said": ""})
+                    continue
+                if isinstance(req, dict) and req.get("op") == "cancel" and isinstance(req.get("args"), dict) and set(req["args"]) == {"id"}:
+                    which = req["args"]["id"]
+                    with guard:
+                        here = which is not None and which in waiting
+                        if here and which not in stops:
+                            stops.append(which)
+                    send({"id": req.get("id"), "ok": True, "result": {"id": which, "state": "stopping" if here else "none"}, "seconds": 0.0, "said": ""})
+                    continue
+                if isinstance(req, dict) and req.get("op") != "bye":
+                    with guard:
+                        waiting.append(req.get("id"))
+                inbox.put(req)
+                if isinstance(req, dict) and req.get("op") == "bye":
+                    return
+        finally:                                           # 읽다가 틀어져도 계산하는 쪽이 끝없이 기다리지 않게
+            inbox.put(None)
+
+    threading.Thread(target=read, name="equion-read", daemon=True).start()
+    try:
+        while True:
+            try:
+                req = inbox.get(timeout=1.0)               # 기한 없이 기다리면 Windows 에서 Ctrl+C 가 듣지 않는다
+            except queue.Empty:
+                continue
+            if req is None:
+                break
+            if isinstance(req, dict) and req.get("op") == "bye":
+                send({"id": req.get("id"), "ok": True, "result": {"bye": True}, "seconds": 0.0, "said": ""})
+                break
+            rid = req.get("id") if isinstance(req, dict) else None
+
+            def stopped(rid=rid) -> bool:
+                return bool(stops) and rid in stops
+
+            answer = server.handle(req, lambda p, rid=rid: send({"id": rid, "progress": p}), stopped)
+            with guard:                                    # 답을 보내기 전에 — 그 뒤의 cancel 은 'none'
+                if isinstance(req, dict) and rid in waiting:
+                    waiting.remove(rid)
+                if rid in stops and rid not in waiting:
+                    stops.remove(rid)
+            send(answer)
+    except KeyboardInterrupt:
+        out.flush()
+        os._exit(130)                                      # 읽는 쪽이 표준 입력을 잡고 있어 보통의 끝내기는 멈출 수 있다
     return 0

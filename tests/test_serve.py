@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-test_serve.py — 작업 프로세스 규약 판 1·2(D70 F3 · D74): `equion serve --stdio 폴더` — Lectern 없이 규약만 시험한다.
+test_serve.py — 작업 프로세스 규약 판 1~3(D70 F3 · D74 · D77): `equion serve --stdio 폴더` — Lectern 없이 규약만 시험한다.
 
 실행: uv run python tests/test_serve.py   (종료코드 = 실패 수)
 
@@ -23,6 +23,8 @@ test_serve.py — 작업 프로세스 규약 판 1·2(D70 F3 · D74): `equion se
   Y. 값 격자와 지문(D77): 값 읽기(반올림 없음·결측·구간·그룹·식·고칠 수 없는 까닭) · 칸 여럿 고치기(한 일 한 줄·conflict·틀린 칸의 자리) ·
      지문(같으면 보기도 같다 — 모든 보기로 확인, 되돌리면 지문도 되돌아온다) · 보기만 하는 줄 · 풀이 결과 다시 보기 · 낱말 grid
   Z. 차트 고치기(D77): 시리즈마다의 칸 · 미리보기 · 폼을 연 뒤 바뀌었는지 · 옛 화면의 대체 폼
+  P. 진행과 멈춤(D77 — 규약 판 3): 진행 줄 · cancel(하던 일·기다리는 일·끝난 일) · 판 2 화면 · 입력이 닫힐 때 · 멈추면 파일 그대로 ·
+     듣는 쪽이 있어도 같은 값
   N. 되돌리기(D77): 요청 undo·redo · objects 의 undo·redo·undo_why · history 의 undone · conflict 와 input
 """
 
@@ -176,12 +178,12 @@ def _main(tmp) -> int:
     print("== A. 뜨기 ==")
     w = Worker(root)
     r = w.ready
-    check("A1 첫 줄 ready — 규약 판·equion 판·폴더", r and r["ready"] and r["protocol"] == PROTOCOL == 2
+    check("A1 첫 줄 ready — 규약 판·equion 판·폴더", r and r["ready"] and r["protocol"] == PROTOCOL == 3
           and r["equion"] == eqn.__version__ and os.path.samefile(r["root"], root), f"{r}")
     h = w.ok("hello", protocol=1, client="lectern", client_version="0.131.0")
     check("A2 hello — 맞는 판이면 compatible · 확장자 .equion", h["compatible"] and h["message"] is None
-          and h["extension"] == ".equion" and h["supported"] == [1, 2] and h["protocol"] == 1 and "ui" not in h)
-    h2 = w.ok("hello", protocol=3, client="Lectern")
+          and h["extension"] == ".equion" and h["supported"] == [1, 2, 3] and h["protocol"] == 1 and "ui" not in h)
+    h2 = w.ok("hello", protocol=4, client="Lectern")
     check("A3 모르는 새 판 — compatible false · equion을 올리라고", not h2["compatible"] and "equion을 새 판으로" in h2["message"],
           h2["message"])
     h0 = w.ok("hello", protocol=0, client="Lectern")
@@ -235,6 +237,7 @@ def _main(tmp) -> int:
     cat = w.ok("catalog")
     names = [a["name"] for a in cat["actions"]]
     check("D1 동작 목록은 등록 그대로(순서까지)", names == list(A.ACTIONS), f"{names}")
+    check("D1b 메뉴의 묶음 차례 — 동작을 등록한 차례와 상관없이", cat["groups"] == ["보기", "자료", "추정", "모형", "메모", "파일", "분석"], f"{cat['groups']}")
     kinds = {g["kind"] for a in cat["actions"] for g in a["args"]}
     types = {o_["type"] for a in cat["actions"] for o_ in a["options"]}
     check("D2 인자 종류·선택지 형이 정해진 것만(화면이 칸을 고른다)",
@@ -614,6 +617,7 @@ def _main(tmp) -> int:
     _complete_section(tmp)
     _values_section(tmp)
     _chart_section(tmp)
+    _progress_section(tmp)
     _undo_section(tmp)
 
     print("[J] Lectern에 등록 — equion lectern install · status · uninstall (F5)")
@@ -625,7 +629,8 @@ def _main(tmp) -> int:
         c, o_, e = term(["lectern", "status", "--json"], tmp)
         st = json.loads(o_)
         check("J1 처음에는 등록 없음", c == 0 and st["registered"] is False and st["protocol"] == PROTOCOL, o_)
-        exe = shutil.which("equion") or os.path.join(os.path.dirname(sys.executable), "equion.exe" if os.name == "nt" else "equion")
+        here = os.path.join(os.path.dirname(sys.executable), "equion.exe" if os.name == "nt" else "equion")
+        exe = here if os.path.isfile(here) else shutil.which("equion")      # 이 소스의 것 먼저 — PATH 에는 설치한 옛 판이 있을 수 있다
         c, o_, e = term(["lectern", "install", "--exe", exe, "--json"], tmp)
         r = json.loads(o_) if c == 0 else {}
         reg = json.load(open(os.path.join(cfg, "addons", "equion.json"), encoding="utf-8")) if c == 0 else {}
@@ -1131,6 +1136,112 @@ def _undo_section(tmp):
         check("N5 명령 줄에 친 undo — 만든 시리즈가 사라진다", r["changed"] and u["changed"] and u["data"]["undone"]["who"] == "lectern"
               and "YD" not in eqfile.read(path).data.columns and w.ok("line", path=F, text="undo", dry=True)["changes"], f"{u['command']}")
         w.close()
+
+
+def _progress_section(tmp):
+    print("[P] 진행과 멈춤 — 규약 판 3 (D77 c)")
+    from equion import progress
+    from equion.cli import ui as U
+    root = os.path.join(tmp, "진행")
+    os.makedirs(root)
+    full = {k: list(v) for k, v in U.VOCAB.items()}
+    w = Worker(root)
+    h = w.ok("hello", protocol=3, client="Lectern Studio", client_version="0.140.0", ui=full)
+    check("P1 hello 판 3 — 화면 자료는 판 2 와 같고 ops 에 cancel", h["compatible"] and h["protocol"] == 3 and "ui" in h and "cancel" in h["ops"], f"{h}"[:200])
+    w.ok("run", action="new", values={"source": "example", "example": "macro_q"})
+    F = "나라.equion"
+    path = os.path.join(root, F)
+    for t in ("est eq_c dlog(CP) c dlog(Y)", "est eq_i dlog(I) c dlog(Y)", 'model m1 --add eq_c --add eq_i --identity "Y = CP + I + G + X - M + SD"'):
+        w.ok("line", path=F, text=t)
+    LONG = {"path": F, "text": "an stochastic m1 --var Y --reps 100000"}
+
+    def put(op, **args):
+        w.seq += 1
+        w.p.stdin.write((json.dumps({"id": w.seq, "op": op, "args": args}, ensure_ascii=False) + "\n").encode("utf-8"))
+        w.p.stdin.flush()
+        return w.seq
+
+    def until(*ids):
+        """그 id 들의 답이 모두 올 때까지 — (답들, 진행 줄들)"""
+        got, steps = {}, []
+        while set(ids) - set(got):
+            r = w.read()
+            if "progress" in r:
+                steps.append(r)
+            else:
+                got[r["id"]] = r
+        return got, steps
+
+    n = put("line", path=F, text="an stochastic m1 --var Y --reps 400")
+    got, steps = until(n)
+    ps = [s["progress"] for s in steps]
+    check("P2 오래 걸리는 요청은 답에 앞서 진행 줄 — 같은 id · 바깥 되풀이만 · 끝낸 수가 늘고 전체를 안다", got[n]["ok"] and ps and all(s["id"] == n for s in steps)
+          and all(set(p) == {"text", "done", "total"} and p["text"].startswith("확률적 모의 — ") and p["total"] == 400 for p in ps)
+          and [p["done"] for p in ps] == sorted({p["done"] for p in ps}), f"{ps[:3]} {got[n].get('error')}")
+    before = eqfile.current_revision(path)
+    a = put("line", **LONG)
+    while "progress" not in w.read():
+        pass
+    b, c = put("line", path=F, text="memo n1 기다리는 일"), put("verbs", path=F, names=["Y"])
+    began = time.perf_counter()
+    x, y = put("cancel", id=b), put("cancel", id=a)
+    got, _ = until(a, b, c, x, y)
+    check("P3 멈춤 — 하던 일과 기다리는 일은 kind cancelled 로 답하고, 그 뒤의 일은 보통으로 한다 · 파일은 그대로",
+          got[x]["result"] == {"id": b, "state": "stopping"} and got[y]["result"] == {"id": a, "state": "stopping"}
+          and [got[k]["ok"] for k in (a, b, c)] == [False, False, True] and got[a]["kind"] == got[b]["kind"] == "cancelled"
+          and "그대로" in got[a]["error"] and eqfile.current_revision(path) == before and time.perf_counter() - began < 10, f"{got}"[:400])
+    z = [w.call("cancel", id=k) for k in (a, 99999, None)]
+    odd = w.call("cancel")
+    check("P4 끝난 일 · 없는 일의 멈춤은 none · id 가 없으면 input", all(r["ok"] and r["result"]["state"] == "none" for r in z) and odd["kind"] == "input", f"{z} {odd}")
+    ok = w.call("line", path=F, text="solve m1 --start 2005Q1 --end 2019Q4")
+    check("P5 멈춘 뒤에도 같은 프로세스에서 고칠 수 있다(자물쇠가 풀렸다)", ok["ok"] and ok["result"]["changed"], f"{ok}"[:200])
+    w.close()
+
+    w = Worker(root)
+    w.ok("hello", protocol=2, client="Lectern Studio", client_version="0.139.0", ui=full)
+    n = put("line", path=F, text="an stochastic m1 --var Y --reps 400")
+    got, steps = until(n)
+    a = put("line", **LONG)
+    time.sleep(1.0)
+    x = put("cancel", id=a)
+    g2, s2 = until(a, x)
+    check("P6 판 2 화면에는 진행 줄이 가지 않는다(멈춤은 된다)", got[n]["ok"] and not steps and not s2 and g2[a]["kind"] == "cancelled")
+    a, b = put("verbs", path=F, names=["Y"]), put("verbs", path=F, names=["CP"])
+    w.p.stdin.close()
+    got, _ = until(a, b)
+    check("P7 표준 입력을 닫아도 받아 둔 일은 답하고 끝난다", got[a]["ok"] and got[b]["ok"] and w.p.wait(20) == 0)
+
+    sv = Server(root)
+    seen = [0]
+
+    def late():
+        seen[0] += 1
+        return seen[0] > 20
+    before = eqfile.current_revision(path)
+    r = sv.handle({"id": 1, "op": "run", "args": {"path": F, "action": "solve", "args": {"model": "m1"}, "opts": {"start": "2000Q1", "end": "2019Q4"}}}, stopped=late)
+    left = [f for f in os.listdir(root) if f not in (F, f".{F}.lock")]      # 임시 파일이 남지 않았나(자물쇠 파일은 늘 있다)
+    again = sv.handle({"id": 2, "op": "run", "args": {"path": F, "action": "memo", "args": {"name": "n2", "text": "뒤"}}})
+    check("P8 푸는 도중에 멈추면 아무것도 쓰지 않고 자물쇠를 놓는다", r.get("kind") == "cancelled" and seen[0] == 21 and not left and again["ok"]
+          and again["result"]["revision"] == before + 1, f"{r} {left} {again.get('error')}")
+    seen[0] = 0
+    before = eqfile.current_revision(path)
+    with open(path, "rb") as f:
+        raw = f.read()
+    r = sv.handle({"id": 3, "op": "line", "args": {"path": F, "text": "an stochastic m1 --var Y --reps 200 --keep 모의"}}, stopped=late)
+    left = [f for f in os.listdir(root) if f not in (F, f".{F}.lock")]
+    with open(path, "rb") as f:
+        same = f.read() == raw
+    o = sv.handle({"id": 4, "op": "objects", "args": {"path": F}})
+    check("P8b --keep 으로 메모를 남기려던 분석을 멈추면 메모도 한 일도 되돌릴 일도 생기지 않는다", r.get("kind") == "cancelled" and same and not left
+          and o["ok"] and o["result"]["revision"] == before and "모의" not in json.dumps(o["result"], ensure_ascii=False), f"{r} {left}")
+    import equion as eqn
+    m = eqfile.read(path)._objects["m1"]
+    told = []
+    with progress.listen(told.append):
+        progress._NOW.get().next = 0
+        s1 = m.solve("2000Q1", "2019Q4").values
+    s0 = eqfile.read(path)._objects["m1"].solve("2000Q1", "2019Q4").values
+    check("P9 듣는 쪽이 있든 없든 계산은 비트까지 같다 · 기간을 알린다", s1.equals(s0) and told and told[0] == {"text": "모형 풀이 — 2000Q1", "done": 0, "total": 80}, f"{told[:2]}")
 
 
 def _values_section(tmp):
