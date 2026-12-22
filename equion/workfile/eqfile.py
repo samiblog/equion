@@ -176,6 +176,7 @@ def loads(text: str, where: str = "") -> dict:
     if not isinstance(v, int) or v < 1:
         raise EquionFileError(f"{where}: format_version이 없거나 틀렸습니다")
     if v > FORMAT_VERSION:
+        # Lectern Studio 가 이 글의 '형식 판 숫자 … 새것' 꼴을 보고 'Lectern Studio 를 새 판으로'를 덧붙인다 — 바꾸면 그쪽에 알린다
         raise EquionFileError(f"{where}: 형식 판 {v}은(는) 이 equion이 아는 판({FORMAT_VERSION})보다 새것입니다 — equion을 올리세요")
     return doc
 
