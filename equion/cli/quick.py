@@ -112,6 +112,8 @@ def parse(text: str, fname: str = "파일.equion", wf=None) -> Tuple[str, dict, 
         why = msg[-1] if msg else "명령을 읽지 못했습니다"
         why = re.sub(r"^equion \S+ ?\S*: (오류|error): ", "", why)
         raise A.ActionError(f"{why} — 꼴: {a.example.split(' ', 2)[-1] if a.example else head}") from None
+    if getattr(ns, "out", None) is not None:
+        raise A.ActionError("--out 은 터미널에서만 씁니다 — 여기서는 결과가 화면에 보이고, 보고서에는 결과 제목 오른쪽의 '문서로 보내기…' 로 옮깁니다")
     if head == "an":
         from .. import registry as reg
         if not getattr(ns, "analysis", None):

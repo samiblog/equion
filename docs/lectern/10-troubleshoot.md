@@ -72,7 +72,7 @@ Lectern 0.131~0.137 의 Equion 탭을 쓰고 있다면 equion 을 따로 설치�
 
 ## 명령의 출력을 파일로 받았더니 한글이 깨질 때
 
-Windows PowerShell 에서 `>` 로 받으면 한글이 깨집니다. PowerShell 이 equion 의 UTF-8 글을 다른 문자표로 읽어 쓰기 때문이고, 작업 파일은 멀쩡합니다. 화면의 **문서로 보내기…** › **새 문서로…** 를 쓰거나, 명령 프롬프트(cmd)나 Git Bash 에서 같은 명령을 치면 그대로 받습니다. Claude 에게 결과를 파일로 써 달라고 해도 됩니다.
+Windows PowerShell 에서 `>` 로 받으면 한글이 깨집니다. PowerShell 이 equion 의 UTF-8 글을 다른 문자표로 읽어 쓰기 때문이고, 작업 파일은 멀쩡합니다. `>` 대신 명령 끝에 `--out 결과.md` 를 붙이면 equion 이 그 파일에 바로 씁니다. 이미 있는 파일은 `--force` 를 붙여야 바꿉니다. 화면에서는 **문서로 보내기…** › **새 문서로…** 를 씁니다.
 
 ## 그래도 안 될 때
 
@@ -89,4 +89,5 @@ Windows PowerShell 에서 `>` 로 받으면 한글이 깨집니다. PowerShell �
 $ equion --version
 $ equion 나라.equion check       # 파일의 꼴 · 낡음
 $ equion 나라.equion log --script   # 다시 만들 명령
+$ equion 나라.equion show eq_cp --out 결과.md   # 결과를 파일로
 ```

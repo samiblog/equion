@@ -151,6 +151,12 @@ def main() -> int:
             r = run([*eq, "lectern", "status", "--json"], work, env)
             st = json.loads(r.stdout) if r.returncode == 0 else {}
             check("S9 lectern status — 맞음", st.get("ok") is True, r.stdout[:300] + r.stderr[-300:])
+            if reg:                                     # 옛 판의 등록이 남은 PC 에 등록 없이(기본) 다시 깔기 — 판만 맞춘다(D78)
+                reg_file.write_text(json.dumps(dict(reg, version="0.12.0", protocol=2, tab="분석"), ensure_ascii=False), encoding="utf-8")
+                r = run([str(setup), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", f"/DIR={app}", "/TASKS=path"], tmp, env, timeout=900)
+                now = json.loads(reg_file.read_text(encoding="utf-8")) if reg_file.is_file() else {}
+                check("S9c 등록을 고르지 않고 올려도 앞서의 등록은 새 판으로 — 탭 이름은 그대로", r.returncode == 0 and now.get("version") == version
+                      and now.get("protocol") == reg.get("protocol") and now.get("tab") == "분석", str(now))
             bash = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git" / "bin" / "bash.exe"
             if bash.is_file():
                 r = run([str(bash), "-c", "equion --version"], work, dict(env, PATH=str(app / "bin") + os.pathsep + env.get("PATH", "")))

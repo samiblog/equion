@@ -1058,16 +1058,53 @@ def _solve_md(wf, m, r, fname: str, kind: str) -> Result:
     rec = m._solved.get(str(r.scenario).lower())
     if rec is not None and kind == "전망":
         rec["action"] = "forecast"                           # 다시 볼 때도 '전망' 으로
-    res = _solution_doc(wf, m, fname, kind, r.scenario, r.alias, r.start, r.end, c, r.values)
+    why = r.why()
+    if rec is not None and why:
+        rec["why"] = why                                     # 다시 볼 때(solution)도 같은 까닭을 — 풀지 않고
+    res = _solution_doc(wf, m, fname, kind, r.scenario, r.alias, r.start, r.end, c, r.values, why=why)
     res.summary = (f"{r.scenario}({r.alias}) {r.start}~{r.end}: 정상 {c['ok']}"
-                   + (f" · 실패 {c['failed']}" if c["failed"] else "") + (f" · 대체 {c['fallback']}" if c["fallback"] else ""))
+                   + (f" · 실패 {c['failed']}" if c["failed"] else "") + (f" · 대체 {c['fallback']}" if c["fallback"] else "")
+                   + (f" — {_why_short(why[0])}" if why else ""))
     res.changed = True
     res.view = command_text("solution", {"model": m.name}, {"scenario": None if str(r.scenario).lower() == "baseline" else r.scenario})
     return res
 
 
+WHY_SHORT = {"feedback": "같은 기의 되먹임이 너무 큼", "no_solution": "맞는 값이 없음", "far_start": "시작값에서 찾아가지 못함",
+             "dependent": "식이 서로 겹침", "domain": "로그 · 나눗셈을 계산할 수 없음", "missing": "들어갈 값이 없음", "other": "수렴하지 않음"}
+
+
+def _why_short(w: dict) -> str:
+    """까닭 한 마디 — 한 일의 한 줄과 화면의 알림에."""
+    who = " · ".join(w.get("variables", [])[:3]) + (" …" if (w.get("size") or 0) > 3 else "")
+    gain = f"({w['gain']:.2f})" if w.get("kind") == "feedback" and w.get("gain") is not None else ""
+    return f"{who + ': ' if who else ''}{WHY_SHORT.get(w.get('kind'), '풀지 못함')}{gain}"
+
+
+def _why_md(m, why: Sequence[dict], T) -> str:
+    """풀리지 않은 까닭의 절 — 까닭마다 기간 · 글 · 할 일, 되먹임이면 지나가는 식의 표."""
+    out = []
+    specs = {o.name: " ".join(str(o.spec).split()) for o in m.equations}
+    specs.update({s.split("=", 1)[0].strip(): s for s in m._identities})
+    for w in why:
+        out.append(f"**{w['when']}** — {w['text']}")
+        if w["n"] > 1 and w["kind"] in ("feedback", "no_solution", "far_start", "domain"):
+            out[-1] += " (첫 기를 들여다본 것입니다.)"
+        rows = [q for q in w.get("equations") or [] if q.get("share") is not None]
+        if rows and w.get("gain") is not None and w["kind"] in ("feedback", "far_start"):
+            df = pd.DataFrame({"식": [q.get("equation") or q["target"] for q in rows], "변수": [q["target"] for q in rows],
+                               "되먹임에서의 몫": [q["share"] for q in rows], "이 식이 같은 기에 반응하지 않으면": [q["without"] for q in rows],
+                               "적은 식": [specs.get(q.get("equation") or q["target"], "") for q in rows]})
+            out.append(T.table(f"{w['variable']}의 되먹임 {w['gain']:.2f}이 지나가는 식", df, digits=2))
+        if w.get("advice"):
+            out.append(w["advice"])
+        if w.get("carried"):
+            out.append(f"앞 기의 값이 없어 이어서 막힌 기간: {w['carried']}. 앞 기가 풀리면 함께 풀립니다.")
+    return "\n\n".join(out)
+
+
 def _solution_doc(wf, m, fname: str, kind: str, scenario: str, alias: str, start: str, end: str, c: Optional[dict], vals: pd.DataFrame,
-                  note: str = "") -> Result:
+                  note: str = "", why: Sequence[dict] = ()) -> Result:
     T = _Tables()
     endo = [v for v in vals.columns]
     last = vals.tail(4)
@@ -1075,14 +1112,15 @@ def _solution_doc(wf, m, fname: str, kind: str, scenario: str, alias: str, start
     state = (f": 정상 {c['ok']} · 일부 식 제외 {c['partial']} · 실패 대체 {c['fallback']} · 실패 {c['failed']}" if c else "")
     lead = (f"{m.name} · 시나리오 {scenario}({alias}) · {start}~{end}{state}. 결과는 시리즈 {', '.join(v + alias for v in endo[:6])}"
             + (" …" if len(endo) > 6 else "") + "에 있습니다." + note)
-    secs = [("끝 4기", T.table(f"풀이 결과(끝 4기{', 앞 8개 변수' if len(endo) > 8 else ''})", df))]
+    secs = [("풀리지 않은 까닭", _why_md(m, why, T))] if why else []
+    secs += [("끝 4기", T.table(f"풀이 결과(끝 4기{', 앞 8개 변수' if len(endo) > 8 else ''})", df))]
     ids = [s.split("=", 1)[0].strip() for s in m._identities]
     main = next((v for v in ids if v in endo), endo[0] if endo else None)
     if main is not None and wf._col(main) is not None:
         frame = pd.DataFrame({main: wf.data[wf._col(main)].reindex(vals.index), f"{main}{alias}": vals[main]})
         secs.append(("흐름", T.chart(f"{main} 실측과 {kind}", _line_spec(frame, wf))))
     data = {"model": m.name, "scenario": scenario, "alias": alias, "start": start, "end": end, "counts": c,
-            "series": [v + alias for v in endo]}
+            "series": [v + alias for v in endo], **({"why": list(why)} if why else {})}
     return Result(kind, _doc(f"{m.name} {kind} — {fname}", lead, secs), data=data)
 
 
@@ -1135,7 +1173,7 @@ def _solution(wf, ctx, model, scenario=None):
     old = any(x["object"] == m.name and str(x.get("scenario") or "").lower() == sc.lower() for x in eqfile.stale(wf))
     note = " **낡음**: 푼 뒤 식·계수·시나리오·자료가 바뀌었습니다(다시 풀면 맞습니다)." if old else ""
     res = _solution_doc(wf, m, os.path.basename(ctx.path), "전망" if rec.get("action") == "forecast" else "풀이", rec["scenario"], alias,
-                        o.get("start"), o.get("end"), rec.get("counts"), vals, note)
+                        o.get("start"), o.get("end"), rec.get("counts"), vals, note, rec.get("why") or ())
     res.data["stale"] = old
     return res
 

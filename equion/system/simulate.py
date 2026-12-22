@@ -89,6 +89,21 @@ class Control:
 
 
 @dataclass
+class SolveTrace:
+    """풀리지 않은 기간의 까닭을 나중에 찾을 때 쓰는 것(diagnose.explain) — 그때의 행렬 그대로와 풀지 못한 블록.
+
+    풀면서 까닭을 찾지는 않는다: 확률적 모의처럼 수천 번 푸는 일이 느려지지 않게, 여기 두었다가 묻는 쪽이 있을 때만 본다."""
+    system: ModelSystem
+    S: np.ndarray                    # [기간 × 변수] 풀이가 끝난 뒤의 상태
+    L: np.ndarray                    # 시차 값(동적 모의에선 S 그 자체)
+    A: np.ndarray                    # 실측(+시나리오 경로)
+    AF: np.ndarray
+    P: np.ndarray
+    opts: SimOptions
+    blocks: Dict[int, List[Tuple[Block, np.ndarray, str]]]   # 기간 → [(블록, 시작값, 풀이기의 말)]
+
+
+@dataclass
 class SimulationResult:
     sim_id: str
     mode: str
@@ -101,6 +116,7 @@ class SimulationResult:
     mce_passes: int = 0
     mce_converged: Optional[bool] = None
     instruments: List[str] = field(default_factory=list)
+    trace: Optional["SolveTrace"] = field(default=None, repr=False, compare=False)   # 풀리지 않은 기간이 있을 때만
 
     def counts(self) -> Dict[str, int]:
         out = {"ok": 0, "partial": 0, "fallback": 0, "failed": 0}
@@ -188,8 +204,10 @@ def run_simulation(system: ModelSystem, df: pd.DataFrame, start: int, end: int,
     R = np.full((T, len(names)), np.nan)          # fit 모드 결과
     fit_blocks: Dict[int, Block] = {}
     active: Dict[int, Tuple[Set[int], Set[int]]] = {}   # 기간 → (풀 식, 미지수) — stacked MCE가 쓴다
+    unsolved: Dict[int, List[Tuple[Block, np.ndarray, str]]] = {}   # 기간 → 풀지 못한 블록(SolveTrace)
 
     def one_period(t, pass_no):
+        unsolved.pop(t, None)
         fixed_now: Set[int] = set()
         excluded: List[Tuple[str, str]] = []
         E = set(all_eqs)
@@ -265,6 +283,7 @@ def run_simulation(system: ModelSystem, df: pd.DataFrame, start: int, end: int,
                     maxres = max(maxres, res.max_resid)
                 else:
                     failed_blocks.append(f"{system.eqs[e].label}: {res.message}")
+                    unsolved.setdefault(t, []).append((blk, x0, res.message))
                     R[t, jt] = A[t, jt] if opts.on_fail == "actual" else (res.x[0] if opts.on_fail == "keep" else np.nan)
                     fb.append(system.eqs[e].target)
                     if opts.on_fail == "stop":
@@ -297,6 +316,7 @@ def run_simulation(system: ModelSystem, df: pd.DataFrame, start: int, end: int,
                     maxres = max(maxres, res.max_resid)
                     continue
                 vars_nm = [names[j] for j in blk.vars]
+                unsolved.setdefault(t, []).append((blk, x0, res.message))
                 failed_blocks.append(f"[{', '.join(vars_nm[:4])}{'…' if len(vars_nm) > 4 else ''}] "
                                      f"{res.message} (시도: {', '.join(res.tried)})")
                 if opts.on_fail == "stop":
@@ -554,7 +574,11 @@ def run_simulation(system: ModelSystem, df: pd.DataFrame, start: int, end: int,
     idx = df.index[start:end + 1]
     cols = [names[j] for j in out_vars]
     values = pd.DataFrame(src[start:end + 1][:, out_vars], index=idx, columns=cols)
+    trace = None
+    if any(s["status"] in ("fallback", "failed") for s in statuses):
+        fit = opts.mode == "fit"
+        trace = SolveTrace(system, A if fit else S, A if fit else L, A, AF, P, opts, unsolved)
     return SimulationResult(sim_id=sim_id, mode=opts.mode, start=start, end=end, index=idx,
                             values=values, status=statuses, fixed=fixed, mce_passes=passes,
                             mce_converged=mce_ok,
-                            instruments=[names[ji] for _, ji, _ in ctrl])
+                            instruments=[names[ji] for _, ji, _ in ctrl], trace=trace)

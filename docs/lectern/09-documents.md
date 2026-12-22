@@ -75,4 +75,5 @@ Claude 는 명령의 결과를 받아 문서에 그대로 넣습니다. 숫자�
 ```console
 $ equion 나라.equion show eq_cp --cite   # 식 결과 — 표마다 자료 줄
 $ equion 나라.equion show g_y --cite     # 그래프 — 차트 블록과 자료 줄
+$ equion 나라.equion show eq_cp --cite --out 표.md   # 화면 대신 파일로 — PowerShell 에서도 한글이 그대로
 ```

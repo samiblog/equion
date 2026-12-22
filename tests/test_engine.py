@@ -709,6 +709,8 @@ def main():
           and "0 이하" in en.sample_drops["why"] and len(en._y) == int((dy > 0).sum()),
           f"{len(en.sample_drops['domain'])} vs {(dy <= 0).sum()}")
 
+    _why_section()
+
     print("\n" + "=" * 80)
     total = len(PASS) + len(FAIL)
     print(f"  RESULT: {len(PASS)} PASS / {len(FAIL)} FAIL  (total {total})  — {time.time() - t_start:.1f}s")
@@ -718,6 +720,96 @@ def main():
         print("  [OK] ALL PASSED!")
     print("=" * 80)
     return len(FAIL)
+
+
+def _why_section():
+    print("\n" + "=" * 80)
+    print("O. 풀리지 않은 까닭 — 되먹임 · 맞는 값 · 겹친 식 · 정의역 · 빈 값 (D78)")
+    print("=" * 80)
+
+    def macro(c, i):
+        w = quiet(eqn.datasets.load, "macro_q")
+        quiet(w.smpl, "1990Q1", "2019Q4")
+        ec, ei = quiet(w.equation("eq_c").ls, c), quiet(w.equation("eq_i").ls, i)
+        return w, quiet(w.model("mdl").merge, ec, ei).append("Y = CP + I + G + X - M + SD"), ec, ei
+
+    def small(*ids, **series):
+        w = quiet(eqn.wfcreate, "t", "Q", "2000Q1", "2020Q4")
+        k = np.arange(len(w.index))
+        for n, v in {"A": 100.0 + k, "B": 50 + 5 * np.sin(k / 3.0), **series}.items():
+            w[n] = (v(w) if callable(v) else v) + 0.0 * k
+        m = w.model("m1")
+        for s in ids:
+            m.append(s)
+        return w, m
+    w, m, ec, ei = macro("dlog(CP) c dlog(Y) dlog(CP(-1))", "dlog(I) c dlog(Y) d(RL(-1))")
+    r = quiet(m.forecast, "2025Q1", "2025Q4", exog_fill="last")
+    before = r.values.copy()
+    y = r.why()
+    # 따로 계산한 것: 2025Q1 의 식 둘을 numpy 로 적고, 되먹임은 수치 미분으로, 맞는 값은 촘촘한 격자로
+    d = w.data
+    t = int(np.flatnonzero(d.index == r.values.index[0])[0])
+    pc, pi = ec.eq.coef_vector(), ei.eq.coef_vector()
+    last, prev = d.iloc[t - 1], d.iloc[t - 2]
+
+    def cp(v):
+        return last["CP"] * np.exp(pc[0] + pc[1] * np.log(v / last["Y"]) + pc[2] * np.log(last["CP"] / prev["CP"]))
+
+    def inv(v):
+        return last["I"] * np.exp(pi[0] + pi[1] * np.log(v / last["Y"]) + pi[2] * (last["RL"] - prev["RL"]))
+    ex = d["G"].iloc[t] + d["X"].iloc[t] - d["M"].iloc[t] + d["SD"].iloc[t]
+    y0, h = last["Y"], 1e-3
+    gc, gi = (cp(y0 + h) - cp(y0 - h)) / (2 * h), (inv(y0 + h) - inv(y0 - h)) / (2 * h)
+    grid = np.linspace(y0 / 5, y0 * 5, 200001)
+    miss = grid - cp(grid) - inv(grid) - ex
+    x = y[0] if y else {}
+    share = {q["equation"]: q["share"] for q in x.get("equations", [])}
+    # 되먹임은 풀이기의 시작값에서 잰다(CP · I 는 앞 기 값) — 여기서는 Y 만 움직였으므로 CP · I 의 수준 차만큼 다르다
+    check("O1 되먹임이 1을 넘어 해가 없는 전망 — 까닭 하나, 이어진 세 기는 따로 세지 않음",
+          len(y) == 1 and x["kind"] == "feedback" and x["when"] == "2025Q1" and x["n"] == 1 and x["carried"] == "2025Q2~2025Q4 (3기)"
+          and x["variables"] == ["CP", "I", "Y"] and x["variable"] == "Y", str(y))
+    check("O2 정말 해가 없다(격자 20만 점에서 부호가 바뀌지 않음) · 가장 가까운 점이 같다",
+          not np.any(np.diff(np.sign(miss)) != 0) and close(x["nearest"], grid[np.argmin(np.abs(miss))], 5e-3) and close(abs(x["gap"]), np.min(np.abs(miss)), 5e-3),
+          f"{x.get('nearest')} {x.get('gap')} · {grid[np.argmin(np.abs(miss))]} {np.min(np.abs(miss))}")
+    check("O3 되먹임의 크기와 식마다의 몫이 수치 미분과 같다 · 몫을 더하면 전체", close(share["eq_i"], gi, 0.03) and close(share["eq_c"], gc, 0.03)
+          and close(share["eq_i"] + share["eq_c"], x["gain"], 2e-3) and close(x["equations"][0]["without"], share["eq_c"], 2e-3), f"{share} {gi} {gc} {x['gain']}")
+    check("O4 까닭을 물어도 풀이 값은 그대로 · 두 번 물으면 같은 것", before.equals(r.values) and r.why() is y)
+    _, m2, _, _ = macro("dlog(CP) c dlog(Y) dlog(CP(-1))", "dlog(I) c dlog(Y(-1)) d(RL(-1))")
+    r2 = quiet(m2.forecast, "2025Q1", "2025Q4", exog_fill="last")
+    check("O5 권한 대로(I 의 식을 Y(-1) 로) 고치면 풀린다 — 모두 풀리면 까닭은 []", r2.counts()["ok"] == 4 and r2.why() == [] and r2.sim.trace is None, str(r2.counts()))
+    r3 = quiet(m.solve, "2015Q1", "2024Q4")
+    y3 = r3.why()
+    check("O6 과거 재현의 실패 대체도 — 이어진 기간은 한 줄로", r3.counts()["fallback"] == 4 and [q["when"] for q in y3] == ["2019Q3~2020Q2 (4기)"]
+          and "4기" in str(r3.output().foot), str(y3)[:300])
+    _, md = small("Y = CN + A", "CN = Y - A", Y=lambda w: w["A"], CN=lambda w: w["A"])
+    y = quiet(md.solve, "2010Q1", "2010Q3").why()
+    check("O7 겹친 식 — 두 식의 이름", len(y) == 1 and y[0]["kind"] == "dependent" and {q["target"] for q in y[0]["equations"]} == {"Y", "CN"}, str(y))
+    w, m4, _, _ = macro("dlog(CP) c dlog(Y(-1)) dlog(CP(-1))", "dlog(I) c dlog(Y(-1)) d(RL(-1))")
+    quiet(lambda: m4.scenario("bad").override("G", -3000.0))
+    y = quiet(m4.solve, "2018Q1", "2019Q4", scenario="bad").why()
+    check("O8 0 이하의 로그 — 그 값을 짚고, 같은 값에 막힌 식은 하나로", len(y) == 1 and y[0]["kind"] == "domain" and y[0]["variables"] == ["CP", "I"]
+          and y[0]["values"][0].startswith("Y(-1) = -") and y[0]["n"] == 7, str(y))
+    w, m5 = small("Y = A + B")
+    b = w["B"].copy()
+    b.iloc[60:] = np.nan
+    w["B"] = b
+    y = quiet(m5.solve, "2014Q1", "2016Q4").why()
+    check("O9 들어갈 값이 빔 — 어느 시리즈가 언제", len(y) == 1 and y[0]["kind"] == "missing" and y[0]["variables"] == ["B"] and y[0]["when"] == "2015Q1~2016Q4 (8기)", str(y))
+    _, m6 = small("Y = CN + A", "CN = 400 - 1.5*Y", Y=lambda w: w["A"] * 1.1, CN=lambda w: w["A"])
+    r6 = quiet(m6.solve, "2010Q1", "2010Q1", method="gauss-seidel", fallback=())
+    y = r6.why()
+    check("O10 해가 있는데 찾아가지 못한 것 — 그 자리를 말한다(정확한 해 216)", len(y) == 1 and y[0]["kind"] == "far_start" and close(y[0]["root"], (400 + 140) / 2.5, 1e-6)
+          and close(y[0]["gain"], -1.5, 1e-6), str(y))
+    _, m7 = small("Y = CN + exp(0.001*B)", "CN = A + 0.2*Y", Y=100.0, CN=100.0)
+    quiet(lambda: m7.scenario("t").control("Y", "B", 1.0))
+    y = quiet(m7.solve, "2010Q1", "2010Q1", scenario="t").why()
+    check("O11 목표 맞추기 — 도구로 닿지 못하는 목표", len(y) == 1 and "목표에 맞추는 B의 값" in y[0]["text"] and "닿을 수 있는" in y[0]["advice"], str(y))
+    n = 70
+    _, m8 = small(*[f"X{k} = 15*(Y/1000)^{1.2 if k else 3} * (X{(k + 1) % n}/15)^0.02" for k in range(n)], "Y = " + " + ".join(f"X{k}" for k in range(n)) + " + A",
+                  Y=1000.0, **{f"X{k}": 15.0 for k in range(n)})
+    y = quiet(m8.solve, "2010Q1", "2010Q1").why()
+    check("O12 큰 블록(71변수) — 변수는 줄여 적고 가장 큰 몫의 식을 앞에", len(y) == 1 and y[0]["kind"] == "feedback" and y[0]["size"] == n + 1 and len(y[0]["variables"]) == 12
+          and y[0]["variables"][0] == "Y" and y[0]["equations"][0]["target"] == "X0" and "외 65개" in y[0]["text"], str(y)[:400])
 
 
 def test_suite():

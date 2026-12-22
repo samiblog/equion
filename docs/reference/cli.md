@@ -190,7 +190,7 @@ helptext("info", "--help")
 
 `.equion` 파일 하나를 대상으로 하는 일입니다(D68). 첫 인자가 `.equion`으로 끝나면 그 파일의 동작으로 읽고, 동작 없이 부르면 개요(`show`)를 보입니다.
 결과는 Lectern 문서 모양의 md(첫 줄 제목 · 요약 · 표 캡션은 표 위)이고, `--json`이면 사전 하나, `--charts`면 vega-lite 차트 블록을 넣습니다(차트 자료는
-차트 안에, 색은 적지 않는다). `--cite`면 차트를 넣고 표·차트마다 자료 줄을 답니다 — 보고서에 그대로 옮길 글이고, Lectern Studio 가 그 줄로 표가 낡았는지 봅니다. 고치는 동작은 파일의 자물쇠를 쥔 채 읽기 → 고치기 → 한 일(`log`) 한 줄 → 쓰기를 한 번에 합니다. 보는 동작(`show` · `series` ·
+차트 안에, 색은 적지 않는다). `--cite`면 차트를 넣고 표·차트마다 자료 줄을 답니다 — 보고서에 그대로 옮길 글이고, Lectern Studio 가 그 줄로 표가 낡았는지 봅니다. `--out 파일.md`면 화면 대신 그 파일에 씁니다(UTF-8 — 이미 있으면 `--force`). 고치는 동작은 파일의 자물쇠를 쥔 채 읽기 → 고치기 → 한 일(`log`) 한 줄 → 쓰기를 한 번에 합니다. 보는 동작(`show` · `series` ·
 `log` · `check` · `an`)은 파일을 바꾸지 않습니다. 동작 목록과 선택지는 동작 등록(`equion.workfile.actions`)에서 나오며 화면의 폼과 Claude용 안내의 표도
 같은 등록을 봅니다.
 
@@ -989,14 +989,15 @@ helptext("lectern", "install", "--help")
 ```
 <!-- out -->
 ```text
-사용법: equion lectern install [-h] [--exe 경로] [--tab 이름] [--no-check] [--json]
+사용법: equion lectern install [-h] [--exe 경로] [--tab 이름] [--no-check] [--if-under 폴더] [--json]
 
 옵션:
-  -h, --help  도움말을 보이고 끝낸다
-  --exe 경로    등록할 equion 실행 파일(기본: 지금 도는 equion의 것)
-  --tab 이름    탭 이름(기본 Equion, 20자까지)
-  --no-check  실행 파일을 --version 으로 확인하지 않는다
-  --json      결과를 JSON으로
+  -h, --help     도움말을 보이고 끝낸다
+  --exe 경로       등록할 equion 실행 파일(기본: 지금 도는 equion의 것)
+  --tab 이름       탭 이름(기본 Equion, 20자까지)
+  --no-check     실행 파일을 --version 으로 확인하지 않는다
+  --if-under 폴더  이미 있는 등록이 이 폴더 안의 실행 파일의 것일 때만 판을 맞춘다 — 없으면 새로 등록하지 않는다(설치 파일이 쓴다)
+  --json         결과를 JSON으로
 ```
 
 | 할 일 | 하는 일 | 종료 코드 |

@@ -572,6 +572,8 @@ def _new_actions(tmp):
     _edit_cells(tmp)
     _sources(tmp)
     _undo_section(tmp)
+    _why_section(tmp)
+    _out_section(tmp)
 
 
 def _edit_cells(tmp):
@@ -823,6 +825,67 @@ def _sources(tmp):
     check("O5 --cite 가 없으면 예전과 같다", c == 0 and "자료:" not in o)
     c, o, e = run([f, "an", "stats", "Y", "CP", "I", "G", "--cite"], home)
     check("O6 이름이 많으면 줄여 적는다", c == 0 and "자료: 나라.equion · Y · CP 외 2 · 고친 차례" in o, f"{e} {o[-300:]}")
+
+
+def _why_section(tmp):
+    print("\n== Q. 풀리지 않은 까닭 (D78) ==")
+    f = os.path.join(tmp, "까닭.equion")
+    run(["new", f, "--example", "macro_q"])
+    run([f, "smpl", "1990Q1", "2019Q4"])
+    run([f, "est", "eq_c", "dlog(CP) c dlog(Y) dlog(CP(-1))"])
+    run([f, "est", "eq_i", "dlog(I) c dlog(Y) d(RL(-1))"])
+    run([f, "model", "mdl", "--add", "eq_c", "--add", "eq_i", "--identity", "Y = CP + I + G + X - M + SD"])
+    c, o, e = run([f, "forecast", "mdl", "2025Q1", "2025Q4", "--exog-fill", "last"])
+    sec = o.partition("## 풀리지 않은 까닭")[2].partition("\n## ")[0]
+    check("Q1 풀리지 않은 전망 — 결과 표 앞에 까닭의 절, 가장 큰 몫의 식(eq_i)이 표의 첫 줄, 볼 식을 말한다",
+          c == 0 and md_shape(o) and 0 < o.find("## 풀리지 않은 까닭") < o.find("## 끝 4기") and "**2025Q1**" in sec and "표 1. Y의 되먹임 1.03" in sec
+          and sec.find("| eq_i | I |") < sec.find("| eq_c | CP |") and "I의 식(eq_i)부터" in sec and "2025Q2~2025Q4 (3기)" in sec, o[:1500] + e)
+    c, o2, e = run([f, "solution", "mdl"])
+    check("Q2 다시 볼 때(solution)도 같은 까닭 — 다시 풀지 않고 파일에 둔 것으로", c == 0 and sec.strip() and o2.partition("## 풀리지 않은 까닭")[2].partition("\n## ")[0] == sec, o2[:800])
+    c, o, e = run([f, "solution", "mdl", "--json"])
+    why = json.loads(o).get("why")
+    check("Q3 --json 의 why — kind · when · 식의 이름과 몫", c == 0 and why[0]["kind"] == "feedback" and why[0]["equations"][0]["equation"] == "eq_i" and why[0]["gain"] > 1, o[:400])
+    d = doc(f)
+    check("Q4 한 일의 한 줄에도 까닭 한 마디 · 파일 형식은 그대로(판 1) · 검사 통과", "같은 기의 되먹임이 너무 큼(1.03)" in d["log"][-1]["summary"]
+          and d["format_version"] == 1 and run(["check", f])[0] == 0, str(d["log"][-1]))
+    run([f, "est", "eq_i", "dlog(I) c dlog(Y(-1)) d(RL(-1))"])
+    c, o, e = run([f, "forecast", "mdl", "2025Q1", "2025Q4", "--exog-fill", "last"])
+    check("Q5 권한 대로 고쳐 다시 풀면 까닭이 없어진다 — 파일에서도", c == 0 and "정상 4" in o and "풀리지 않은" not in o and '"why"' not in open(f, encoding="utf-8").read(), o[:400])
+
+
+def _out_section(tmp):
+    print("\n== R. 결과를 파일로 (--out, D78) ==")
+    home = os.path.join(tmp, "내보내기")
+    os.makedirs(home)
+    run(["new", "나라.equion", "--example", "macro_q"], home)
+    f, at = "나라.equion", (lambda n: os.path.join(home, n))
+    run([f, "est", "eq_c", "dlog(CP) c dlog(Y)"], home)
+    _, plain, _ = run([f, "show", "eq_c", "--cite"], home)
+    c, o, e = run([f, "show", "eq_c", "--cite", "--out", "표.md"], home)
+    raw = open(at("표.md"), "rb").read() if os.path.exists(at("표.md")) else b""
+    check("R1 화면에 나올 글 그대로를 파일에 — UTF-8(BOM 없음) · LF, 화면에는 한 줄", c == 0 and raw.decode("utf-8") == plain and b"\r" not in raw and not raw.startswith(b"\xef\xbb\xbf")
+          and o.strip() == "결과를 표.md 에 썼습니다.", f"{o} {e} {len(raw)}")
+    c, _, e = run([f, "show", "Y", "--out", "표.md"], home)
+    c2, _, _ = run([f, "show", "Y", "--out", "표.md", "--force"], home)
+    check("R2 이미 있는 파일은 그대로 두고 알린다(3) · --force 면 바꾼다", c == 3 and "--force" in e and c2 == 0 and open(at("표.md"), encoding="utf-8").read().startswith("# Y"), e)
+    rev = doc(at(f))["revision"]
+    bad = [run([f, "memo", "n1", "글", "--out", x], home) for x in ("없는폴더/r.md", ".", f, "다른.equion", "")]
+    check("R3 쓸 수 없는 자리면 작업 파일을 고치기 전에 멈춘다(3) — 없는 폴더 · 폴더 · 작업 파일 · 빈 이름", all(b[0] == 3 for b in bad) and doc(at(f))["revision"] == rev
+          and "폴더가 없습니다" in bad[0][2] and "작업 파일" in bad[2][2], str([b[2] for b in bad]))
+    c, o, e = run([f, "smpl", "1990Q1", "2019Q4", "--json", "--out", "r.json"], home)
+    j = json.load(open(at("r.json"), encoding="utf-8"))
+    check("R4 --json 과 함께 — 파일에는 결과 전체, 화면에는 어디에 썼는지", c == 0 and j["action"] == "smpl" and j["changed"] is True and json.loads(o)["out"] == "r.json", o + e)
+    c, o, e = run([f, "an", "granger", "Y", "CP", "--out", "g.md"], home)
+    left = [x for x in os.listdir(home) if ".tmp" in x]
+    check("R5 분석(an)도 · 임시 파일이 남지 않는다", c == 0 and md_shape(open(at("g.md"), encoding="utf-8").read()) and not left, f"{e} {left}")
+    from equion.cli import quick as Q
+    from equion.workfile import actions as A
+    try:
+        Q.parse("show Y --out x.md")
+        said = ""
+    except A.ActionError as err:
+        said = str(err)
+    check("R6 화면의 명령 줄에서는 받지 않고 까닭을 말한다", "터미널에서만" in said, said)
 
 
 def test_suite():

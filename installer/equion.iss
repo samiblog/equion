@@ -68,6 +68,8 @@ Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 [Run]
 ; Lectern 에 등록 — 등록하는 실행 파일은 bin\equion.exe 의 전체 경로
 Filename: "{app}\bin\equion.exe"; Parameters: "lectern install"; WorkingDir: "{app}"; StatusMsg: "{cm:Registering}"; Flags: runhidden waituntilterminated; Tasks: lectern
+; 고르지 않아도, 앞서 이 폴더의 equion 을 적어 둔 등록이 있으면 판만 맞춘다(없으면 아무것도 하지 않는다 — D78)
+Filename: "{app}\bin\equion.exe"; Parameters: "lectern install --if-under ""{app}"""; WorkingDir: "{app}"; Flags: runhidden waituntilterminated; Tasks: not lectern
 
 [UninstallRun]
 ; 등록이 이 설치의 것일 때만 지운다 — 다른 곳에 설치한 equion 의 등록은 두고

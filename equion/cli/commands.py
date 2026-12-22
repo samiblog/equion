@@ -363,6 +363,7 @@ def build_parser() -> argparse.ArgumentParser:
     li.add_argument("--exe", metavar="경로", help="등록할 equion 실행 파일(기본: 지금 도는 equion의 것)")
     li.add_argument("--tab", default="Equion", metavar="이름", help="탭 이름(기본 Equion, 20자까지)")
     li.add_argument("--no-check", action="store_true", help="실행 파일을 --version 으로 확인하지 않는다")
+    li.add_argument("--if-under", metavar="폴더", help="이미 있는 등록이 이 폴더 안의 실행 파일의 것일 때만 판을 맞춘다 — 없으면 새로 등록하지 않는다(설치 파일이 쓴다)")
     lu = lsub.add_parser("uninstall", help="등록을 지운다(.equion 파일은 그대로)")
     lu.add_argument("--if-under", metavar="폴더", help="등록한 실행 파일이 이 폴더 안의 것일 때만 지운다(설치 파일의 제거가 쓴다)")
     lsub.add_parser("status", help="등록 상태 — 이 equion과 맞는지")

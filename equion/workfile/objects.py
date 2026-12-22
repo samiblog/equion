@@ -1129,6 +1129,7 @@ class SolveResult:
     start: str
     end: str
     engine: Optional[Model] = field(default=None, repr=False)
+    equations: Dict[str, str] = field(default_factory=dict, repr=False)      # 목표변수 → 방정식 객체의 이름
 
     @property
     def values(self) -> pd.DataFrame:
@@ -1143,14 +1144,46 @@ class SolveResult:
         """기간별 상태 표 — status · iterations · max_resid(정규화 잔차) · methods · excluded(빠진 식과 이유) · fallback · message."""
         return self.sim.status_frame()
 
+    def why(self) -> List[dict]:
+        """풀리지 않은 기간의 까닭 — 무엇이 막혔고 어느 식부터 볼지. 모두 풀렸으면 [].
+
+        풀이 값은 바꾸지 않는다. 처음 부를 때 그 기간을 다시 들여다보고(되먹임의 크기, 맞는 값이 있는지) 그 뒤에는 기억한 것을 준다.
+
+        돌려주는 것
+            사전의 목록 — kind('feedback' 같은 기의 되먹임이 너무 큼 · 'no_solution' 맞는 값이 없음 · 'far_start' 시작값에서 찾아가지 못함 ·
+            'dependent' 식이 서로 겹침 · 'domain' 로그·나눗셈을 계산할 수 없음 · 'missing' 입력 값이 없음 · 'other') ·
+            when(기간) · n(기간 수) · carried(앞 기가 풀리지 않아 함께 막힌 기간) · variables · text(까닭) · advice(할 일) ·
+            equations(살펴볼 식 — target · equation · share 되먹임에서의 몫 · without 그 식이 같은 기에 반응하지 않을 때의 되먹임) · gain(되먹임)
+
+        예
+            >>> wf = eqn.datasets.load("toy_q")
+            >>> eq_i = wf.equation("eq_i").ls("I c Y R")
+            >>> eq_cn = wf.equation("eq_cn").ls("CN c Y")
+            >>> m = wf.model("toy").merge(eq_i, eq_cn).append("Y = CN + I + G")
+            >>> m.solve("2015Q1", "2019Q4").why()
+            []
+            >>> sc = m.scenario("bad").add_factor("CN", -2000.0)
+            >>> _ = m.merge(wf.equation("eq_p").ls("dlog(P) c dlog(Y)"))
+            >>> w = m.solve("2015Q1", "2015Q2", scenario="bad").why()
+            >>> w[0]["kind"], w[0]["variables"], w[0]["n"]
+            ('domain', ['P'], 2)
+
+        관련: status · output · docs/explain/solving.md
+        """
+        if self.__dict__.get("_why") is None:
+            from ..system.diagnose import explain
+            self.__dict__["_why"] = explain(self.sim, self.equations)
+        return self.__dict__["_why"]
+
     def output(self) -> TableOutput:
-        """상태 표(TableOutput)."""
+        """상태 표(TableOutput) — 풀리지 않은 기간이 있으면 그 까닭을 아래에 적는다."""
         df = self.status()
         cols = [c for c in ("status", "iterations", "max_resid", "excluded", "fallback", "message") if c in df.columns]
         c = self.counts()
         head = [f"모델 {self.model} · 시나리오 {self.scenario} ({self.alias}) · {self.sim.mode} · {self.start}~{self.end}",
                 f"정상 {c['ok']} · 일부식 제외 {c['partial']} · 실패대체 {c['fallback']} · 실패 {c['failed']}"]
-        return TableOutput(df[cols], title="풀이 상태", head=head, name=f"{self.model}{self.alias}")
+        foot = [f"{w['when']}: {w['text']} {w['advice']}".strip() for w in self.why()]
+        return TableOutput(df[cols], title="풀이 상태", head=head, foot=foot, name=f"{self.model}{self.alias}")
 
     def show(self):
         """상태 표를 보인다."""
@@ -1572,7 +1605,8 @@ class ModelObject:
                           "그 시리즈를 다른 이름으로 옮기거나(wf['새 이름'] = wf['…']; wf.delete('…')), 별칭을 정해 새 시나리오를 "
                           "만드세요(m.scenario('새 이름', alias='_a')).")
         self.last = SolveResult(self.name, sc.name, sc.alias, sim,
-                                wf._label(wf.data.index[s]), wf._label(wf.data.index[e]), engine=model)
+                                wf._label(wf.data.index[s]), wf._label(wf.data.index[e]), engine=model,
+                                equations={o.eq.target: o.name for o in self.equations if o.eq is not None})
         record_solve(self.last)
         self._record_solved(sc, mode, opts)
         c = sim.counts()

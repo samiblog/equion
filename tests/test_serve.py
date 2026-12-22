@@ -618,6 +618,7 @@ def _main(tmp) -> int:
     _values_section(tmp)
     _chart_section(tmp)
     _progress_section(tmp)
+    _why_section(tmp)
     _undo_section(tmp)
 
     print("[J] Lectern에 등록 — equion lectern install · status · uninstall (F5)")
@@ -702,6 +703,22 @@ def _main(tmp) -> int:
             check("J14 status — 정해진 꼴이 아닌 인자는 고칠 것", st.get("ok") is False and any("인자" in x for x in st.get("problems", [])), st)
         finally:
             L.find_exe, sys.argv[0] = real_find, real_argv0
+        f_reg = os.path.join(cfg, "addons", "equion.json")
+        if os.path.exists(f_reg):
+            os.remove(f_reg)
+        here = os.path.dirname(exe)
+        c0, o0, _ = term(["lectern", "install", "--if-under", here, "--json"], tmp)
+        none = not os.path.exists(f_reg)
+        term(["lectern", "install", "--exe", exe, "--tab", "분석"], tmp)
+        old_reg = dict(json.load(open(f_reg, encoding="utf-8")), version="0.12.0", protocol=2)
+        json.dump(old_reg, open(f_reg, "w", encoding="utf-8"))
+        term(["lectern", "install", "--if-under", tmp], tmp)
+        other = json.load(open(f_reg, encoding="utf-8"))
+        c1, o1, e1 = term(["lectern", "install", "--if-under", here], tmp)
+        new = json.load(open(f_reg, encoding="utf-8"))
+        check("J16 install --if-under — 등록이 없으면 새로 만들지 않고, 다른 폴더의 것은 두고, 그 폴더의 것이면 판과 규약만 맞춘다(탭 이름은 그대로, D78)",
+              c0 == 0 and json.loads(o0)["refreshed"] is False and none and other["version"] == "0.12.0" and c1 == 0 and new["version"] == eqn.__version__
+              and new["protocol"] == PROTOCOL and new["tab"] == "분석" and md_shape(o1) is None, f"{o0} {other} {new} {e1} {md_shape(o1)}")
         c, o_, e = term(["lectern", "install", "--exe", exe, "--json"], tmp)
         c1, o1, _ = term(["lectern", "uninstall", "--if-under", tmp], tmp)
         kept = os.path.exists(os.path.join(cfg, "addons", "equion.json"))
@@ -1242,6 +1259,30 @@ def _progress_section(tmp):
         s1 = m.solve("2000Q1", "2019Q4").values
     s0 = eqfile.read(path)._objects["m1"].solve("2000Q1", "2019Q4").values
     check("P9 듣는 쪽이 있든 없든 계산은 비트까지 같다 · 기간을 알린다", s1.equals(s0) and told and told[0] == {"text": "모형 풀이 — 2000Q1", "done": 0, "total": 80}, f"{told[:2]}")
+
+
+def _why_section(tmp):
+    print("[Q] 풀리지 않은 까닭 — 화면에도 (D78)")
+    from equion.cli import ui as U
+    root = os.path.join(tmp, "까닭 폴더")
+    os.makedirs(root)
+    w = Worker(root)
+    w.ok("hello", protocol=3, client="Lectern Studio", client_version="0.140.0", ui={k: list(v) for k, v in U.VOCAB.items()})
+    w.ok("run", action="new", values={"source": "example", "example": "macro_q"})
+    F = "나라.equion"
+    for t in ("smpl 1990Q1 2019Q4", "est eq_c dlog(CP) c dlog(Y) dlog(CP(-1))", "est eq_i dlog(I) c dlog(Y) d(RL(-1))",
+              'model macro --add eq_c --add eq_i --identity "Y = CP + I + G + X - M + SD"'):
+        w.ok("line", path=F, text=t)
+    r = w.ok("run", path=F, action="forecast", args={"model": "macro", "start": "2025Q1", "end": "2025Q4"}, opts={"exog_fill": "last"})
+    again = w.ok("line", path=F, text=r["view"])
+    check("Q1 풀리지 않은 전망도 답은 성공(ok) — 까닭의 절이 글에, 다시 볼 보기(solution)의 글과 글자까지 같다", "## 풀리지 않은 까닭" in r["md"]
+          and "I의 식(eq_i)부터" in r["md"] and md_shape(r["md"]) is None and again["md"] == r["md"] and r["data"]["why"] == again["data"]["why"], r["md"][:700])
+    said = w.call("line", path=F, text="show Y --out x.md")
+    check("Q2 명령 줄은 --out 을 받지 않는다 — 폴더에 아무것도 쓰지 않는다", not said["ok"] and "문서로 보내기" in str(said)
+          and sorted(x for x in os.listdir(root) if not x.startswith(".")) == [F], f"{said} {os.listdir(root)}"[:400])
+    f = w.ok("form", path=F, action="forecast")
+    check("Q3 폼에는 파일로 받기 칸이 없다", '"out"' not in json.dumps(f, ensure_ascii=False) and "--out" not in json.dumps(f, ensure_ascii=False))
+    w.close()
 
 
 def _values_section(tmp):

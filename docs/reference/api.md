@@ -1,6 +1,6 @@
 # Equion API 참조
 
-Equion 0.13.0의 공개 API — `docs/make_api.py`가 코드의 서명과 docstring에서 만든다(손으로 고치지 말 것). 배우는 순서는 [시작하기](../start/first-model.md)와 [튜토리얼](../tutorial/README.md), 방정식 문법은 [방정식 문법](../explain/equations.md). 예제의 `eqn`·`np`·`pd`는 `import equion as eqn`·`numpy`·`pandas`다.
+Equion 0.14.0의 공개 API — `docs/make_api.py`가 코드의 서명과 docstring에서 만든다(손으로 고치지 말 것). 배우는 순서는 [시작하기](../start/first-model.md)와 [튜토리얼](../tutorial/README.md), 방정식 문법은 [방정식 문법](../explain/equations.md). 예제의 `eqn`·`np`·`pd`는 `import equion as eqn`·`numpy`·`pandas`다.
 
 *English: generated reference of the public API (signatures and docstrings, in Korean). See [README.en.md](../../README.en.md) and [docs/en](../en/README.md).*
 
@@ -2449,11 +2449,46 @@ sc.clear()
 | `values` | `속성` | 풀린 내생변수 값(DataFrame, 행 = 풀이 기간). |
 | `counts` | `()` | 기간 상태 수 {'ok', 'partial', 'fallback', 'failed'}. |
 | `status` | `()` | 기간별 상태 표 — status · iterations · max_resid(정규화 잔차) · methods · excluded(빠진 식과 이유) · fallback · message. |
-| `output` | `()` | 상태 표(TableOutput). |
+| [`why`](#solveresultwhy) | `()` | 풀리지 않은 기간의 까닭 — 무엇이 막혔고 어느 식부터 볼지. 모두 풀렸으면 []. |
+| `output` | `()` | 상태 표(TableOutput) — 풀리지 않은 기간이 있으면 그 까닭을 아래에 적는다. |
 | `show` | `()` | 상태 표를 보인다. |
 | `statistics` | `()` | 변수별 적합도(실측 대비 RMSPE·MAE 등, 실측 대체·제외 기간은 뺌) — RMSPE 오름차순. |
 | `summary` | `(top=10)` | 적합도 상위 top개 표(RMSPE·MAE 등 — 실측 대체·제외 기간은 뺀다). 0 근처 계열은 RMSPE가 과대하니 MAE도 본다. |
 | `save` | `(path=None, hs_id=None)` | 결과를 기존 HS CSV 형식(기간별 상태 열 포함)으로 저장한다. 기본: HS/<hs_id>_results_<시작>_<끝>.csv |
+
+### SolveResult.why
+
+`why()`
+
+풀리지 않은 기간의 까닭 — 무엇이 막혔고 어느 식부터 볼지. 모두 풀렸으면 [].
+
+풀이 값은 바꾸지 않는다. 처음 부를 때 그 기간을 다시 들여다보고(되먹임의 크기, 맞는 값이 있는지) 그 뒤에는 기억한 것을 준다.  
+
+**돌려주는 것**
+
+사전의 목록 — kind('feedback' 같은 기의 되먹임이 너무 큼 · 'no_solution' 맞는 값이 없음 · 'far_start' 시작값에서 찾아가지 못함 ·  
+'dependent' 식이 서로 겹침 · 'domain' 로그·나눗셈을 계산할 수 없음 · 'missing' 입력 값이 없음 · 'other') ·  
+when(기간) · n(기간 수) · carried(앞 기가 풀리지 않아 함께 막힌 기간) · variables · text(까닭) · advice(할 일) ·  
+equations(살펴볼 식 — target · equation · share 되먹임에서의 몫 · without 그 식이 같은 기에 반응하지 않을 때의 되먹임) · gain(되먹임)  
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+eq_i = wf.equation("eq_i").ls("I c Y R")
+eq_cn = wf.equation("eq_cn").ls("CN c Y")
+m = wf.model("toy").merge(eq_i, eq_cn).append("Y = CN + I + G")
+m.solve("2015Q1", "2019Q4").why()
+# []
+sc = m.scenario("bad").add_factor("CN", -2000.0)
+_ = m.merge(wf.equation("eq_p").ls("dlog(P) c dlog(Y)"))
+w = m.solve("2015Q1", "2015Q2", scenario="bad").why()
+w[0]["kind"], w[0]["variables"], w[0]["n"]
+# ('domain', ['P'], 2)
+```
+
+**관련** — status · output · docs/explain/solving.md
 
 ## 8. 시스템 객체 `wf.system(…)`
 

@@ -180,6 +180,7 @@ Equion Desk 개발 계획(`DESK_DEVPLAN.md`)의 단계 E. 끝나면 Desk 없이�
       그룹 객체(형식 판 2), 파일 동작 아홉(seas·disagg·wald·omitted·redundant·eqview·system·fcsteval·group), 시나리오의 경로
 - [x] 객체 중심 2단계 — Lectern (넘길 글 `docs/LECTERN_OBJECTS.md`) — 객체 목록·여럿 고르기·오른쪽 메뉴·객체 화면·메인 화면 맨 아래의 긴 명령 줄(흐린 글자·제안 목록·설명 줄·기록 창), 낱말 다섯 (2026-12-22, Lectern 0.137.0 — Lectern D255)
 - [x] 판 0.13.0 — Studio 와 함께(D77) — [x] f 지문 · [x] a 값 격자 · [x] b 차트 고치기 · [x] d 되돌리기 · [x] c 진행과 멈춤(규약 판 3) · [x] 보고서의 자료 줄(`--cite`) · [x] Studio 의 설명서
+- [x] 판 0.14.0(D78, 2026-12-23) — 풀리지 않은 까닭(`why`) · 결과를 파일로(`--out`) · 올릴 때 옛 등록의 판 맞추기 (만듦 — 출시는 사용자 확인 뒤)
 - [ ] 객체 중심 3단계 — equion 만 — 할 일을 늘리고(표에 한 줄씩) 객체 화면의 보기를 다듬는다
 
 ## 하지 않기로 한 것

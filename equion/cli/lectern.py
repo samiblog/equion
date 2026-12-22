@@ -2,6 +2,10 @@
 # -*- coding: utf-8 -*-
 """Lectern에 등록하기 — `equion lectern install·uninstall·status` (D70 F5).
 
+등록을 읽는 것은 Lectern 0.131~0.137 과, 소스로 띄운 Lectern Studio 다(설치본 Studio 는 함께 든 equion 을 쓴다). 설치 파일은 새로 등록하지
+않지만(D77), 앞서 이 폴더의 equion 을 적어 둔 등록이 있으면 올릴 때 판을 맞춘다(`install --if-under` — D78): 옛 판 번호가 남으면 읽는 쪽이 새
+equion 을 옛것으로 본다.
+
 Lectern(설치된 리서치 앱)은 설정 폴더의 `addons\\equion.json` 하나를 읽어 사이드바에 Equion 탭을 보이고, 그 안의 실행 파일
 (전체 경로)을 프로젝트마다 작업 프로세스(`equion serve --stdio 폴더`)로 띄운다. Lectern은 그 파일을 읽기만 하고, 쓰고 지우는 것은
 이 명령이다. 설정 폴더는 Lectern과 같은 규칙 — `LECTERN_CONFIG_DIR`(시험) → `%APPDATA%\\Lectern` → `~/.config/lectern`.
@@ -177,6 +181,21 @@ def install(exe: str | None = None, tab: str = "Equion", check: bool = True) -> 
     return {"file": str(dst), **data}
 
 
+def refresh(if_under: str) -> bool:
+    """이미 있는 등록이 그 폴더 안의 실행 파일의 것이면 판 · 규약 · 스킬을 지금 것으로 맞춘다(탭 이름은 그대로) — 설치 파일이 올릴 때.
+
+    등록이 없거나 다른 equion 의 것이면 아무것도 하지 않는다(새로 등록하지 않는다)."""
+    reg = read()
+    if not reg or "problem" in reg or not _inside(str(reg.get("exe", "")), if_under):
+        return False
+    exe = str(reg["exe"])
+    if not os.path.isfile(exe):
+        return False
+    module = Path(exe).stem.lower() != NAME                 # python.exe -I -m equion 으로 등록한 것
+    install(None if module else exe, tab=str(reg.get("tab") or "Equion"))
+    return True
+
+
 def _inside(path: str, folder: str) -> bool:
     try:
         return Path(os.path.normcase(os.path.abspath(path))).is_relative_to(os.path.normcase(os.path.abspath(folder)))
@@ -244,6 +263,14 @@ def _md_table(rows) -> str:
 def cmd_lectern(args) -> int:
     act = args.lectern_action
     try:
+        if act == "install" and getattr(args, "if_under", None):
+            done = refresh(args.if_under)
+            if args.json:
+                print(json.dumps({"ok": True, "refreshed": done, "file": str(addon_file())}, ensure_ascii=False))
+            else:
+                print(f"# Lectern 등록의 판을 맞췄습니다\n\n{addon_file()} 의 판이 이제 {read().get('version')} 입니다." if done else
+                      f"# 맞출 등록이 없습니다\n\n{args.if_under} 안의 equion 을 적은 등록이 없어 아무것도 하지 않았습니다.")
+            return EXIT_OK
         if act == "install":
             r = install(args.exe, tab=args.tab, check=not args.no_check)
             if args.json:

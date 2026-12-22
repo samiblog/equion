@@ -50,8 +50,14 @@ def _parser(fname: str) -> argparse.ArgumentParser:
                 sp.add_argument(flag, dest=o.name, default=o.default, metavar=o.metavar or "값", help=_esc(o.help))
         sp.add_argument("--json", action="store_true", help="결과를 JSON으로")
         sp.add_argument("--charts", action="store_true", help="md에 차트(vega-lite) 블록을 넣는다(기본: 한 줄로 — Lectern Studio 에서 보인다)")
-        sp.add_argument("--cite", action="store_true", help="보고서에 옮길 때 — 표·차트마다 자료 줄을 단다(차트도 넣는다). Lectern Studio 가 나중에 그 표가 낡았는지 알린다")
+        _cite_out(sp)
     return p
+
+
+def _cite_out(p) -> None:
+    p.add_argument("--cite", action="store_true", help="보고서에 옮길 때 — 표·차트마다 자료 줄을 단다(차트도 넣는다). Lectern Studio 가 나중에 그 표가 낡았는지 알린다")
+    p.add_argument("--out", metavar="파일.md", help="결과를 화면 대신 이 파일에 쓴다(UTF-8 — PowerShell 의 > 는 한글을 깨뜨린다). 이미 있으면 --force")
+    p.add_argument("--force", action="store_true", help="--out 의 파일이 이미 있어도 바꿔 쓴다")
 
 
 def _an_parser(sub, a, parser_class):
@@ -74,7 +80,7 @@ def _an_parser(sub, a, parser_class):
         ap.add_argument("--keep", metavar="메모", help="결과를 이 이름의 메모로 이 파일에 남긴다(파일을 고친다)")
         ap.add_argument("--json", action="store_true", help="결과를 JSON으로")
         ap.add_argument("--charts", action="store_true", help="md에 차트(vega-lite) 블록을 넣는다")
-        ap.add_argument("--cite", action="store_true", help="보고서에 옮길 때 — 표·차트마다 자료 줄을 단다(차트도 넣는다). Lectern Studio 가 나중에 그 표가 낡았는지 알린다")
+        _cite_out(ap)
 
 
 def main_file(argv) -> int:
@@ -110,6 +116,9 @@ def main_file(argv) -> int:
     else:
         pos = {g.name: getattr(args, g.name) for g in a.args}
         opts = {o.name: getattr(args, o.name) for o in a.options}
+    why = _out_problem(args.out, args.force, path) if args.out is not None else ""
+    if why:                                     # 파일을 고치기 전에 — 고친 뒤에 쓰지 못하면 결과만 잃는다
+        return fail(why, EXIT_INPUT)
     try:
         res = A.run_action(path, a.name, pos, opts, charts=args.charts or args.cite)
         text = _sourced(path, res) if args.cite and not args.json else res.md
@@ -120,11 +129,49 @@ def main_file(argv) -> int:
     except ValueError as e:                     # 엔진의 입력 오류(없는 변수·관측 부족·틀린 기간 …)
         return fail(str(e), EXIT_INPUT)
     if args.json:
-        print(json.dumps({"ok": True, "action": a.name, "file": fname, "changed": res.changed, **res.data},
-                         ensure_ascii=False, indent=2, default=str))
-    else:
+        text = json.dumps({"ok": True, "action": a.name, "file": fname, "changed": res.changed, **res.data},
+                          ensure_ascii=False, indent=2, default=str) + "\n"
+    if args.out is None:
         sys.stdout.write(text)
+        return EXIT_OK
+    try:
+        _write_out(args.out, text)
+    except OSError as e:
+        return fail(f"결과를 {args.out} 에 쓰지 못했습니다: {e.strerror or e}" + (f" — {fname} 은 이미 고쳤습니다" if res.changed else ""), EXIT_INPUT)
+    lead = f"{res.summary} — " if res.summary else ""
+    print(json.dumps({"ok": True, "action": a.name, "file": fname, "changed": res.changed, "out": args.out}, ensure_ascii=False) if args.json
+          else f"{lead}결과를 {args.out} 에 썼습니다.")
     return EXIT_OK
+
+
+def _out_problem(out: str, force: bool, path: str) -> str:
+    """--out 의 파일에 쓸 수 있나 — 쓸 수 있으면 ''."""
+    if not out.strip():
+        return "--out 에 파일 이름을 주세요(예: --out 결과.md)"
+    if os.path.isdir(out):
+        return f"{out} 은(는) 폴더입니다 — 파일 이름까지 주세요(예: {os.path.join(out, '결과.md')})"
+    if out.lower().endswith(".equion") or (os.path.exists(path) and os.path.exists(out) and os.path.samefile(path, out)):
+        return "작업 파일(.equion)에는 결과를 쓰지 않습니다 — 다른 이름을 주세요(예: --out 결과.md)"
+    folder = os.path.dirname(os.path.abspath(out))
+    if not os.path.isdir(folder):
+        return f"폴더가 없습니다: {folder}"
+    if os.path.exists(out) and not force:
+        return f"{out} 이(가) 이미 있습니다 — 다른 이름을 주거나, 바꿔 쓰려면 --force"
+    return ""
+
+
+def _write_out(out: str, text: str) -> None:
+    """옆에 쓰고 옮긴다 — 쓰다 멈추어도 앞의 파일이 남게."""
+    from ..workfile.runtime import record_output
+    tmp = f"{out}.tmp-{os.getpid()}"
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp, out)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    record_output(out, "result")
 
 
 def _sourced(path: str, res) -> str:
