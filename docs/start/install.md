@@ -12,7 +12,7 @@ PC에 Python이 없어도 되고, 있어도 그 설정을 읽지 않습니다. �
 
 - **PATH에 넣기**: 터미널(PowerShell·cmd·Git Bash)에서 `equion` 명령이 찾힙니다 — 터미널의 Claude Code도 이 명령을 씁니다.
   새로 연 터미널부터 적용됩니다.
-- **Lectern에 등록**: `equion lectern install`을 대신 해 줍니다 — Lectern을 다시 켜면 사이드바에 Equion 탭이 생깁니다.
+- **Lectern에 등록**: `equion lectern install`을 대신 해 줍니다 — Lectern을 다시 켜면 사이드바에 Equion 탭이 생깁니다(Lectern 0.131~0.137). Lectern 0.138부터 이 화면은 Lectern Studio의 분석 공간으로 옮겨 갔고, Studio에는 equion이 함께 들어 있어 등록이 필요 없습니다.
 
 제거는 Windows의 '설치된 앱'에서 합니다. PATH에서 빠지고, Lectern 등록도 이 설치의 것이면 함께 지워집니다(다른 곳에 설치한
 equion의 등록은 그대로). 만든 `.equion` 파일은 그대로 남습니다. 설치 파일은 저장소에서 `uv run python installer/build.py`로
