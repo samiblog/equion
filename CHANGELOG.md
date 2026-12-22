@@ -3,7 +3,7 @@
 Equion의 판별 변경 기록. 새것이 위에 있습니다. 설계 결정은 [`docs/DECISIONS.md`](docs/DECISIONS.md)(D-번호), 검증은
 [`docs/explain/validation.md`](docs/explain/validation.md), 계획은 [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
-## 0.14.0 — 아직 내지 않음
+## 0.14.0 — 2026-12-23
 
 풀리지 않은 풀이와 전망이 까닭을 말한다(D78). 낡은 결과를 한 번에 다시 계산하고, 이름을 바꾸고, 두 파일을 견준다(D79). 결과를 파일로 바로 받는 `--out`, 올릴 때 옛 등록의 판 맞추기.
 
