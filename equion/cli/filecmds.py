@@ -50,6 +50,7 @@ def _parser(fname: str) -> argparse.ArgumentParser:
                 sp.add_argument(flag, dest=o.name, default=o.default, metavar=o.metavar or "값", help=_esc(o.help))
         sp.add_argument("--json", action="store_true", help="결과를 JSON으로")
         sp.add_argument("--charts", action="store_true", help="md에 차트(vega-lite) 블록을 넣는다(기본: 한 줄로 — Lectern에서 보인다)")
+        sp.add_argument("--cite", action="store_true", help="보고서에 옮길 때 — 표·차트마다 자료 줄을 단다(차트도 넣는다). Lectern Studio 가 나중에 그 표가 낡았는지 알린다")
     return p
 
 
@@ -73,6 +74,7 @@ def _an_parser(sub, a, parser_class):
         ap.add_argument("--keep", metavar="메모", help="결과를 이 이름의 메모로 이 파일에 남긴다(파일을 고친다)")
         ap.add_argument("--json", action="store_true", help="결과를 JSON으로")
         ap.add_argument("--charts", action="store_true", help="md에 차트(vega-lite) 블록을 넣는다")
+        ap.add_argument("--cite", action="store_true", help="보고서에 옮길 때 — 표·차트마다 자료 줄을 단다(차트도 넣는다). Lectern Studio 가 나중에 그 표가 낡았는지 알린다")
 
 
 def main_file(argv) -> int:
@@ -109,7 +111,8 @@ def main_file(argv) -> int:
         pos = {g.name: getattr(args, g.name) for g in a.args}
         opts = {o.name: getattr(args, o.name) for o in a.options}
     try:
-        res = A.run_action(path, a.name, pos, opts, charts=args.charts)
+        res = A.run_action(path, a.name, pos, opts, charts=args.charts or args.cite)
+        text = _sourced(path, res) if args.cite and not args.json else res.md
     except KeyError as e:                       # str(KeyError)는 따옴표로 싸인다 — 글만
         return fail(e.args[0] if e.args else str(e), EXIT_INPUT)
     except (A.ActionError, eqfile.EquionFileError, DSLError, FileNotFoundError, ProjectBusy, FileBusy) as e:
@@ -120,8 +123,46 @@ def main_file(argv) -> int:
         print(json.dumps({"ok": True, "action": a.name, "file": fname, "changed": res.changed, **res.data},
                          ensure_ascii=False, indent=2, default=str))
     else:
-        sys.stdout.write(res.md)
+        sys.stdout.write(text)
     return EXIT_OK
+
+
+def _sourced(path: str, res) -> str:
+    """결과의 표·차트마다 자료 줄 — 보고서에 그대로 옮길 글. 경로는 지금 폴더(프로젝트의 맨 위)에서 본 것이다."""
+    import shlex
+    from ..reporting.sources import with_sources
+    from ..workfile import eqfile
+    wf = eqfile.read(path)
+    try:
+        rel = os.path.relpath(os.path.abspath(path)).replace("\\", "/")
+    except ValueError:                          # 다른 드라이브
+        rel = ".."
+    outside = rel == ".." or rel.startswith("../")
+    view = res.view or (None if res.changed else res.command)
+    looks = []
+    if view and not outside:
+        now = res.md if view == res.command else _look(wf, path, view)
+        looks = [(view, now)] if now else []
+    if outside:
+        print("equion: 알림: 파일이 지금 폴더 밖이라 자료 글만 달았습니다 — 문서가 있는 프로젝트의 맨 위 폴더에서 치면 Lectern Studio 가 이어 봅니다", file=sys.stderr)
+    known = {c.lower() for c in wf.data.columns} | set(wf._objects)
+    names = []
+    for w in shlex.split(view or res.command)[1:]:
+        if w.lower() in known and w not in names:
+            names.append(w)
+    shown = [f"{' · '.join(names[:2])} 외 {len(names) - 2}"] if len(names) > 3 else names
+    return with_sources(res.md, " · ".join([os.path.basename(path), *shown]), rel, wf._source["revision"], looks) + "\n"
+
+
+def _look(wf, path: str, view: str):
+    """보기 명령의 결과 글 — 볼 수 없으면 None(그 표는 자료 글만 단다)."""
+    from ..workfile import actions as A
+    from . import quick as Q
+    try:
+        action, args, opts = Q.parse(view, os.path.basename(path), wf=wf)
+        return A.view_action(wf, path, action, args, opts, who="terminal").md
+    except (ValueError, KeyError):
+        return None
 
 
 def cmd_new_file(args) -> int:

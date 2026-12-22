@@ -20,6 +20,7 @@ test_filecmds.py — 파일 중심 명령줄(D68 F2): `equion 파일.equion 동�
      예측 평가 · 시나리오의 외생 경로·조정항·목표 맞추기 · 할 수 있는 일(verbs) · 빠른 실행 줄 문법
   M. 값 고치기(D77): 명령줄의 칸 꼴 · 다시 돌리면 같은 파일 · 월·연 자료의 기간 · 풀이 결과 다시 보기(solution)
   N. 차트의 모양(D77): 고친 것만 남기기 · auto · 축·값·기준선·전망 · 다시 돌리면 같은 그래프
+  O. 자료 줄(D77): --cite — Studio 와 같은 지문 · 다시 볼 보기에 잇기 · 차트 · 폴더 밖 · 이름 줄이기
   P. 되돌리기(D77): undo·redo · 고친 차례는 오르기만 · 밖에서 바뀐 파일은 거절 · 덮어쓴 파일 · 한도 · 끄기
 """
 
@@ -27,6 +28,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -568,6 +570,7 @@ def _new_actions(tmp):
             pass
     check("L16 틀린 줄은 ActionError(까닭과 꼴)", not errs, f"{errs}")
     _edit_cells(tmp)
+    _sources(tmp)
     _undo_section(tmp)
 
 
@@ -782,6 +785,37 @@ def _undo_section(tmp):
         run([q, "memo", "n1", "끔"])
         c, _, e = run([q, "undo"])
         check("P16 EQUION_UNDO=0 이면 아무것도 두지 않는다", c == 3 and not os.path.exists(store + "2") and "꺼" in e, e)
+
+
+def _sources(tmp):
+    print("\n== O. 보고서에 옮길 표·차트의 자료 줄 (D77) ==")
+    from equion.reporting import sources as S
+    home = os.path.join(tmp, "보고서 폴더")
+    os.makedirs(os.path.join(home, "분석"))
+    os.makedirs(os.path.join(home, "보고서"))
+    run(["new", "분석/나라.equion", "--example", "macro_q"], home)
+    f = os.path.join("분석", "나라.equion")
+    MARK = re.compile(r'''<!-- equion path="([^"]*)" view="([^"]*)" item=([0-9]+) rev=([0-9]+) sum=([0-9a-f]{8}-[0-9a-f]{8}) -->''')
+    # Studio 의 계산(studio/web/js/sourcedata.js)으로 낸 값 — 규칙이 달라지면 옮기자마자 '낡음' 으로 보인다
+    fixed = {"| a | b |\n|---|--:|\n| 1 |  2 |": "88fbd451-811c9dc5", "표 2. **굵은 제목** 🙂\n\n|a \\| c|b|\n|-|-|\n|가|나|": "076d0275-e325189e",
+             "그림 1. 소득\n\n```vega-lite\n// 색 2\n{\"a\": 1}\n```": "d492a4df-533c4b02"}
+    got = {k: S.fingerprint(k.split("\n"), S.exhibits(k.split("\n"))[0]) for k in fixed}
+    check("O1 지문 — Studio 가 낸 값과 같다(표·겹친 세로줄·이모지·차트의 표시 줄)", got == fixed, f"{got}")
+    c, o, e = run([f, "est", "eq_c", "dlog(CP) c dlog(Y)", "--cite"], home)
+    c1, o1, e1 = run([f, "show", "eq_c", "--cite"], home)
+    m, m1 = MARK.findall(o), MARK.findall(o1)
+    check("O2 추정한 결과의 표도 다시 볼 보기(show eq_c)에 잇는다 — 경로는 지금 폴더에서, 고친 차례와 함께",
+          c == 0 and m and all(x[:2] == ("분석/나라.equion", "show eq_c") and x[3] == "2" for x in m) and {x[4] for x in m} <= {x[4] for x in m1}
+          and [int(x[2]) for x in m1] == list(range(1, len(m1) + 1)) and "자료: 나라.equion · eq_c · 고친 차례 2 <!--" in o1, f"{m} {m1} {e}")
+    run([f, "graph", "g_y", "Y", "CP"], home)
+    c, o, e = run([f, "show", "g_y", "--cite"], home)
+    check("O3 --cite 는 차트도 넣고 잇는다", "```vega-lite" in o and len(MARK.findall(o)) == 1, o[-300:])
+    c, o, e = run([os.path.join("..", "분석", "나라.equion"), "show", "eq_c", "--cite"], os.path.join(home, "보고서"))
+    check("O4 파일이 지금 폴더 밖이면 글만 달고 알린다", c == 0 and "자료: 나라.equion · eq_c" in o and "<!-- equion" not in o and "폴더 밖" in e, e)
+    c, o, e = run([f, "show", "eq_c"], home)
+    check("O5 --cite 가 없으면 예전과 같다", c == 0 and "자료:" not in o)
+    c, o, e = run([f, "an", "stats", "Y", "CP", "I", "G", "--cite"], home)
+    check("O6 이름이 많으면 줄여 적는다", c == 0 and "자료: 나라.equion · Y · CP 외 2 · 고친 차례" in o, f"{e} {o[-300:]}")
 
 
 def test_suite():
