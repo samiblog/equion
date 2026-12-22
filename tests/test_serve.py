@@ -20,6 +20,8 @@ test_serve.py — 작업 프로세스 규약 판 1·2(D70 F3 · D74): `equion se
      객체 화면(머리·보기·할 일·첫 보기) · 빠른 실행 줄(줄이기·dry·도움말·틀린 줄·한 일에 명령) · 옛 화면 그대로 · 그룹과 형식 판
   X. 명령 줄의 제안(D76): 동작·이름·식 안의 이름·함수·선택지·고를 값·기간·파일 · 흐린 글자(앞서 친 줄 → 첫 제안)와 받으면 바꿀 곳 ·
      지금 칠 것의 설명 · 빈 줄은 기록 · 동작 하나의 설명서(? est) · 한 일로 된 기록(history) · 거절 · 파일 그대로
+  Y. 값 격자와 지문(D77): 값 읽기(반올림 없음·결측·구간·그룹·식·고칠 수 없는 까닭) · 칸 여럿 고치기(한 일 한 줄·conflict·틀린 칸의 자리) ·
+     지문(같으면 보기도 같다 — 모든 보기로 확인, 되돌리면 지문도 되돌아온다) · 보기만 하는 줄 · 풀이 결과 다시 보기 · 낱말 grid
 """
 
 import contextlib
@@ -234,7 +236,7 @@ def _main(tmp) -> int:
     types = {o_["type"] for a in cat["actions"] for o_ in a["options"]}
     check("D2 인자 종류·선택지 형이 정해진 것만(화면이 칸을 고른다)",
           kinds <= {"str", "series", "object", "equation", "model", "period", "expr", "path", "text", "name", "analysis",
-                    "target", "pct"} and types <= {"str", "int", "float", "bool", "choice", "list", "dict"}, f"{kinds} {types}")
+                    "target", "pct", "cells"} and types <= {"str", "int", "float", "bool", "choice", "list", "dict"}, f"{kinds} {types}")
     an = next(a for a in cat["actions"] if a["name"] == "an")
     check("D3 분석 목록은 파일에서 도는 등록부 분석 그대로 · 분석마다 선택지", [x["name"] for x in an["analyses"]] == A.file_analyses()
           and all("options" in x and "targets" in x for x in an["analyses"]))
@@ -607,6 +609,7 @@ def _main(tmp) -> int:
 
     _objects_section(tmp)
     _complete_section(tmp)
+    _values_section(tmp)
 
     print("[J] Lectern에 등록 — equion lectern install · status · uninstall (F5)")
     from equion.cli import lectern as L
@@ -821,7 +824,9 @@ def _objects_section(tmp):
     rev0 = eqfile.read(os.path.join(root, F))._source["revision"]
     ran, failed = 0, []
     for names, x in allv:
-        if x["form"]:
+        if "grid" in x["do"]:                              # 값 격자(D77) — 화면이 요청 values 로 연다
+            r = w.call("values", path=F, names=x["do"]["grid"], start=-4)
+        elif x["form"]:
             r = w.call("form", action=x["action"], path=F, values=x["do"]["values"])
         else:
             r = w.call("run", action=x["action"], path=F, values=x["do"]["values"])
@@ -905,7 +910,7 @@ def _complete_section(tmp):
 
     a, b = co("e"), co("gro", history=[])
     check("X2 첫 낱말 — 동작(이름표와 함께) · 흐린 글자는 앞서 친 줄의 나머지(없으면 첫 제안의 나머지)",
-          ins(a)[:2] == ["est", "eqview"] and a["items"][0]["detail"] == "식 추정" and a["ghost"] == "st"
+          ins(a) == ["est", "edit", "eqview"] and a["items"][0]["detail"] == "식 추정" and a["ghost"] == "st"
           and b["ghost"] == "up g1 Y CP" and b.get("ghost_from") == "history" and b["accept"] == {"from": 0, "to": 3, "text": "group g1 Y CP"},
           f"{ins(a)} {a['ghost']!r} {b['ghost']!r}")
     c = co("est eq_c", history=["est eq_cp dlog(CP) c dlog(Y) dlog(CP(-1))"])
@@ -963,6 +968,212 @@ def _complete_section(tmp):
           eqfile.read(os.path.join(root, F))._source["revision"] == rev + 0 and took < 0.2, f"{took:.3f}초")
     w.ok("line", path=F, text="YD = Y - G")
     check("X15 파일이 바뀌면 새 이름도 제안한다(기억한 것을 버리고 다시 읽음)", "YD" in ins(co("show Y")), f"{ins(co('show Y'))}")
+    w.close()
+
+
+def _values_section(tmp):
+    print("[Y] 값 격자 · 지문 · 보기만 하는 줄 · 풀이 결과 다시 보기 (D77)")
+    from equion.cli import objects as O
+    from equion.cli import ui as U
+    from equion.workfile import cells as C
+    root = os.path.join(tmp, "격자 폴더")
+    os.makedirs(root)
+    full = {k: list(v) for k, v in U.VOCAB.items()}
+    w = Worker(root)
+    h = w.ok("hello", protocol=2, client="Lectern Studio", client_version="0.140.0", ui=full)
+    check("Y1 hello — 요청 values 와 명령 낱말 grid", "values" in h["ops"] and "grid" in h["ui"]["commands"], f"{h['ops']}")
+    w.ok("run", action="new", values={"source": "example", "example": "macro_q"})
+    F = "나라.equion"
+    path = os.path.join(root, F)
+
+    def line(text, **kw):
+        return w.call("line", path=F, text=text, **kw)
+
+    def rev():
+        return eqfile.current_revision(path)
+
+    views = {}
+    for t in ("smpl 1985Q1 2019Q4", "YD = Y - G", "ls eq_cp dlog(CP) c dlog(Y) dlog(CP(-1))", "ls eq_m dlog(M) c dlog(Y)",
+              'model nara --add eq_cp --add eq_m --identity "Y = CP + I + G + X - M + SD"', "solve nara --start 2010Q1 --end 2019Q4",
+              "scenario nara s1 --shock G=+5%@2015Q1:2019Q4", "solve nara --scenario s1 --start 2010Q1 --end 2019Q4",
+              "group g1 Y CP dlog(Y)", "graph gr1 Y CP", "graph gr2 X M", "memo note1 Y 는 생산이다", "an var dlog(Y) dlog(CP) --keep v1"):
+        r = line(t)
+        if not r["ok"]:
+            check(f"Y 준비: {t}", False, r["error"])
+        else:
+            views[t] = r["result"]
+
+    # 읽기
+    v = w.ok("values", path=F, names=["CP", "R"], start=-4, count=4)
+    wf = eqfile.read(path)
+    check("Y2 값 읽기 — 음수 start 는 끝에서, 반올림하지 않은 수 그대로 · 기간 이름 · 표본의 줄 번호",
+          v["columns"][0]["values"] == [float(x) for x in wf.data["CP"].to_numpy()[-4:]] and v["periods"] == ["2024Q1", "2024Q2", "2024Q3", "2024Q4"]
+          and v["start"] == v["total"] - 4 and v["sample"] == [20, 159] and v["revision"] == rev() and v["freq"] == "Q", f"{v}"[:300])
+    v = w.ok("values", path=F, names=["g1", "YD", "CP_0", "없는것", "cp"], start=0, count=2)
+    col = {c["name"]: c for c in v["columns"]}
+    check("Y3 열 — 그룹은 구성원으로 · 같은 것은 한 번 · 식과 풀이 결과는 고칠 수 없고 까닭 한 줄 · 식으로 만든 시리즈는 고칠 수 있고 그 식을 알림 · 없는 이름은 missing",
+          list(col) == ["Y", "CP", "dlog(Y)", "YD", "CP_0"] and [c["editable"] for c in v["columns"]] == [True, True, False, True, False]
+          and "식" in col["dlog(Y)"]["why"] and "풀이 결과" in col["CP_0"]["why"] and col["YD"]["made"] == "YD = Y - G" and col["YD"]["note"]
+          and "why" not in col["YD"] and col["CP_0"]["values"] == [None, None] and v["missing"] == ["없는것"], f"{v}"[:400])
+    allv = w.ok("values", path=F)
+    check("Y4 이름을 주지 않으면 파일의 시리즈 모두(풀이 결과는 빼고) · 끝까지 읽으면 다음 기간들(ahead)",
+          not any(c["kind"] == "result" for c in allv["columns"]) and allv["count"] == allv["total"] and allv["ahead"][0] == "2025Q1" and len(allv["ahead"]) == 40)
+    odd = [w.ok("values", path=F, names=["Y"], start=9999), w.ok("values", path=F, names=["Y"], start=-9999, count=1), w.ok("values", path=F, names=["Y"], count=0)]
+    bad = [w.call("values", path=F, names="Y"), w.call("values", path=F, names=["없는것"]), w.call("values", path=F, names=["Y"], start="가"),
+           w.call("values", path="../x.equion"), w.call("values", path=F, names=["Y"], count=-1)]
+    check("Y5 구간 밖은 빈 표 · 틀린 것은 input, 폴더 밖은 denied",
+          [o["count"] for o in odd] == [0, 1, 0] and odd[1]["start"] == 0 and [b["kind"] for b in bad] == ["input", "input", "input", "denied", "input"], f"{bad}"[:300])
+
+    # 고치기
+    r0, n0 = rev(), len(eqfile.read(path)._log)
+    cells = [{"name": "CP", "period": "2019Q3", "value": 750.25}, {"name": "cp", "period": "2019Q4", "value": "1,234.5"},
+             {"name": "G", "period": "2019Q4", "value": None}, {"name": "R", "period": "2018Q1", "value": ""}]
+    e = w.ok("run", action="edit", path=F, args={"cells": cells}, revision=r0)
+    wf = eqfile.read(path)
+    lab = {wf._label(t): i for i, t in enumerate(wf.index)}
+    check("Y6 칸 여럿을 한 번에 — 고친 차례 하나 · 한 일 한 줄(다시 칠 수 있는 꼴) · 천 단위 쉼표 · null 과 빈 글은 결측",
+          e["changed"] and rev() == r0 + 1 and len(wf._log) == n0 + 1 and wf._log[-1]["cmd"] == e["command"] == "edit 'CP=750.25 1234.5@2019Q3' G=NA@2019Q4 R=NA@2018Q1"
+          and wf.data["CP"].iloc[lab["2019Q3"]] == 750.25 and wf.data["CP"].iloc[lab["2019Q4"]] == 1234.5 and wf.data["G"].isna().iloc[lab["2019Q4"]]
+          and wf._log[-1]["who"] == "lectern", f"{e['command']} {wf._log[-1]}")
+    check("Y7 고친 칸의 앞 값과 새 값 · 이제 낡은 결과 · 새 개요", len(e["data"]["changes"]) == 4 and e["data"]["changes"][0]["new"] == 750.25
+          and {x["object"] for x in e["data"]["stale"]} == {"eq_cp", "nara"} and e["outline"]["stale"], f"{e['data']['stale']}")
+    same = w.ok("run", action="edit", path=F, args={"cells": cells}, revision=rev())
+    check("Y8 이미 그 값이면 파일을 고치지 않는다", not same["changed"] and rev() == r0 + 1 and same["revision"] == r0 + 1)
+    c1 = w.call("run", action="edit", path=F, args={"cells": [{"name": "CP", "period": "2019Q3", "value": 1}]}, revision=r0)
+    check("Y9 본 판이 낡으면 conflict — 아무것도 바꾸지 않는다", c1["kind"] == "conflict" and rev() == r0 + 1, f"{c1}")
+    tries = [({"name": "CP_0", "period": "2019Q3", "value": 1}, "풀이 결과"), ({"name": "CP", "period": "2019", "value": 1}, "분기까지"),
+             ({"name": "CP", "period": "2019M3", "value": 1}, "시점"), ({"name": "CP", "period": "1950Q1", "value": 1}, "앞입니다"),
+             ({"name": "CP", "period": "2025Q1", "value": 1}, "--extend"), ({"name": "NEW1", "period": "2019Q1", "value": 1}, "--new"),
+             ({"name": "g1", "period": "2019Q1", "value": 1}, "객체"), ({"name": "CP", "period": "2019Q1", "value": "3.1%"}, "수가 아닙니다"),
+             ({"name": "CP", "period": "2019Q1", "value": "1e999"}, "너무 큰"), ({"name": "CP", "period": "2019Q1", "value": 10 ** 400}, "너무 큰"),
+             ({"name": "CP", "period": "2019Q1", "value": True}, "수가 아닙니다"), ({"name": "CP", "period": "2019Q1"}, "{name, period, value}"),
+             ({"name": "CP", "period": "2019Q1", "value": [1]}, "수가 아닙니다"), (3, "꼴이 아닙니다"), ("CP=1 2 3@2019Q1:2019Q2", "값은 3개")]
+    miss = []
+    for cell, want in tries:
+        r = w.call("run", action="edit", path=F, args={"cells": [{"name": "Y", "period": "2019Q1", "value": 5}, cell]})
+        if r["ok"] or r["kind"] != "input" or want not in r["error"] or r.get("cells", [{}])[0].get("index") != 1:
+            miss.append((cell, r.get("kind"), r.get("error"), r.get("cells")))
+    check("Y10 하나라도 틀리면 아무것도 고치지 않고, 틀린 칸의 자리(cells[].index)와 까닭", not miss and rev() == r0 + 1, f"{miss}"[:600])
+    r = w.call("run", action="edit", path=F, args={"cells": [{"name": "Y", "period": "2019Q1", "value": 5}, {"name": "y", "period": "2019Q1", "value": 6}]})
+    r2 = w.call("run", action="edit", path=F, args={"cells": [{"name": "Y", "period": "2019Q1", "value": 5}] * 1001})
+    check("Y11 같은 칸이 두 번 · 1,000칸 넘게 — 거절", r["kind"] == "input" and "두 번" in r["error"] and r2["kind"] == "input" and "1000칸" in r2["error"], f"{r} {r2}"[:300])
+
+    # 지문 — 되돌리면 되돌아온다
+    def prints():
+        o = w.ok("objects", path=F)
+        return {i["name"]: i["digest"] for x in o["sections"] for i in x["items"]}
+
+    d0 = prints()
+    vd0 = {c["name"]: c["values_digest"] for c in w.ok("values", path=F)["columns"]}
+    line("memo note1 다른 글")
+    d1 = prints()
+    check("Y12 지문 — 메모를 고치면 메모만 달라진다(고친 차례는 올라도)", {k for k in d0 if d0[k] != d1[k]} == {"note1"}, f"{[k for k in d0 if d0[k] != d1[k]]}")
+    was = eqfile.read(path).data["X"].iloc[lab["2018Q2"]]
+    w.ok("run", action="edit", path=F, args={"cells": [{"name": "X", "period": "2018Q2", "value": 1.0}]})
+    d2 = prints()
+    ch = {k for k in d1 if d1[k] != d2[k]}
+    w.ok("run", action="edit", path=F, args={"cells": [{"name": "X", "period": "2018Q2", "value": float(was)}]})
+    d3 = prints()
+    check("Y13 값 하나를 고치면 그 시리즈와 그것을 쓰는 객체만 달라지고, 되돌리면 지문도 처음과 같다(고친 차례는 커진다)",
+          {"X", "gr2", "nara", "nara:s1"} == ch and d3 == d1 and vd0 == {c["name"]: c["values_digest"] for c in w.ok("values", path=F)["columns"]}, f"{ch}")
+    line("smpl 1990Q1 2019Q4")
+    vd = {c["name"]: c["values_digest"] for c in w.ok("values", path=F)["columns"]}
+    d4 = prints()
+    check("Y14 표본을 바꾸면 객체의 지문은 달라지고(보기의 구간이 바뀐다) 값의 지문은 그대로", vd == vd0 and d4["X"] != d3["X"])
+    line("smpl 1985Q1 2019Q4")
+
+    # 지문이 같으면 보기도 같다 — 고침 여럿에 대해 모든 객체의 모든 보기로 확인
+    def shown():
+        wf_ = eqfile.read(path)
+        out = {}
+        for n in prints():
+            for x in O.verbs_for(wf_, F, [n], U.UI(full))["items"]:
+                if x["group"] != "보기" or "run" not in x["do"]:
+                    continue
+                args, opts = U.request(x["action"], x["do"]["values"])
+                try:
+                    md = A.view_action(wf_, path, x["action"], args, opts).md
+                except Exception as ex:  # noqa: BLE001
+                    md = f"오류 {ex}"
+                out.setdefault(n, {})[x["id"]] = md
+        return out
+
+    a_p, a_s, broken, moved = prints(), shown(), [], 0
+    for t in ("edit I=300@2016Q1", "meta G --unit 조원", "ls eq_cp dlog(CP) c dlog(Y)", "scenario nara s1 --shock X=+1@2016Q1", "graph gr1 Y I",
+              "solve nara --start 2012Q1 --end 2019Q4", "group g1 Y I", "edit YD=1@2024Q4", "model nara --drop eq_m", "memo note1 또", "delete v1"):
+        r = line(t)
+        b_p, b_s = prints(), shown()
+        for n in a_p:
+            if n in b_p and a_p[n] == b_p[n] and a_s.get(n) != b_s.get(n):
+                broken.append((t, n, [k for k in a_s[n] if a_s[n][k] != b_s.get(n, {}).get(k)]))
+        moved += sum(1 for n in a_p if n in b_p and a_p[n] != b_p[n])
+        if not r["ok"]:
+            broken.append((t, r["error"]))
+        a_p, a_s = b_p, b_s
+    check("Y15 지문이 같으면 그 객체의 모든 보기가 글자까지 같다 — 고침 열한 가지 뒤마다 확인", not broken and moved > 10, f"{broken}"[:600])
+
+    # 기간 늘리기 · 새 시리즈
+    e = w.ok("run", action="edit", path=F, args={"cells": [{"name": "CP", "period": "2025Q1", "value": 870}, {"name": "CP", "period": "2025Q2", "value": 875}]},
+             opts={"extend": True})
+    v = w.ok("values", path=F, names=["CP", "Y"], start=-2)
+    check("Y16 끝 다음 기간에 적기(extend) — 기간이 늘고 다른 시리즈의 새 기간은 결측 · 표본은 그대로 · 명령에 --extend",
+          e["data"]["extended"] == ["2025Q1", "2025Q2"] and v["periods"] == ["2025Q1", "2025Q2"] and v["columns"][0]["values"] == [870.0, 875.0]
+          and v["columns"][1]["values"] == [None, None] and e["command"].endswith("--extend") and "표본은 그대로" in e["md"], f"{e['md'][:300]}")
+    e = w.ok("run", action="edit", path=F, args={"cells": [{"name": "TAX", "period": "2019Q1", "value": 0.1}, {"name": "tax", "period": "2019Q2", "value": 0.1}]},
+             opts={"new": True})
+    check("Y17 없는 시리즈는 --new 로 — 나머지는 결측 · 같은 값이 이어지면 구간으로 줄여 남긴다",
+          e["data"]["created"] == ["TAX"] and e["command"] == "edit TAX=0.1@2019Q1:2019Q2 --new" and int(eqfile.read(path).data["TAX"].notna().sum()) == 2, e["command"])
+
+    # 보기만 하는 줄
+    r0 = rev()
+    rs = [line(t, readonly=True) for t in ("delete CP", "YD2 = Y", "an var dlog(Y) dlog(CP) --keep v2", "edit CP=1@2019Q1")]
+    ok = [line(t, readonly=True) for t in ("show eq_cp", "an corr Y CP", "solution nara", "?")]
+    check("Y18 readonly — 파일을 고치는 줄(선택지로 고치게 되는 것도)은 denied 로 하지 않고, 보는 줄은 그대로 한다",
+          all(r["kind"] == "denied" and "하지 않았습니다" in r["error"] for r in rs) and all(r["ok"] for r in ok) and rev() == r0, f"{rs}"[:300])
+
+    # 풀이 결과 다시 보기
+    r = line("solve nara --scenario s1 --start 2012Q1 --end 2019Q4")
+    if not r["ok"]:
+        check("Y19 준비: 시나리오 풀기", False, r["error"])
+    a = line("solve nara --start 2012Q1 --end 2019Q4")["result"]
+    b = line(a["view"], readonly=True)["result"]
+    s = line("solve nara --scenario s1 --start 2012Q1 --end 2019Q4")["result"]
+    s2 = line(s["view"], readonly=True)["result"]
+    f = line("forecast nara 2025Q1 2025Q4 --exog-fill last")["result"]
+    f2 = line(f["view"], readonly=True)["result"]
+    check("Y19 solve·forecast 의 결과와 그 view(solution)의 글이 글자까지 같다 — 시나리오도",
+          a["view"] == "solution nara" and s["view"] == "solution nara --scenario s1" and a["md"] == b["md"] and s["md"] == s2["md"] and f["md"] == f2["md"],
+          f"{a['view']} {s['view']}\n{f['md'][:400]}\n{f2['md'][:400]}")
+    e = line("ls eq_i dlog(I) c dlog(Y)")["result"]
+    check("Y20 추정도 view 를 준다 — 같은 표(show)", e["view"] == "show eq_i" and line(e["view"], readonly=True)["result"]["md"].split("## ")[1:] == e["md"].split("## ")[1:])
+    line("edit G=1@2018Q1")
+    old = line("solution nara --scenario s1")["result"]
+    none = line("solution nara --scenario nope")
+    check("Y21 푼 뒤 자료가 바뀌면 낡음을 말하고 표는 푼 때 그대로 · 풀지 않은 시나리오는 까닭과 할 명령",
+          "**낡음**" in old["md"] and old["data"]["stale"] and none["kind"] == "input" and "solve nara --scenario nope" in none["error"], f"{none}")
+
+    # 할 일 표 · 낱말
+    def verb(name, label, ui_=full):
+        return next((x for x in O.verbs_for(eqfile.read(path), F, [name], U.UI(ui_))["items"] if x["label"] == label), None)
+
+    plain_ui = {k: [x for x in v_ if x != "grid"] for k, v_ in full.items()}
+    v1, v2 = verb("CP", "값 고치기"), verb("CP", "값 고치기", plain_ui)
+    check("Y22 할 일 '값 고치기' — 격자를 아는 화면에는 grid, 모르는 화면(0.139 까지)에는 폼 · 풀이 결과에는 없다",
+          v1["do"] == {"grid": ["CP"]} and not v1["form"] and list(v2["do"]) == ["form", "values"] and v2["form"] and "@" in v2["do"]["values"]["a:cells"]
+          and verb("CP_0", "값 고치기") is None and verb("g1", "값 고치기")["do"] == {"grid": ["Y", "I"]}, f"{v1} {v2}"[:400])
+    form = w.ok("form", action="edit", path=F, values=v2["do"]["values"])
+    r = w.ok("run", action="edit", path=F, values={"a:cells": '"CP=1 2@2018Q1" G=3@2018Q1'})
+    check("Y23 폼으로도 — 칸의 글이 그대로 명령", form["fields"][0]["value"] == v2["do"]["values"]["a:cells"] and r["data"]["cells"] == 3, f"{r['command']}")
+    big = [{"name": n, "period": f"{1985 + k // 4}Q{k % 4 + 1}", "value": 1000.123456789012 + k * 1.000000001} for n in ("Y", "CP", "I", "G", "X") for k in range(140)]
+    t0 = time.time()
+    r = w.ok("run", action="edit", path=F, args={"cells": big})
+    check("Y24 700칸 붙여 넣기 — 명령은 Windows 명령줄의 한도(32,767자) 안 · 2초 안", len(r["command"]) < 32000 and time.time() - t0 < 2.0, f"{len(r['command'])} {time.time() - t0:.2f}")
+    c = line("CP = 3@2019Q1")
+    check("Y25 식 자리에 '값@기간' 을 치면 edit 를 알려 준다", c["kind"] == "input" and "edit CP=3@2019Q1" in c["error"], f"{c}")
+    check("Y26 제안 — edit 뒤의 이름은 '이름=' 까지, 풀이 결과는 빼고",
+          "CP=" in [x["insert"] for x in w.ok("complete", path=F, text="edit C")["items"]]
+          and not any(x["insert"].startswith("CP_0") for x in w.ok("complete", path=F, text="edit CP")["items"]))
+    assert C.MAX_EDIT == 1000
     w.close()
 
 

@@ -561,6 +561,42 @@ def fj15(tmp):
           d["ok"] and d["result"]["command"].startswith("est eq_cp3 ") and doc(os.path.join(tmp, f))["revision"] == rev, f"{d}")
 
 
+def fj16(tmp):
+    print("\n[FJ16] 분기마다 새 값을 손으로 적는 사람 — 격자에서 붙여 넣고, Claude 는 터미널에서 같은 파일로")
+    from equion.cli.serve import Server
+    path = os.path.join(tmp, "나라.equion")
+    run(["new", path, "--example", "macro_q"])
+    srv = Server(tmp, who="lectern")
+    f = "나라.equion"
+
+    def ask(op, **a):
+        r = srv.handle({"id": 1, "op": op, "args": {"path": f, **a}})
+        return r["result"] if r["ok"] else r
+
+    for t in ("smpl 1985Q1 2024Q4", "ls eq_cp dlog(CP) c dlog(Y) dlog(CP(-1))"):
+        ask("line", text=t)
+    grid = ask("values", names=["Y", "CP", "I"], start=-8)
+    check("FJ16.1 격자를 연다 — 끝 8기와 다음에 적을 기간", grid["periods"][-1] == "2024Q4" and grid["ahead"][0] == "2025Q1", f"{grid}"[:200])
+    run([path, "memo", "todo", "2025Q1 속보를 넣는다"])                      # 그사이 Claude 가 메모를
+    paste = [{"name": n, "period": "2025Q1", "value": v} for n, v in (("Y", "1,262.9"), ("CP", "871.4"), ("I", ""))]
+    r = ask("run", action="edit", args={"cells": paste}, opts={"extend": True}, revision=grid["revision"])
+    now = ask("values", names=["Y", "CP", "I"], start=-8)
+    same = [a["values_digest"] == b["values_digest"] for a, b in zip(grid["columns"], now["columns"])]
+    check("FJ16.2 Claude 가 메모를 적어 conflict — 다시 읽으니 세 열의 값은 그대로라, 새 차례로 다시 보내면 된다", r.get("kind") == "conflict" and all(same), f"{r}")
+    r = ask("run", action="edit", args={"cells": paste}, opts={"extend": True}, revision=now["revision"])
+    d = doc(path)
+    check("FJ16.3 새 분기가 붙었다 — 한 일에 둘 다(Claude 의 메모, 사람의 값) · 추정은 아직 낡지 않다(뒤에 붙인 기간)",
+          r["changed"] and r["data"]["extended"] == ["2025Q1", "2025Q1"] and d["log"][-1]["who"] == "lectern" and d["log"][-2]["cmd"].startswith("memo")
+          and not r["data"]["stale"], f"{r}"[:300])
+    r = ask("run", action="edit", args={"cells": [{"name": "Y", "period": "2024Q4", "value": 1255.0}, {"name": "Y", "period": "2025Q1", "value": 1262.4}]})
+    check("FJ16.4 지난 분기의 개정 — 이번에는 추정이 낡았다고 알린다(몰래 다시 추정하지 않는다)",
+          [x["object"] for x in r["data"]["stale"]] == ["eq_cp"] and [c["old"] for c in r["data"]["changes"]] == [1256.552, 1262.9], f"{r['data']}"[:300])
+    r = ask("run", action="edit", args={"cells": [{"name": "Y", "period": "2025Q1", "value": "1262.4 "}, {"name": "CP", "period": "2025Q1", "value": "871,4"}]})
+    check("FJ16.5 붙여 넣은 글에 소수점이 쉼표(871,4) — 짐작하지 않고 그 칸을 짚는다", r.get("kind") == "input" and [x["index"] for x in r["cells"]] == [1], f"{r}"[:300])
+    c, o, e = run([path, "log", "--last", "3"])
+    check("FJ16.6 Claude 가 한 일을 보면 무엇이 언제 바뀌었는지 안다", c == 0 and "edit" in o and "Lectern" in o and "2024Q4" in o, o[:400])
+
+
 def test_suite():
     assert main() == 0
 
@@ -571,7 +607,7 @@ def main():
     tmp = tempfile.mkdtemp(prefix="equion_fj_")
     t0 = time.time()
     try:
-        for fn in (fj1, fj2, fj3, fj4, fj5, fj6, fj7, fj8, fj9, fj10, fj11, fj12, fj13, fj14, fj15):
+        for fn in (fj1, fj2, fj3, fj4, fj5, fj6, fj7, fj8, fj9, fj10, fj11, fj12, fj13, fj14, fj15, fj16):
             sub = os.path.join(tmp, fn.__name__)
             os.makedirs(sub)
             try:

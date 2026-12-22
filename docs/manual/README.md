@@ -189,11 +189,15 @@ $ equion 연습.equion --help
     model      모형 만들기 — 모형을 만들거나 고친다 — 추정한 식을 더하고 항등식을 붙인다 (파일을 고친다)
     scenario   시나리오 — 시나리오를 만들거나 고친다 — 충격·고정·외생 경로·조정항·목표 맞추기 (파일을 고친다)
     solve      풀기 — 모형을 풀어 결과를 별칭 시리즈(Y_0 …)로 둔다 — 과거 재현·시나리오 (파일을 고친다)
+    solution   풀이 결과 — 이미 푼 결과를 다시 본다 — solve·forecast 가 낸 것과 같은 표·흐름(다시 풀지
+               않는다)
     forecast   전망 — 필요하면 기간을 늘리고 외생 경로를 채운 뒤 푼다 (파일을 고친다)
     memo       메모 — 메모(Markdown 글)를 쓴다 — 분석의 설명·판단·할 일 (파일을 고친다)
     graph      그래프 — 그래프 객체(선) — show로 본다 (파일을 고친다)
     title      제목 — 파일의 제목·메모 (파일을 고친다)
     an         분석 — 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 …
+    edit       값 고치기 — 시리즈의 값을 손으로 고친다 — 칸 여럿을 한 번에(하나라도 틀리면 아무것도 고치지 않는다), 풀이
+               결과는 못 고친다 (파일을 고친다)
     group      그룹 만들기 — 시리즈·식 여럿에 이름을 붙인다 — 상관·Granger·VAR·함께 보기의 대상으로 다시
                쓴다(같은 이름이면 바꾼다) (파일을 고친다)
     seas       계절조정 — 계절 성분을 떼어 조정 계열(이름_SA)과 계절 성분(이름_SF)을 만든다 — 표본 안의 관측 구간
@@ -229,11 +233,13 @@ $ equion 연습.equion --help
   equion toy.equion model m --add eq_cn --add eq_i --identity "Y = CN + I + G"
   equion toy.equion scenario m high_g --shock G=+10%@2015Q1:2019Q4
   equion toy.equion solve m --start 2010Q1 --end 2019Q4
+  equion toy.equion solution m --scenario high_g
   equion toy.equion forecast m 2020Q1 2021Q4 --exog-fill last
   equion toy.equion memo note "소비함수는 2SLS로"
   equion toy.equion graph g_y Y Y_0 --title 국민소득
   equion toy.equion title "소비함수 점검" --note "2026년 1분기 자료"
   equion toy.equion an unitroot CN Y --trend ct
+  equion toy.equion edit CN=812.3@2019Q4 "Y=1900 1912.5@2019Q3"
   equion toy.equion group g_dem CN I G
   equion 월.equion seas IP --model multiplicative
   equion 나라.equion disagg 연.equion Y --name Y_AQ --indicator Y
@@ -273,11 +279,11 @@ $ equion 연습.equion --help
 | 묶음 | 동작 | 파일을 |
 |---|---|---|
 | 보기 | show · series · log · check · verbs | 바꾸지 않는다 |
-| 자료 | import · genr · smpl · meta · delete · group · seas · disagg | 고친다 |
+| 자료 | import · genr · edit · smpl · meta · delete · group · seas · disagg | 고친다 |
 | 추정 | est · system | 고친다 |
 | 추정(검정·보기) | wald · omitted · redundant · eqview | 바꾸지 않는다 |
 | 모형 | model · scenario · solve · forecast | 고친다 |
-| 모형(평가) | fcsteval | 바꾸지 않는다 |
+| 모형(다시 보기·평가) | solution · fcsteval | 바꾸지 않는다 |
 | 메모 | memo · graph · title | 고친다 |
 | 분석 | an | 바꾸지 않는다(메모로 남기면 고친다) |
 
@@ -355,6 +361,7 @@ $ equion 연습.equion check
 
 - **import**: 다른 자료 파일의 시리즈를 가져옵니다. 같은 이름은 바꾸고, 가져온 자료가 더 길면 기간을 늘립니다.
 - **genr**: 식으로 시리즈를 만들거나 바꿉니다. 방정식과 같은 문법(로그·차분·시차·@pc 등)을 씁니다. 표본 안만 바뀝니다.
+- **edit**: 값을 손으로 고칩니다(0.13.0). 칸은 `이름=값@기간` 이고 여럿을 한 번에 적습니다. 이어지는 기간은 `"CP=810 812 815@2019Q1"` 처럼 값을 띄어 적고, 같은 값은 `G=0@2020Q1:2020Q4` 처럼 구간으로 적습니다. 결측은 NA 입니다. 표본과 상관없이 적은 기간에 쓰고, 칸 하나라도 틀리면 아무것도 고치지 않습니다. 파일 끝 다음의 기간은 `--extend`, 없는 시리즈는 `--new` 를 붙입니다. 풀이 결과는 고칠 수 없습니다.
 - **smpl**: 추정·풀이·genr의 기본 구간입니다. all이면 전체.
 - **meta**: 시리즈의 설명·단위·출처.
 - **delete**: 시리즈나 객체를 지웁니다.
@@ -365,6 +372,8 @@ $ equion 연습.equion check
 ```console
 $ equion 연습.equion genr "S = 1 - CP/Y"
 $ equion 연습.equion meta S --desc "저축률(가상)" --unit 비율
+$ equion 연습.equion edit "TAX=0.1 0.1 0.12@2019Q1" --new
+$ equion 연습.equion delete TAX
 ```
 <!-- out -->
 ```text
@@ -377,6 +386,26 @@ $ equion 연습.equion meta S --desc "저축률(가상)" --unit 비율
 # S — 연습.equion
 
 단위 비율 · 설명 저축률(가상)
+
+$ equion 연습.equion edit "TAX=0.1 0.1 0.12@2019Q1" --new
+# 값 고치기 — 연습.equion
+
+3칸을 고쳤습니다 — TAX 3칸(2019Q1~2019Q3). 새 시리즈: TAX.
+
+## 고친 칸
+
+표 1. 고친 칸
+
+| 시리즈 | 기간 | 앞 값 | 새 값 |
+|---|---|---|---|
+| TAX | 2019Q1 |  | 0.1000 |
+| TAX | 2019Q2 |  | 0.1000 |
+| TAX | 2019Q3 |  | 0.1200 |
+
+$ equion 연습.equion delete TAX
+# 지우기 — 연습.equion
+
+지웠습니다: TAX.
 ```
 
 ### 5.3 추정
@@ -432,6 +461,7 @@ $ equion 연습.equion wald eq_s "c(2)=1"
 - **scenario**: 충격을 줍니다. 충격은 '변수=크기@처음:끝'으로 씁니다 — G=+10%@2020Q1:2020Q4는 그 기간 G를 10% 늘리고, R=+0.5@2020Q1은 0.5만큼 더합니다.
   외생변수면 경로를 바꾸고, 식의 목표면 그 식에 조정항을 더합니다. exclude는 내생변수를 실측으로 고정합니다.
 - **solve**: 모형을 풉니다. 기준선 결과는 꼬리 _0, 시나리오는 _1·_2 …가 붙은 시리즈로 파일에 들어갑니다. dynamic(시차에 풀이 값)이 기본이고 static·fit도 있습니다.
+- **solution**: 이미 푼 결과를 다시 풀지 않고 봅니다(0.13.0). solve·forecast 가 낸 것과 같은 표이고, 푼 뒤 자료나 식이 바뀌었으면 낡았다고 알립니다. 시나리오는 `--scenario`.
 - **forecast**: 자료 끝 뒤를 풉니다. 필요하면 기간을 늘리고, 비어 있는 외생변수를 채우는 규칙(last·growth·trend)을 줄 수 있습니다.
 - **scenario 의 경로(0.12.0)**: 충격 말고도 외생 경로(`--override G=120@2020Q1:2020Q4`, 값 대신 시리즈 이름이나 식 `G=G*1.05@…`), 식의 조정항(`--addfactor dlog(CP)=0.01@…` — 좌변 단위), 목표 맞추기(`--control Y=G:Y_T` — 목표 Y 가 경로 시리즈 Y_T 를 따르도록 수단 G 를 풀어 냄)를 줍니다.
 - **fcsteval**: 실측과 예측 시리즈 몇 개를 견줍니다 — RMSE · MAE · MAPE · Theil U, 예측이 둘이면 Diebold-Mariano 검정(0.12.0). 풀이 결과(`Y_0`)나 식(`Y(-1)` — 순진한 예측)도 예측으로 줄 수 있습니다.

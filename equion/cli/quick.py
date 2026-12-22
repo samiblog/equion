@@ -23,6 +23,7 @@ from typing import List, Tuple
 HELP_WORDS = ("?", "help", "도움말", "h")
 METHODS = ("ls", "tsls", "nls", "gmm", "liml", "wls")
 _ASSIGN = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)\s*(\S.*)$")
+_CELL_VALUE = re.compile(r"^(NA|[+-]?[\d.,]+)\s*@\s*\d{4}\S*$", re.I)
 JOIN_KINDS = ("equation", "expr", "text")
 PLACEHOLDER = "빠른 실행 — 예: YD = Y - T · ls eq1 dlog(CP) c dlog(Y) · an granger Y CP · ? 도움말"
 
@@ -90,6 +91,8 @@ def parse(text: str, fname: str = "파일.equion", wf=None) -> Tuple[str, dict, 
         words = ["est", body[0], " ".join(body[1:])] + opts_w + (["--method", method] if method else [])
         head = "est"
     elif head not in A.ACTIONS:
+        if m and _CELL_VALUE.match(m[2]):                  # 'CP = 812.3@2019Q4' — 식이 아니라 칸 하나
+            raise A.ActionError(f"값 하나를 고치려면 edit 를 앞에 칩니다 — edit {m[1]}={re.sub(r'\s+', '', m[2])}")
         if m:
             words = ["genr", f"{m[1]} = {m[2].strip()}"]
             head = "genr"
@@ -134,7 +137,7 @@ def help_md() -> str:
             ("ls 이름 식", "식 추정(OLS — tsls·nls·gmm·liml·wls 도)", "ls eq1 dlog(CP) c dlog(Y) dlog(CP(-1))"),
             ("ls 식", "이름을 빼면 eq_목표변수", "ls CP c Y"),
             ("an 분석 대상…", "분석(단위근·상관·Granger·VAR …)", "an granger dlog(Y) dlog(CP) --lags 4")]
-    for name in ("show", "series", "smpl", "group", "seas", "wald", "model", "solve", "scenario", "forecast", "memo", "verbs"):
+    for name in ("show", "series", "edit", "smpl", "group", "seas", "wald", "model", "solve", "solution", "scenario", "forecast", "memo", "verbs"):
         a = A.ACTIONS.get(name)
         if a is not None and a.example:
             rows.append((name, a.label, a.example.split(" ", 2)[-1]))
@@ -285,6 +288,10 @@ def _arg_cands(pool, action: str, arg, pos: List[str]):
         yield from pool.series()
         if action in ("series", "graph", "fcsteval"):
             yield from pool.objects("group")
+    elif k == "cells":                                             # 칸 — '이름=' 까지 받는다(값은 사람이)
+        for n, kind, detail in pool.series():
+            if pool.wf is not None and n.lower() not in pool.wf._results:
+                yield f"{n}=", kind, detail
     elif k == "model":
         yield from pool.objects("model")
     elif k == "period":

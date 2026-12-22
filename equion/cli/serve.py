@@ -174,7 +174,7 @@ class Server:
         self.ops = {"hello": self.hello, "list": self.list, "outline": self.outline, "catalog": self.catalog,
                     "view": self.view, "run": self.run, "new": self.new, "check": self.check, "docs": self.docs,
                     "screen": self.screen, "form": self.form, "objects": self.objects, "verbs": self.verbs, "line": self.line, "complete": self.complete,
-                    "history": self.history}
+                    "history": self.history, "values": self.values}
 
     # -- 요청마다 ------------------------------------------------------------
     def hello(self, protocol: int = PROTOCOL, client: str = "lectern", client_version: str = None, ui: dict = None) -> dict:
@@ -324,10 +324,11 @@ class Server:
             if g.kind == "path" and args.get(g.name):
                 args[g.name] = _rel(self.root, inside(self.root, args[g.name], suffix=None))
         with contextlib.chdir(self.root):                  # 상대 경로는 폴더에서
-            res = A.run_action(full, action, args, opts, who=self.who, charts=bool(charts))
+            res = A.run_action(full, action, args, opts, who=self.who, charts=bool(charts), revision=revision)
         out = {"title": res.title, "md": res.md, "data": res.data, "changed": bool(res.changed), "summary": res.summary,
-               "revision": res.data.get("revision") if isinstance(res.data, dict) else None,
-               "command": A.command_text(action, args, {**a.defaults(), **opts})}
+               "revision": res.data.get("revision") if isinstance(res.data, dict) else None, "command": res.command}
+        if res.view:                                       # 0.13.0 — 같은 표를 다시 볼 보기 명령(보고서에 이을 때)
+            out["view"] = res.view
         if res.changed:
             out["outline"] = self.outline(path)
         return out
@@ -438,9 +439,18 @@ class Server:
         full = inside(self.root, path)
         return O.verbs_for(eqfile.read(full), _rel(self.root, full), [str(n) for n in names or []], self.ui)
 
-    def line(self, path: str, text: str, dry: bool = False, charts: bool = True, revision: int = None) -> dict:
+    def values(self, path: str, names: list = None, start: int = 0, count: int = None) -> dict:
+        """0.13.0(D77) — 값 격자: 시리즈 값을 구간으로(행 = 기간, 열 = 시리즈). 반올림하지 않은 수, 결측은 null. 고치는 것은 동작 edit."""
+        from ..workfile import cells as C
+        if names is not None and not isinstance(names, list):
+            raise ValueError("names 는 이름 목록이어야 합니다")
+        full = inside(self.root, path)
+        return {"path": _rel(self.root, full), **C.read_values(self._wf(full), names, start, count)}
+
+    def line(self, path: str, text: str, dry: bool = False, charts: bool = True, revision: int = None, readonly: bool = False) -> dict:
         """0.12.0 — 빠른 실행 줄: 친 줄 하나 → 파일 동작 하나(문법은 `equion 파일.equion` 뒤에 칠 것 그대로 — 줄이기 `이름 = 식`·`ls 이름 식`).
-        dry 면 돌리지 않고 읽은 명령만(칠 때 아래에 보일 미리보기). `?` 면 칠 수 있는 꼴."""
+        dry 면 돌리지 않고 읽은 명령만(칠 때 아래에 보일 미리보기). `?` 면 칠 수 있는 꼴. readonly(0.13.0) 면 파일을 고치는 줄은 하지 않고
+        denied — 문서에 적힌 명령처럼 믿을 수 없는 줄을 한 번에 본다."""
         from ..workfile import actions as A
         from . import quick as Q
         if not isinstance(text, str):
@@ -462,6 +472,8 @@ class Server:
         command = A.command_text(action, args, {**a.defaults(), **opts})
         if dry:
             return {"line": text, "action": action, "command": command, "changes": a.changing(opts), "label": a.label}
+        if readonly and a.changing(opts):
+            raise Denied(f"보기만 하는 요청인데 파일을 고치는 줄입니다({a.label}): {command} — 하지 않았습니다")
         out = self.run(action, path, args=args, opts=opts, charts=charts, revision=revision)
         out["line"] = text
         return out
@@ -544,7 +556,7 @@ class Server:
         except (ProjectBusy, FileBusy) as e:
             return fail(str(e), "busy")
         except (ActionError, eqfile.EquionFileError, FileNotFoundError, ValueError) as e:
-            return fail(str(e.args[0]) if isinstance(e, KeyError) and e.args else str(e), "input")
+            return fail(str(e.args[0]) if isinstance(e, KeyError) and e.args else str(e), "input", **getattr(e, "more", {}))
         except KeyError as e:
             return fail(str(e.args[0]) if e.args else str(e), "input")
         except Exception as e:  # noqa: BLE001 — 프로세스는 살려 두고 무슨 일인지 알린다

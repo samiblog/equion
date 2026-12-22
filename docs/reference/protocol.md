@@ -28,7 +28,7 @@ equion serve --stdio 폴더 [--who lectern]
 - **끝내기**: 표준 입력을 닫거나 `{"op": "bye"}` 를 보내면 종료 코드 0 으로 끝난다.
 - **취소**: 프로세스를 끝낸다. 파일은 임시 파일에 쓴 뒤 바꿔 끼우므로 반쯤 쓴 채 남지 않는다. 다음 요청 때 다시 띄우면 된다.
 
-## 3. 요청 열여섯 가지
+## 3. 요청 열일곱 가지
 
 표 1. 요청과 하는 일
 
@@ -39,17 +39,18 @@ equion serve --stdio 폴더 [--who lectern]
 | outline | path | 파일 개요 — 주기·기간·표본·시리즈·객체(낡음·시나리오)·낡은 결과·최근에 한 일, 판 2 면 객체의 icon 과 머리 한 줄(head) | 아니오 |
 | catalog | 없음 | 동작 목록과 폼 모양 — 동작마다 이름·이름표·묶음·인자·선택지·도움말·예, 분석 목록 | 아니오 |
 | view | path, name, charts | 파일 개요나 시리즈·객체 하나를 Lectern 문서(md)로 | 아니오 |
-| run | path, action, args, opts, values, context, charts, revision | 동작의 결과(md·data·요약), 다시 칠 명령, 고쳤으면 새 개요 | 동작에 따라 |
+| run | path, action, args, opts, values, context, charts, revision | 동작의 결과(md·data·요약), 다시 칠 명령, 고쳤으면 새 개요, 같은 표를 다시 볼 보기 명령(view — 0.13.0) | 동작에 따라 |
 | new | path, example 또는 data, freq, start, end, title | 새 .equion 파일의 결과와 개요 | 새 파일 하나 |
 | check | path | 형식 검사와 낡은 결과 | 아니오 |
 | docs | 없음 | 함께 설치된 사람용 문서 — 문서마다 file · title · group · text(md). group 은 chapter(Lectern 사용설명서의 Equion 장) · guide(따라하기) · manual(사용설명서) (0.10.1, group 은 0.11.1) | 아니오 |
 | screen | name, context | 화면 하나의 블록들 — 시작 화면(start), 객체 화면(object — 0.12.0) (판 2, 0.11.0) | 아니오 |
 | form | action, path, values, changed, context | 동작 하나의 폼 — 칸·값·오류·미리보기·만들 수 있는지·단추 글 (판 2, 0.11.0) | 아니오 |
-| objects | path | 사이드바의 객체 목록 — 묶음마다 이름·종류·아이콘·한 줄 설명·낡음·접어 둘지 (0.12.0) | 아니오 |
+| objects | path | 사이드바의 객체 목록 — 묶음마다 이름·종류·아이콘·한 줄 설명·낡음·접어 둘지 (0.12.0), 지문(digest — 0.13.0) | 아니오 |
 | verbs | path, names | 고른 이름들로 할 수 있는 일 — 오른쪽 메뉴의 항목(이름표·갈래·도움말·명령 줄·누르면 할 명령) (0.12.0) | 아니오 |
-| line | path, text, dry, charts, revision | 빠른 실행 줄 한 줄을 동작 하나로 읽어 run 처럼 한다. dry 면 읽은 명령만, `?` 면 칠 수 있는 꼴, `? 동작` 이면 그 동작의 설명서 (0.12.0) | 동작에 따라 |
+| line | path, text, dry, charts, revision, readonly | 빠른 실행 줄 한 줄을 동작 하나로 읽어 run 처럼 한다. dry 면 읽은 명령만, `?` 면 칠 수 있는 꼴, `? 동작` 이면 그 동작의 설명서 (0.12.0), readonly 면 파일을 고치는 줄은 거절 (0.13.0) | 동작에 따라 |
 | complete | path, text, cursor, history | 명령 줄의 제안 — 지금 치는 낱말에 맞는 이름들, 흐린 글자와 받으면 바꿀 곳, 지금 칠 것의 설명 (0.12.0) | 아니오 |
 | history | path, limit | 이 파일의 한 일로 된 명령 기록 — 명령 · 누가 · 언제 · 결과 한 줄, 새것 먼저 (0.12.0) | 아니오 |
+| values | path, names, start, count | 값 격자 — 시리즈 값을 구간으로, 고칠 수 있는지와 까닭, 지문 (0.13.0) | 아니오 |
 
 - **run 의 동작**은 명령줄의 파일 동작과 같은 등록 하나에서 온다. 그래서 `equion 파일.equion 동작` 으로 칠 수 있는 것만 받고, 응답의 `command` 를 터미널에 그대로 치면 같은 일을 한다.
 - **run 의 values**(판 2): 폼의 값을 그대로 보내면 equion 이 인자로 바꾼다. 꼭 적을 칸이 비면 `input` 으로 어느 칸인지 알린다. path 없이 보내면 프로젝트 동작(지금은 새 파일 `new`)이다.
@@ -67,7 +68,7 @@ equion serve --stdio 폴더 [--who lectern]
 |---|---|
 | blocks | md · form · list · buttons |
 | fields | text · textarea · number · check · select · cards · buttons · project-file · project-folder · period |
-| commands | open · form · run · view · docs · ask · object |
+| commands | open · form · run · view · docs · ask · object · grid |
 | features | suggest · suffix · more · sections · preview · live · notice · objects · multi · verbs · object-screen · quickline |
 | icons | equation · model · note · chart · table · other · series · group · scenario |
 
@@ -120,14 +121,79 @@ equion serve --stdio 폴더 [--who lectern]
 
 이 낱말을 모르는 화면(Lectern 0.136 까지)은 새 요청을 쓰지 않으므로 그대로다. 객체 화면의 단추는 buttons 를 모르면 md 로 간다.
 
+### 4.2 값 격자와 지문 (0.13.0)
+
+시리즈의 값을 표로 읽고 칸 여럿을 한 번에 고친다. 읽기는 요청 `values`, 고치기는 파일 동작 `edit` 이다. 고치기가 요청이 아니라 동작이라 명령 한 줄로 남고, 터미널에서도 같은 일을 하고, 고친 차례의 충돌도 다른 동작과 같게 본다.
+
+읽기. `start` 는 0 부터 세는 줄 번호이고 음수면 끝에서 센다(`-40` 은 끝 40기). `count` 를 빼면 끝까지다. 한 번에 5만 칸 · 200열까지라 돌려준 `count` 와 `columns_total` 을 본다.
+
+```json
+{"id": 7, "op": "values", "args": {"path": "나라.equion", "names": ["g1", "YD", "CP_0"], "start": -2}}
+```
+
+```json
+{"path": "나라.equion", "revision": 8, "freq": "Q", "total": 180, "start": 178, "count": 2, "sample": [20, 159],
+ "periods": ["2024Q3", "2024Q4"],
+ "columns": [
+   {"name": "CP", "kind": "series", "editable": true, "unit": "가상 단위(2015년 Y = 1,000)", "desc": "실질 민간소비 — 연율", "values_digest": "1-00d5e4291a604ded", "values": [857.772, 866.244]},
+   {"name": "dlog(Y)", "kind": "expr", "editable": false, "why": "식으로 계산해 보이는 값입니다 — 고치려면 식에 든 시리즈를 고치세요", "unit": null, "desc": null, "values_digest": "1-287a11eb45590374", "values": [0.009303140519989483, 0.00548714422814367]},
+   {"name": "YD", "kind": "series", "editable": true, "made": "YD = Y - G", "note": "식으로 만든 적이 있는 시리즈입니다(YD = Y - G) — 그 식을 다시 하면 여기서 고친 값은 덮입니다", "unit": null, "desc": null, "values_digest": "1-6cd9b803da339cba", "values": [null, null]},
+   {"name": "CP_0", "kind": "result", "editable": false, "why": "풀이 결과입니다(모델 nara·시나리오 baseline(_0)) — 다시 풀면 바뀝니다. …", "unit": null, "desc": null, "values_digest": "1-7a43cc8adcfb76f4", "values": [null, null]}],
+ "columns_total": 4, "missing": [], "ahead": ["2025Q1", "2025Q2", "…"], "limits": {"edit": 1000, "columns": 200}}
+```
+
+- **values**: 반올림하지 않은 수. 결측은 null, 로그 0 처럼 무한인 값은 글 `"-Infinity"` · `"Infinity"` 다(파일 형식과 같다).
+- **names**: 시리즈 · 그룹 · 식. 그룹은 구성원으로 펴고, 같은 시리즈는 한 번만 싣는다. 비우면 파일의 시리즈 모두(풀이 결과는 빼고). 파일에 없는 이름은 `missing` 에 담고 나머지를 준다(모두 없으면 `input`).
+- **editable · why · made · note**: 풀이 결과와 식은 고칠 수 없고 `why` 가 까닭이다. 식으로 만든 시리즈(genr)는 파일에 값으로만 있으므로 고칠 수 있다. 그 식을 다시 하면 덮인다는 것을 `note` 로 알린다.
+- **sample**: 표본의 처음과 끝 줄 번호. 표본 밖의 칸도 고칠 수 있다 — 표본은 추정과 풀이의 구간일 뿐이다.
+- **ahead**: 파일의 끝까지 읽었을 때 그다음 기간들(10년 치). 격자의 아래에 빈 줄로 보이고, 거기에 적으면 `extend` 와 함께 보낸다.
+
+고치기. 칸은 `{name, period, value}` 이고 값은 수 · null · 친 글 그대로다. 글은 equion 이 읽는다 — 빈 글과 NA 는 결측, 천 단위 쉼표(`1,234.5`)는 뗀다.
+
+```json
+{"id": 8, "op": "run", "args": {"path": "나라.equion", "action": "edit", "revision": 8, "opts": {"extend": false},
+  "args": {"cells": [{"name": "CP", "period": "2019Q3", "value": 750.25}, {"name": "CP", "period": "2019Q4", "value": "1,234.5"}, {"name": "G", "period": "2019Q4", "value": null}]}}}
+```
+
+```json
+{"changed": true, "revision": 9, "command": "edit 'CP=750.25 1234.5@2019Q3' G=NA@2019Q4", "summary": "CP 2칸 · G 1칸 — 2019Q3~2019Q4",
+ "data": {"cells": 3, "given": 3, "series": ["CP", "G"], "created": [], "extended": null, "revision": 9,
+          "changes": [{"name": "CP", "period": "2019Q3", "old": 746.467, "new": 750.25}, "…"],
+          "stale": [{"object": "eq_cp", "kind": "equation", "detail": "eq_cp: 추정한 뒤 식이나 자료가 바뀌었습니다 — 다시 추정하면 맞습니다"}]},
+ "md": "# 값 고치기 — 나라.equion …", "outline": {"…": "…"}}
+```
+
+- **모두 아니면 전무**: 칸 하나라도 틀리면 아무것도 고치지 않고 `input` 으로 알린다. 응답의 `cells` 에 틀린 칸마다 `{"index", "name", "period", "why"}` 가 있다(index 는 보낸 목록의 자리).
+- **extend · new**: 파일 끝 뒤의 기간은 `extend` 를 줄 때만 받는다(한 번에 10년까지, 다른 시리즈의 새 기간은 결측, 표본은 그대로). 없는 시리즈는 `new` 를 줄 때만 만든다. 파일의 처음보다 앞은 받지 않는다.
+- **한도**: 한 번에 1,000칸. 명령 한 줄이 Windows 명령줄에 들어가야 다시 돌릴 수 있기 때문이다.
+- **stale**: 이 고침으로 새로 낡은 결과. 몰래 다시 계산하지 않는다.
+- **값이 그대로면** `changed` 가 거짓이고 고친 차례도 한 일도 그대로다.
+- **conflict 뒤에**: `values` 를 다시 읽어 고친 열의 `values_digest` 가 앞과 같으면 다른 것(메모 · 식)만 바뀐 것이다. 새 `revision` 으로 그대로 다시 보내면 된다. 다르면 사람에게 보인다.
+
+지문은 둘이고 묻는 것이 다르다. 앞의 숫자와 `-` 는 지문을 만드는 법의 판이라, 그것이 다르면 견줄 수 없는 것으로 본다. 나머지 꼴에는 기대지 않는다.
+
+표 4. 지문
+
+| 칸 | 어디에 | 같으면 | 달라지는 때 |
+|---|---|---|---|
+| values_digest | values 의 열 | 값과 기간이 같다 | 값이나 기간이 바뀔 때만 |
+| digest | objects 의 항목 | 그 객체의 보기가 모두 같다 — 다시 볼 필요가 없다 | 값 · 설명 · 식 · 계수 · 가리키는 시리즈와 객체 · 표본 · 낡음 표시 가운데 하나라도 바뀔 때 |
+
+- `digest` 가 다르면 '달라졌을 수 있다' 이다. 다시 보아 견준다. `an corr Y CP` 처럼 여럿을 보는 보기는 그 이름들의 지문을 모두 견준다.
+- '낡음'(`stale` — 결과가 지금 자료보다 옛것)과는 다른 물음이다. 고친 차례(`revision`)로 견주지 않는다 — 다른 객체를 고쳐도 오르고, 값을 되돌리면 지문은 되돌아오지만 차례는 커진다.
+
+같은 표를 다시 보는 길. 고치는 동작의 응답에 `view` 가 있으면 그 보기 명령이 같은 표를 낸다(추정은 `show eq_cp`, 풀이와 전망은 `solution nara --scenario s1`). 문서에 적힌 명령처럼 믿을 수 없는 줄은 `line` 에 `"readonly": true` 를 붙여 한 번에 본다 — 파일을 고치는 줄이면 하지 않고 `denied` 다.
+
+할 일 '값 고치기' 의 `do` 는 명령 낱말 `grid` 를 아는 화면에 `{"grid": ["Y", "CP"]}` 를 준다(그 이름들로 격자를 연다). 모르는 화면에는 폼(`{"form": "edit", …}`)이다.
+
 ## 5. 오류의 종류
 
-표 4. 오류의 kind
+표 5. 오류의 kind
 
 | kind | 뜻 | 화면이 할 일 |
 |---|---|---|
-| input | 입력이 틀렸다 — 없는 이름, 틀린 식, 모르는 인자, 꼭 적을 칸이 빔, 깨진 파일, 읽기 전용 | 글을 보이고 폼을 고치게 한다 |
-| denied | 받지 않는 요청 — 폴더 밖·숨김 경로, 모르는 요청·동작 | 글을 보인다(화면의 잘못이므로 드물다) |
+| input | 입력이 틀렸다 — 없는 이름, 틀린 식, 모르는 인자, 꼭 적을 칸이 빔, 깨진 파일, 읽기 전용. 값 고치기면 틀린 칸의 자리(cells) | 글을 보이고 폼을 고치게 한다 |
+| denied | 받지 않는 요청 — 폴더 밖·숨김 경로, 모르는 요청·동작, readonly 인데 파일을 고치는 줄 | 글을 보인다(화면의 잘못이므로 드물다) |
 | conflict | 본 판이 낡았다 | 파일을 다시 읽고 다시 고르게 한다 |
 | busy | 다른 프로그램이 같은 파일을 고치는 중 | 잠시 뒤 다시 하게 한다 |
 | internal | 예상 못 한 오류 — detail 에 자세한 내용 | 글과 자세한 내용을 보인다. 프로세스는 살아 있다 |
@@ -135,7 +201,7 @@ equion serve --stdio 폴더 [--who lectern]
 ## 6. 지키는 것
 
 - **폴더 안만**: 경로는 글자로 먼저 본 뒤(드라이브 글자·`\\서버` 경로·`..`·숨김 이름은 바로 거절) 실제 경로로 다시 본다. 링크·정션으로 폴더 밖을 가리켜도 거절한다. Windows 의 숨김·시스템 속성이 붙은 경로도 받지 않는다. 폼의 경로 칸과 문맥(context 의 folder)도 같다.
-- **등록된 것만**: 요청은 위 열여섯 가지와 bye 뿐이고, run 과 line 은 등록된 동작만 받는다. 식은 방정식 파서의 허용 목록을 통과해야 계산된다. 빠른 실행 줄은 equion 의 명령만 읽는다 — 다른 프로그램의 명령 문법은 받지 않는다.
+- **등록된 것만**: 요청은 위 열일곱 가지와 bye 뿐이고, run 과 line 은 등록된 동작만 받는다. 식은 방정식 파서의 허용 목록을 통과해야 계산된다. 빠른 실행 줄은 equion 의 명령만 읽는다 — 다른 프로그램의 명령 문법은 받지 않는다.
 - **Python 을 돌리지 않는다**: 스크립트의 Python 단계와 노트의 Python 블록은 건너뛴다(EQUION_NO_PYTHON). 그런 일은 터미널에서 한다.
 - **바깥에 요청하지 않는다**: 인터넷에 닿는 동작이 없다.
 - **함께 쓰기**: 고치는 동작은 파일의 자물쇠 안에서 읽고, 고치고, 한 일을 적고, 쓴다. 터미널의 명령과 한꺼번에 고쳐도 둘 다 남는다.
@@ -151,13 +217,13 @@ equion serve --stdio 폴더 [--who lectern]
 규약 판은 요청·응답의 꼴이 바뀔 때만 올린다. 동작과 분석이 늘어나는 것은 catalog 와 form 으로, 새 흐름은 screen 과 form 의 화면 자료로 전해진다. 그래서 equion 에 새 기능을 더할 때는 위 화면 낱말 안에서 만든다. 낱말이 모자랄 때만 Lectern 에 낱말을 더하고(그 판의 결정 기록에), 옛 화면에는 대체 낱말을 보낸다.
 요청이 하나 늘어날 때(0.10.1 의 docs)는 판을 그대로 두고 hello 의 `ops` 로 알린다. 화면은 `ops` 에 있는 요청만 쓰고, 없으면(옛 equion) 그 기능을 감춘다.
 응답에 칸이 하나 느는 것(0.11.1 의 docs 의 `group`)도 판을 그대로 둔다 — 그 칸을 모르는 화면은 건너뛰고, 칸이 없는 옛 equion 이면 화면이 그 기능을 감춘다.
-0.12.0 의 객체 중심(objects · verbs · line · complete · history, 화면 object)도 같다. 판은 2 그대로이고, 화면은 hello 의 `ops` 에 그 요청이 있고 자기가 그 낱말을 알 때만 쓴다.
+0.12.0 의 객체 중심(objects · verbs · line · complete · history, 화면 object)도 같다. 판은 2 그대로이고, 화면은 hello 의 `ops` 에 그 요청이 있고 자기가 그 낱말을 알 때만 쓴다. 0.13.0 의 values · digest · view · readonly 도 판은 2 그대로다.
 
 ## 8. 등록 파일
 
 `equion lectern install` 은 Lectern 설정 폴더의 `addons\equion.json` 하나를 쓴다. Lectern 은 읽기만 한다.
 
-표 5. 등록 파일의 칸
+표 6. 등록 파일의 칸
 
 | 칸 | 뜻 |
 |---|---|

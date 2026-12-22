@@ -28,7 +28,11 @@ from .output import verbose
 
 
 class ActionError(ValueError):
-    """동작의 입력이 틀렸다(종료 코드 3) — 무엇이 틀렸고 어떻게 고치는지 글에."""
+    """동작의 입력이 틀렸다(종료 코드 3) — 무엇이 틀렸고 어떻게 고치는지 글에. more 는 화면이 쓸 자료(틀린 칸의 자리 …)."""
+
+    def __init__(self, message: str = "", **more):
+        super().__init__(message)
+        self.more = more
 
 
 @dataclass
@@ -85,6 +89,8 @@ class Result:
     data: dict = field(default_factory=dict)
     summary: str = ""
     changed: bool = False
+    command: Optional[str] = None     # 한 일에 남긴 명령(run_action 이 채운다)
+    view: Optional[str] = None        # 고친 결과의 표를 다시 볼 보기 명령(같은 표가 나오는 것이 있을 때만 — D77)
 
 
 @dataclass
@@ -162,8 +168,11 @@ def command_text(name: str, args: dict, opts: dict) -> str:
     return shlex.join(words)
 
 
-def run_action(path: str, name: str, args: dict = None, opts: dict = None, who: str = None, charts: bool = True) -> Result:
+def run_action(path: str, name: str, args: dict = None, opts: dict = None, who: str = None, charts: bool = True,
+               revision: int = None) -> Result:
     """`.equion` 파일에 동작 하나 — 고치는 동작은 자물쇠 안에서 읽기 → 고치기 → 한 일 기록 → 쓰기.
+
+    revision(본 파일의 고친 차례)을 주면 자물쇠 안에서 견줘, 그사이 바뀌었으면 아무것도 하지 않고 ConflictError.
 
     오류: ActionError·ValueError(입력 — 종료 코드 3) · FileNotFoundError · EquionFileError(형식)."""
     from ..work.store import detect_who
@@ -178,11 +187,18 @@ def run_action(path: str, name: str, args: dict = None, opts: dict = None, who: 
     verbose(0)
     try:
         if not a.changing(opts):
-            return a.run(eqfile.read(path), ctx, **args, **opts)
+            res = a.run(eqfile.read(path), ctx, **args, **opts)
+            res.command = ctx.command
+            return res
         eqfile.check_writable(path)                   # 계산하기 전에 — 읽기 전용이면 바로 알린다
         with eqfile.locked(path):
             wf = eqfile.read(path)
+            now = wf._source["revision"]
+            if revision is not None and int(revision) != now:
+                raise eqfile.ConflictError(f"{os.path.basename(path)}이(가) 그사이 바뀌었습니다(본 판 {revision} → 지금 {now}) — "
+                                           "다시 읽은 뒤 고르세요. 아무것도 바꾸지 않았습니다")
             res = a.run(wf, ctx, **args, **opts)
+            res.command = ctx.command                 # 동작이 줄여 적었을 수 있다(edit)
             if res.changed:
                 wf._log.append({"at": eqfile.now_iso(), "who": who, "cmd": ctx.command, "summary": res.summary})
                 eqfile.write(wf, path)
@@ -821,6 +837,7 @@ def _est(wf, ctx, name, spec, method=None, cov=None, lags=None, weights=None):
     res.summary = f"{(st.get('method') or obj.eq.method).upper()} {obj.eq.dependent_var} — n={st.get('n_obs')}" + (
         f", R²={r2:.4f}" if isinstance(r2, float) and np.isfinite(r2) else "")
     res.changed = True
+    res.view = command_text("show", {"target": obj.name}, {})
     return res
 
 
@@ -855,6 +872,7 @@ def _model(wf, ctx, name, add=(), identity=(), drop=()):
     res = _show_model(wf, m, f"{name} — {os.path.basename(ctx.path)}", _Tables())
     res.summary = f"추정식 {len(m._eq_names)} · 항등식 {len(m._identities)}"
     res.changed = True
+    res.view = command_text("show", {"target": m.name}, {})
     return res
 
 
@@ -935,6 +953,7 @@ def _scenario(wf, ctx, model, name, shock=(), exclude=(), override=(), addfactor
     res.summary = f"{m.name}·{sc.name}({sc.alias}) — 충격 {len(c.shocks)} · 고정 {len(c.excludes)}" + "".join(f" · {x}" for x in more)
     res.data.update({"scenario": sc.name, "alias": sc.alias})
     res.changed = True
+    res.view = command_text("show", {"target": m.name}, {})
     return res
 
 
@@ -977,28 +996,37 @@ def _path_arg(wf, text: str, what: str):
 
 
 def _solve_md(wf, m, r, fname: str, kind: str) -> Result:
-    T = _Tables()
+    """풀이·전망의 결과 — 표는 `solution`(풀이 결과 보기)과 같은 함수가 만든다."""
     c = r.counts()
-    vals = r.values
-    alias = r.alias
+    rec = m._solved.get(str(r.scenario).lower())
+    if rec is not None and kind == "전망":
+        rec["action"] = "forecast"                           # 다시 볼 때도 '전망' 으로
+    res = _solution_doc(wf, m, fname, kind, r.scenario, r.alias, r.start, r.end, c, r.values)
+    res.summary = (f"{r.scenario}({r.alias}) {r.start}~{r.end}: 정상 {c['ok']}"
+                   + (f" · 실패 {c['failed']}" if c["failed"] else "") + (f" · 대체 {c['fallback']}" if c["fallback"] else ""))
+    res.changed = True
+    res.view = command_text("solution", {"model": m.name}, {"scenario": None if str(r.scenario).lower() == "baseline" else r.scenario})
+    return res
+
+
+def _solution_doc(wf, m, fname: str, kind: str, scenario: str, alias: str, start: str, end: str, c: Optional[dict], vals: pd.DataFrame,
+                  note: str = "") -> Result:
+    T = _Tables()
     endo = [v for v in vals.columns]
     last = vals.tail(4)
     df = pd.DataFrame({"기간": [wf._label(t) for t in last.index], **{f"{v}{alias}": last[v].to_numpy() for v in endo[:8]}})
-    lead = (f"{m.name} · 시나리오 {r.scenario}({alias}) · {r.start}~{r.end}: 정상 {c['ok']} · 일부 식 제외 {c['partial']} · "
-            f"실패 대체 {c['fallback']} · 실패 {c['failed']}. 결과는 시리즈 {', '.join(v + alias for v in endo[:6])}"
-            + (" …" if len(endo) > 6 else "") + "에 있습니다.")
+    state = (f": 정상 {c['ok']} · 일부 식 제외 {c['partial']} · 실패 대체 {c['fallback']} · 실패 {c['failed']}" if c else "")
+    lead = (f"{m.name} · 시나리오 {scenario}({alias}) · {start}~{end}{state}. 결과는 시리즈 {', '.join(v + alias for v in endo[:6])}"
+            + (" …" if len(endo) > 6 else "") + "에 있습니다." + note)
     secs = [("끝 4기", T.table(f"풀이 결과(끝 4기{', 앞 8개 변수' if len(endo) > 8 else ''})", df))]
     ids = [s.split("=", 1)[0].strip() for s in m._identities]
     main = next((v for v in ids if v in endo), endo[0] if endo else None)
     if main is not None and wf._col(main) is not None:
         frame = pd.DataFrame({main: wf.data[wf._col(main)].reindex(vals.index), f"{main}{alias}": vals[main]})
         secs.append(("흐름", T.chart(f"{main} 실측과 {kind}", _line_spec(frame, wf))))
-    data = {"model": m.name, "scenario": r.scenario, "alias": alias, "start": r.start, "end": r.end, "counts": c,
+    data = {"model": m.name, "scenario": scenario, "alias": alias, "start": start, "end": end, "counts": c,
             "series": [v + alias for v in endo]}
-    return Result(kind, _doc(f"{m.name} {kind} — {fname}", lead, secs), data=data,
-                  summary=f"{r.scenario}({alias}) {r.start}~{r.end}: 정상 {c['ok']}"
-                          + (f" · 실패 {c['failed']}" if c["failed"] else "") + (f" · 대체 {c['fallback']}" if c["fallback"] else ""),
-                  changed=True)
+    return Result(kind, _doc(f"{m.name} {kind} — {fname}", lead, secs), data=data)
 
 
 def _model_obj(wf, name):
@@ -1023,6 +1051,36 @@ def _solve(wf, ctx, model, scenario=None, start=None, end=None, mode="dynamic"):
     _span(wf, start, end)
     r = m.solve(start, end, mode=mode, scenario=sc)
     return _solve_md(wf, m, r, os.path.basename(ctx.path), "풀이")
+
+
+@action(FileAction("solution", "풀이 결과", "모형", False,
+                   args=[Arg("model", "모형 이름", kind="model", metavar="모형")],
+                   options=[Opt("scenario", help="시나리오(기본: baseline)", metavar="이름")],
+                   help="이미 푼 결과를 다시 본다 — solve·forecast 가 낸 것과 같은 표·흐름(다시 풀지 않는다)",
+                   example="equion toy.equion solution m --scenario high_g"))
+def _solution(wf, ctx, model, scenario=None):
+    m = _model_obj(wf, model)
+    sc = str(scenario or "baseline")
+    rec = m._solved.get(sc.lower())
+    if rec is None:
+        done = ", ".join(r["scenario"] for r in m._solved.values())
+        raise ActionError(f"{m.name}·{sc}은(는) 아직 풀지 않았습니다 — solve {m.name}" + (f" --scenario {sc}" if sc.lower() != "baseline" else "")
+                          + (f" (푼 것: {done})" if done else ""))
+    alias, o = rec.get("alias") or "", rec.get("options") or {}
+    own = f"모델 {m.name}·시나리오 {rec['scenario']}({alias})"
+    endo = rec.get("series") or [str(c)[:len(str(c)) - len(alias)] for c in wf.data.columns if wf._results.get(str(c).lower()) == own]
+    cols = {v: wf._col(f"{v}{alias}") for v in endo}
+    gone = [f"{v}{alias}" for v, c in cols.items() if c is None]
+    if gone or not cols:
+        raise ActionError(f"{m.name}·{rec['scenario']}의 결과 시리즈가 지워졌습니다{': ' + ', '.join(gone[:6]) if gone else ''} — 다시 푸세요")
+    s0, e0 = _span(wf, o.get("start"), o.get("end"))
+    vals = pd.DataFrame({v: wf.data[c].iloc[s0:e0 + 1] for v, c in cols.items()})
+    old = any(x["object"] == m.name and str(x.get("scenario") or "").lower() == sc.lower() for x in eqfile.stale(wf))
+    note = " **낡음**: 푼 뒤 식·계수·시나리오·자료가 바뀌었습니다(다시 풀면 맞습니다)." if old else ""
+    res = _solution_doc(wf, m, os.path.basename(ctx.path), "전망" if rec.get("action") == "forecast" else "풀이", rec["scenario"], alias,
+                        o.get("start"), o.get("end"), rec.get("counts"), vals, note)
+    res.data["stale"] = old
+    return res
 
 
 @action(FileAction("forecast", "전망", "모형", True,
@@ -1224,7 +1282,7 @@ def _an(wf, ctx, analysis, target, smpl=None, keep=None, options=None):
             opts[k] = v
     tgt = " ".join(str(t) for t in _expand_groups(wf, target))
     p = _FileProject(wf, ctx.path)
-    old = wf._smpl
+    old, had = wf._smpl, set(wf._objects)
     try:
         if smpl:
             if not a.smpl:
@@ -1239,6 +1297,8 @@ def _an(wf, ctx, analysis, target, smpl=None, keep=None, options=None):
             raise ActionError(f"{a.label}({tgt}): {ex.args[0] if isinstance(ex, KeyError) and ex.args else ex}") from None
     finally:
         wf._smpl = old
+        for k in set(wf._objects) - had:           # 계산에 쓴 임시 객체(an_var 와 그 식들) — --keep 때 파일에 남지 않게
+            del wf._objects[k]
     T = _Tables()
     fname = os.path.basename(ctx.path)
     lead = " · ".join(x for x in (f"대상 {out.target}", f"표본 {out.sample[0]}~{out.sample[1]}" if out.sample else None) if x) + "."
@@ -1316,6 +1376,51 @@ def view_action(wf, path: str, name: str, args: dict = None, opts: dict = None, 
         return a.run(wf, ctx, **args, **opts)
     finally:
         verbose(old)
+
+
+@action(FileAction("edit", "값 고치기", "자료", True,
+                   args=[Arg("cells", "고칠 칸(여럿) — 이름=값@기간 · 이어지는 기간은 '이름=값 값 값@처음' · 같은 값은 이름=값@처음:끝 · 결측은 NA",
+                             nargs="+", kind="cells", metavar="칸")],
+                   options=[Opt("extend", "bool", False, help="파일 끝 뒤의 기간이면 기간을 거기까지 늘린다"),
+                            Opt("new", "bool", False, help="없는 시리즈는 새로 만든다")],
+                   help="시리즈의 값을 손으로 고친다 — 칸 여럿을 한 번에(하나라도 틀리면 아무것도 고치지 않는다), 풀이 결과는 못 고친다",
+                   example='equion toy.equion edit CN=812.3@2019Q4 "Y=1900 1912.5@2019Q3"'))
+def _edit(wf, ctx, cells, extend=False, new=False):
+    from . import cells as C
+    fname = os.path.basename(ctx.path)
+    before = {x["detail"] for x in eqfile.stale(wf)}
+    r = C.edit_cells(wf, cells, new=bool(new), extend=bool(extend))
+    ctx.command = command_text("edit", {"cells": r["text"]}, {"extend": bool(r["extended"]), "new": bool(r["created"])})
+    ch = r["changes"]
+    fresh = [x for x in eqfile.stale(wf) if x["detail"] not in before]
+    data = {"cells": len(ch), "given": r["given"], "series": r["series"], "created": r["created"], "extended": r["extended"],
+            "changes": ch, "stale": fresh, "revision": (wf._source or {}).get("revision")}
+    if not ch and not r["created"] and not r["extended"]:
+        return Result("값 고치기", _doc(f"값 고치기 — {fname}", f"{r['given']}칸이 이미 그 값이라 파일을 고치지 않았습니다."), data=data)
+    count = {n: sum(1 for c in ch if c["name"] == n) for n in r["series"]}
+    what = " · ".join(f"{n} {k}칸" for n, k in list(count.items())[:8]) + (f" 외 {len(count) - 8}개 시리즈" if len(count) > 8 else "")
+    when = f"{r['first']}~{r['last']}" if r["first"] != r["last"] else r["first"]
+    lead = f"{len(ch)}칸을 고쳤습니다 — {what}({when})." if ch else "값은 그대로입니다."
+    if r["created"]:
+        lead += f" 새 시리즈: {', '.join(r['created'])}."
+    if r["extended"]:
+        lead += f" 파일의 기간을 {r['extended'][1]}까지 늘렸습니다(다른 시리즈의 새 기간은 결측)."
+        s1 = wf.smpl()[1]
+        if s1 != r["extended"][1]:
+            lead += f" 표본은 그대로 {s1}까지입니다."
+    T = _Tables()
+    rows = pd.DataFrame([{"시리즈": c["name"], "기간": c["period"], "앞 값": c["old"], "새 값": c["new"]} for c in ch[:20]])
+    secs = [("고친 칸", T.table("고친 칸" + (f"(앞 20개 / {len(ch)}개)" if len(ch) > 20 else ""), rows))] if ch else []
+    if fresh:
+        secs.append(("이제 낡은 결과", "\n".join(f"- {x['detail']}" for x in fresh)))
+    if len(ch) == 1:
+        c = ch[0]
+        summary = f"{c['name']} {c['period']}: " + " → ".join("NA" if v is None else C.value_text(v) for v in (c["old"], c["new"]))
+    else:
+        summary = f"{what} — {when}" if ch else "값은 그대로"
+    if r["extended"]:
+        summary += f" · 기간을 {r['extended'][1]}까지 늘림"
+    return Result("값 고치기", _doc(f"값 고치기 — {fname}", lead, secs), data=data, summary=summary, changed=True)
 
 
 @action(FileAction("group", "그룹 만들기", "자료", True,

@@ -67,11 +67,13 @@
 | `model` | 모형을 만들거나 고친다 — 추정한 식을 더하고 항등식을 붙인다 | 고친다 | `equion toy.equion model m --add eq_cn --add eq_i --identity "Y = CN + I + G"` |
 | `scenario` | 시나리오를 만들거나 고친다 — 충격·고정·외생 경로·조정항·목표 맞추기 | 고친다 | `equion toy.equion scenario m high_g --shock G=+10%@2015Q1:2019Q4` |
 | `solve` | 모형을 풀어 결과를 별칭 시리즈(Y_0 …)로 둔다 — 과거 재현·시나리오 | 고친다 | `equion toy.equion solve m --start 2010Q1 --end 2019Q4` |
+| `solution` | 이미 푼 결과를 다시 본다 — solve·forecast 가 낸 것과 같은 표·흐름(다시 풀지 않는다) | 보기 | `equion toy.equion solution m --scenario high_g` |
 | `forecast` | 필요하면 기간을 늘리고 외생 경로를 채운 뒤 푼다 | 고친다 | `equion toy.equion forecast m 2020Q1 2021Q4 --exog-fill last` |
 | `memo` | 메모(Markdown 글)를 쓴다 — 분석의 설명·판단·할 일 | 고친다 | `equion toy.equion memo note "소비함수는 2SLS로"` |
 | `graph` | 그래프 객체(선) — show로 본다 | 고친다 | `equion toy.equion graph g_y Y Y_0 --title 국민소득` |
 | `title` | 파일의 제목·메모 | 고친다 | `equion toy.equion title "소비함수 점검" --note "2026년 1분기 자료"` |
 | `an` | 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 … — 파일에서 도는 분석: `summary` · `unitroot` · `coint` · `diag` · `stability` · `multipliers` · `ecm` · `var` · `vecm` · `stats` · `hist` · `acf` · `corr` · `xcorr` · `granger` · `fevd` · `convert` · `stochastic` | 보기(--keep이면 고친다) | `equion toy.equion an unitroot CN Y --trend ct` |
+| `edit` | 시리즈의 값을 손으로 고친다 — 칸 여럿을 한 번에(하나라도 틀리면 아무것도 고치지 않는다), 풀이 결과는 못 고친다 | 고친다 | `equion toy.equion edit CN=812.3@2019Q4 "Y=1900 1912.5@2019Q3"` |
 | `group` | 시리즈·식 여럿에 이름을 붙인다 — 상관·Granger·VAR·함께 보기의 대상으로 다시 쓴다(같은 이름이면 바꾼다) | 고친다 | `equion toy.equion group g_dem CN I G` |
 | `seas` | 계절 성분을 떼어 조정 계열(이름_SA)과 계절 성분(이름_SF)을 만든다 — 표본 안의 관측 구간 | 고친다 | `equion 월.equion seas IP --model multiplicative` |
 | `disagg` | 연간 자료를 분기·월로(분기를 월로) 나눠 이 파일에 둔다 — 낮은 주기 값을 정확히 지키면서 지표를 따라 | 고친다 | `equion 나라.equion disagg 연.equion Y --name Y_AQ --indicator Y` |

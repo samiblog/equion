@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 VOCAB: Dict[str, Tuple[str, ...]] = {
     "blocks": ("md", "form", "list", "buttons"),
     "fields": ("text", "textarea", "number", "check", "select", "cards", "buttons", "project-file", "project-folder", "period"),
-    "commands": ("open", "form", "run", "view", "docs", "ask", "object"),
+    "commands": ("open", "form", "run", "view", "docs", "ask", "object", "grid"),      # grid: 0.13.0 — 값 격자(D77)
     "features": ("suggest", "suffix", "more", "sections", "preview", "live", "notice",
                  "objects", "multi", "verbs", "object-screen", "quickline"),      # 0.12.0 — 객체 중심(D76)
     "icons": ("equation", "model", "note", "chart", "table", "other", "series", "group", "scenario"),

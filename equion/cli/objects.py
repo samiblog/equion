@@ -128,6 +128,25 @@ def _seasonal(wf, ns) -> bool:
     return wf.freq in ("Q", "M")
 
 
+def _solved(wf, model: str, scenario: str) -> bool:
+    return str(scenario).lower() in (getattr(wf._objects.get(str(model).lower()), "_solved", None) or {})
+
+
+def _plain_series(wf, ns) -> List[str]:
+    """고른 것 가운데 손으로 고칠 수 있는 시리즈(그룹은 구성원으로 — 식·풀이 결과는 뺀다)."""
+    cols = [wf._col(n) for n in _members(wf, ns)]
+    return [str(c) for c in dict.fromkeys(cols) if c is not None and str(c).lower() not in wf._results]
+
+
+def _last_cell(wf, name: str) -> str:
+    """'이름=마지막 값@그 기간' — 값 고치기 폼의 처음 값(꼴을 보이며 그 자리에서 고친다)."""
+    from ..workfile.cells import value_text
+    s = wf.data[wf._col(name)].dropna()
+    if len(s):
+        return f"{name}={value_text(float(s.iloc[-1]))}@{wf._label(s.index[-1])}"
+    return f"{name}=NA@{wf._label(wf.index[-1])}" if len(wf.index) else f"{name}="
+
+
 def _scen(ns):
     m, _, s = ns[0].partition(":")
     return m, s
@@ -162,6 +181,8 @@ VERBS: Tuple[Verb, ...] = (
          lambda wf, ns: {"a:expr": f"{_unique(wf, ns[0] + '_D')} = d({ns[0]})"}, form=True),
     Verb("series.growth", "증가율(%)로 새 시리즈", "할 일", ("series",), "one", "genr",
          lambda wf, ns: {"a:expr": f"{_unique(wf, ns[0] + '_G')} = @pc({ns[0]})"}, form=True),
+    Verb("series.edit", "값 고치기", "할 일", ("series",), "one", "edit", lambda wf, ns: {"a:cells": _last_cell(wf, ns[0])}, form=True,
+         tip="칸 여럿을 한 번에 — 이름=값@기간"),
     Verb("series.seas", "계절조정", "할 일", ("series",), "one", "seas", lambda wf, ns: {"a:series": ns[0]}, form=True, when=_seasonal),
     Verb("series.est", "식 추정(이것을 목표로)", "할 일", ("series",), "one", "est",
          lambda wf, ns: {"a:name": _unique(wf, "eq_" + _ident(ns[0]).lower()), "a:spec": f"{ns[0]} c "}, form=True),
@@ -185,6 +206,9 @@ VERBS: Tuple[Verb, ...] = (
     Verb("many.fcsteval", "예측 평가(첫째가 실측)", "보기", MANY, "many", "fcsteval",
          lambda wf, ns: {"a:actual": _members(wf, ns)[0], "a:forecasts": _members(wf, ns)[1:]}, form=True,
          tip="RMSE·MAE·Theil U — 둘이면 Diebold-Mariano"),
+    Verb("many.edit", "값 고치기", "할 일", ("series", "group"), "many", "edit",
+         lambda wf, ns: {"a:cells": " ".join(_last_cell(wf, n) for n in _plain_series(wf, ns)[:3])}, form=True,
+         tip="칸 여럿을 한 번에 — 이름=값@기간", when=lambda wf, ns: bool(_plain_series(wf, ns))),
     Verb("many.group", "그룹으로 저장", "할 일", MANY, "many", "group",
          lambda wf, ns: {"a:name": _unique(wf, "grp1"), "a:members": _members(wf, ns)}, form=True, when=_not_single_group),
     Verb("many.var", "VAR", "할 일", MANY, "many", "an", _an("var"), form=True),
@@ -224,6 +248,8 @@ VERBS: Tuple[Verb, ...] = (
 
     # 모형 하나
     Verb("model.show", "구조", "보기", ("model",), "one", "show", lambda wf, ns: {"a:target": ns[0]}, default=True, tip="식·시나리오·푼 것"),
+    Verb("model.solution", "풀이 결과", "보기", ("model",), "one", "solution", lambda wf, ns: {"a:model": ns[0]},
+         tip="이미 푼 결과를 다시 본다", when=lambda wf, ns: _solved(wf, ns[0], "baseline")),
     Verb("model.stability", "동태 안정성", "보기", ("model",), "one", "an", _an("stability")),
     Verb("model.multipliers", "충격 승수", "보기", ("model",), "one", "an", _an("multipliers"), form=True),
     Verb("model.stochastic", "확률적 모의", "보기", ("model",), "one", "an", _an("stochastic"), form=True),
@@ -235,6 +261,9 @@ VERBS: Tuple[Verb, ...] = (
 
     # 시나리오 하나('모형:시나리오')
     Verb("scen.show", "모형 보기", "보기", ("scenario",), "one", "show", lambda wf, ns: {"a:target": _scen(ns)[0]}, default=True),
+    Verb("scen.solution", "풀이 결과", "보기", ("scenario",), "one", "solution",
+         lambda wf, ns: {"a:model": _scen(ns)[0], "o:scenario": _scen(ns)[1]}, tip="이미 푼 결과를 다시 본다",
+         when=lambda wf, ns: _solved(wf, *_scen(ns))),
     Verb("scen.solve", "이 시나리오로 풀기", "할 일", ("scenario",), "one", "solve",
          lambda wf, ns: {"a:model": _scen(ns)[0], "o:scenario": _scen(ns)[1]}, form=True),
     Verb("scen.edit", "고치기", "할 일", ("scenario",), "one", "scenario",
@@ -298,10 +327,13 @@ def verbs_for(wf, path: str, names: Sequence[str], ui=None) -> dict:
         except A.ActionError:
             command = None                       # 폼에서 더 적어야 한다
         changes = a.changing(_opts_only(values))
-        items.append({"id": v.id, "label": v.label, "group": v.group, "action": v.action, "form": v.form, "default": v.default,
+        do, form = {("form" if v.form else "run"): v.action, "values": values}, v.form
+        if v.action == "edit" and ui is not None and ui.has("commands", "grid"):      # 값 격자를 아는 화면(D77)에는 폼 대신 격자
+            do, form = {"grid": _plain_series(wf, names)}, False
+        items.append({"id": v.id, "label": v.label, "group": v.group, "action": v.action, "form": form, "default": v.default,
                       "changes": changes, "command": command,
                       "tip": " — ".join(x for x in (v.tip or (_analysis_help(values) if v.action == "an" else a.help), command) if x),
-                      "do": {("form" if v.form else "run"): v.action, "values": values}})
+                      "do": do})
     message = None
     if names and not items:
         message = ("고른 것이 섞여 있습니다 — 같은 종류끼리 고르세요(시리즈와 그룹은 함께 됩니다)" if len(set(kinds)) > 1
@@ -348,10 +380,12 @@ def object_list(wf, path: str, ui=None) -> dict:
     시리즈가 많으면(FOLD_SERIES) 그 묶음을 접어 둔다 — 화면은 위의 찾기 칸으로 거른다. 시나리오는 '모형:시나리오' 이름으로."""
     from ..workfile import actions as A
     from ..workfile import eqfile
+    from ..workfile.cells import digests
     from ..workfile.objects import ModelObject
     from . import ui as U
     ui = ui or U.UI()
     stale = eqfile.stale(wf)
+    prints = digests(wf, stale)                  # 0.13.0(D77) — 같으면 그 객체의 보기도 같다
     bad = {x["object"] for x in stale}
     bad_sc = {(x["object"], str(x.get("scenario") or "").lower()) for x in stale if x.get("scenario")}
     groups: Dict[str, List[dict]] = {k: [] for k, _ in SECTIONS}
@@ -359,11 +393,11 @@ def object_list(wf, path: str, ui=None) -> dict:
         k = "result" if r["result"] else "series"
         info = " · ".join(x for x in (r["desc"], f"단위 {r['unit']}" if r["unit"] else None,
                                       f"{r['first']}~{r['last']}" if r["first"] else "값 없음") if x)
-        groups[k].append({"name": r["name"], "kind": k, "icon": U.icon(k, ui), "info": info})
+        groups[k].append({"name": r["name"], "kind": k, "icon": U.icon(k, ui), "info": info, "digest": prints.get(r["name"])})
     for o in wf._objects.values():
         k = o.kind if o.kind in groups else "table"
         groups[k].append({"name": o.name, "kind": o.kind, "icon": U.icon(o.kind, ui), "info": A._object_info(o),
-                          "stale": o.name in bad})
+                          "stale": o.name in bad, "digest": prints.get(o.name)})
         if isinstance(o, ModelObject):
             for sc in o._scenarios.values():
                 if sc.name.lower() == "baseline":
@@ -373,7 +407,7 @@ def object_list(wf, path: str, ui=None) -> dict:
                                                               ("외생 경로", len(c.exo_overrides)), ("조정항", len(c.add_factors))) if n)
                 groups["scenario"].append({"name": f"{o.name}:{sc.name}", "label": f"{o.name} · {sc.name}", "kind": "scenario",
                                            "icon": U.icon("scenario", ui), "info": f"별칭 {sc.alias}" + (f" · {info}" if info else ""),
-                                           "stale": (o.name, sc.name.lower()) in bad_sc})
+                                           "stale": (o.name, sc.name.lower()) in bad_sc, "digest": prints.get(f"{o.name}:{sc.name}")})
     sections = [{"kind": k, "label": lab, "count": len(groups[k]),
                  "folded": k == "result" or (k == "series" and len(groups[k]) > FOLD_SERIES), "items": groups[k]}
                 for k, lab in SECTIONS if groups[k]]

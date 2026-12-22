@@ -18,6 +18,7 @@ test_filecmds.py — 파일 중심 명령줄(D68 F2): `equion 파일.equion 동�
   K. snapshot: 프로젝트 폴더의 지금 상태를 파일 하나로 — 파일만으로 다시 풀린다
   L. 0.12.0 동작(D76): 그룹 · 계절조정 · 낮은 주기 나누기 · Wald·누락·불필요 변수 · 식 보기(잔차·재귀·시차) · 시스템(SUR·3SLS) ·
      예측 평가 · 시나리오의 외생 경로·조정항·목표 맞추기 · 할 수 있는 일(verbs) · 빠른 실행 줄 문법
+  M. 값 고치기(D77): 명령줄의 칸 꼴 · 다시 돌리면 같은 파일 · 월·연 자료의 기간 · 풀이 결과 다시 보기(solution)
 """
 
 import contextlib
@@ -550,6 +551,72 @@ def _new_actions(tmp):
         except A.ActionError:
             pass
     check("L16 틀린 줄은 ActionError(까닭과 꼴)", not errs, f"{errs}")
+    _edit_cells(tmp)
+
+
+def _edit_cells(tmp):
+    print("\n== M. 값 고치기 · 풀이 결과 다시 보기 (D77) ==")
+    sub = os.path.join(tmp, "칸")
+    os.makedirs(sub)
+    q, m, a = (os.path.join(sub, x) for x in ("분기.equion", "월.equion", "연.equion"))
+    for path, ex in ((q, "macro_q"), (m, "macro_m"), (a, "macro_a")):
+        run(["new", path, "--example", ex])
+    qs, ms, as_ = (list(eqfile.read(p).data.columns) for p in (q, m, a))
+
+    def val(path, name, period):
+        wf = eqfile.read(path)
+        return wf.elem(name, period)
+
+    c, o, e = run([q, "edit", "CP=812.3@2019Q4", "CP=1 2 NA@2018Q1", "G=0@2017Q1:2017Q4", "I=5@2016"])
+    check("M1 edit — 한 칸 · 이어지는 칸 · 같은 값의 구간 · 해만 적으면 그 해 전체",
+          c == 0 and val(q, "CP", "2019Q4") == 812.3 and val(q, "CP", "2018Q2") == 2 and val(q, "CP", "2018Q3") != val(q, "CP", "2018Q3")
+          and [val(q, "G", f"2017Q{k}") for k in (1, 2, 3, 4)] == [0] * 4 and [val(q, "I", f"2016Q{k}") for k in (1, 4)] == [5, 5], e[:300])
+    check("M2 한 일 한 줄 — 가장 짧은 꼴", doc(q)["log"][-1]["cmd"] == "edit 'CP=1 2 NA@2018Q1' CP=812.3@2019Q4 G=0@2017Q1:2017Q4 I=5@2016Q1:2016Q4",
+          doc(q)["log"][-1]["cmd"])
+    run([m, "edit", f"{ms[0]}=1.5 2.5@2019M12"])
+    run([a, "edit", f"{as_[0]}=7@2010:2012"])
+    check("M3 월·연 자료의 기간 — 해를 넘어가는 이어 쓰기 · 연도 구간",
+          val(m, ms[0], "2019M12") == 1.5 and val(m, ms[0], "2020M1") == 2.5 and [val(a, as_[0], str(y)) for y in (2010, 2011, 2012)] == [7, 7, 7])
+    c, o, e = run([a, "edit", f"{as_[0]}=7@2010Q1"])
+    c2, o2, e2 = run([q, "edit", "CP=1@2019Q1", "NOPE=1@2019Q1", "--json"])
+    check("M4 다른 주기의 기간 · 없는 시리즈 — 종료 코드 3, 까닭", c == 3 and "시점" in e and c2 == 3 and "--new" in (o2 + e2), f"{e[:200]} {o2[:200]} {e2[:200]}")
+    run([q, "smpl", "1985Q1", "2019Q4"])
+    run([q, "edit", "TAX=0.1 0.12@2019Q3", "--new"])
+    last = eqfile.read(q)._label(eqfile.read(q).index[-1])
+    run([q, "edit", "CP=900 905.5@2025Q1", "--extend"])
+    x = 0.1 + 0.2
+    run([q, "edit", f"Y={x!r}@2019Q4", "Y=-1.5e-7@2019Q3"])
+    run([q, "est", "eq_i", "dlog(I) c dlog(Y)"])
+    again = os.path.join(sub, "다시")
+    os.makedirs(again)
+    lines = json.loads(run([q, "log", "--script", "--json"])[1])["script"]
+    codes = [run(shlex.split(ln)[1:], where=again)[0] for ln in lines]
+    w1, w2 = eqfile.read(q), eqfile.read(os.path.join(again, "분기.equion"))
+    check(f"M5 log --script 로 다시 돌리면 값까지 같은 파일({last} 뒤로 늘린 기간 · 새 시리즈 · 작은 수까지)",
+          set(codes) == {0} and list(w1.data.columns) == list(w2.data.columns) and len(w1.index) == len(w2.index)
+          and np.array_equal(w1.data.to_numpy(dtype=float), w2.data.to_numpy(dtype=float), equal_nan=True) and w1.elem("Y", "2019Q4") == x, f"{codes}")
+    rev = doc(q)["revision"]
+    c, o, e = run([q, "edit", "TAX=0.1@2019Q3"])
+    check("M6 값이 그대로면 파일도 그대로(고친 차례·한 일)", c == 0 and doc(q)["revision"] == rev and "고치지 않았습니다" in o, o[:200])
+    for t in (["est", "eq_cp", "dlog(CP) c dlog(Y)", "--method", "ls"], ["model", "m1", "--add", "eq_cp", "--identity", "Y = CP + I + G + X - M + SD"]):
+        run([q, *t])
+    c0, o0, e0 = run([q, "solution", "m1"])
+    c, o, e = run([q, "solve", "m1", "--start", "2010Q1", "--end", "2015Q4"])
+    c2, o2, e2 = run([q, "solution", "m1"])
+    check("M7 solution — 풀기 전에는 까닭, 푼 뒤에는 solve 와 같은 글", c0 == 3 and "아직 풀지 않았습니다" in e0 and c == c2 == 0 and o == o2, f"{e0} {e} {e2}")
+    d = doc(q)
+    for ob in d["objects"]:                                    # 0.12.0 이 쓴 기록에는 counts · series 가 없다
+        for r in ob.get("solved") or []:
+            r.pop("counts", None)
+            r.pop("series", None)
+    with open(q, "w", encoding="utf-8", newline="\n") as f:
+        f.write(eqfile.dumps(d))
+    c3, o3, e3 = run([q, "solution", "m1"])
+    check("M8 옛 판(0.12.0)이 쓴 풀이 기록도 본다 — 표는 같고 상태 수만 없다", c3 == 0 and o3.split("## 끝 4기")[1] == o.split("## 끝 4기")[1] and "정상" not in o3, e3[:300])
+    run([q, "solve", "m1", "--start", "2010Q1", "--end", "2015Q4"])
+    run([q, "delete", "CP_0"])
+    c4, o4, e4 = run([q, "solution", "m1"])
+    check("M9 결과 시리즈를 지웠으면 까닭", c4 == 3 and "다시 푸세요" in e4, e4[:200])
 
 
 def test_suite():

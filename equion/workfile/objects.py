@@ -1586,7 +1586,9 @@ class ModelObject:
         options = {"start": self.last.start, "end": self.last.end, "mode": mode,
                    **{k: _plain(v) for k, v in sorted(opts.items()) if isinstance(v, (str, int, float, bool, type(None)))}}
         self._solved[sc.name.lower()] = {"scenario": sc.name, "alias": sc.alias, "options": options,
-                                         "inputs": model_inputs(self._wf, self, sc.name, options)}
+                                         "inputs": model_inputs(self._wf, self, sc.name, options),
+                                         "counts": {k: int(v) for k, v in self.last.counts().items()},       # 다시 볼 때(solution)
+                                         "series": [str(v) for v in self.last.values.columns]}
 
     def forecast(self, start, end, exog_fill: str = None, mode: str = "dynamic", scenario=None,
                  **opts) -> SolveResult:
