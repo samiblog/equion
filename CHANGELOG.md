@@ -3,7 +3,7 @@
 Equion의 판별 변경 기록. 새것이 위에 있습니다. 설계 결정은 [`docs/DECISIONS.md`](docs/DECISIONS.md)(D-번호), 검증은
 [`docs/explain/validation.md`](docs/explain/validation.md), 계획은 [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
-## 다음 판 (아직 내지 않음 — 0.13.0)
+## 0.13.0 — 2026-12-22
 
 값을 표로 읽고 고치기, 차트의 모양 정하기, 객체가 그때와 달라졌는지 견주는 지문(D77). Lectern Studio 의 값 격자 · 차트 고치기 · 보고서 잇기가 이것을 쓴다.
 화면을 설명하는 문서와 안내의 말은 Lectern Studio 의 분석 공간에 맞췄다.
@@ -24,7 +24,7 @@ Equion의 판별 변경 기록. 새것이 위에 있습니다. 설계 결정은 
 - **보고서에 옮길 때의 자료 줄** `equion 파일.equion show eq_c --cite` — 모든 파일 동작에. 차트까지 넣고 표·차트마다 `자료: 나라.equion · eq_c · 고친 차례 4` 와
   출처의 주석을 단다. 화면의 '문서로 보내기' 와 같은 꼴이라, Claude 가 터미널에서 옮긴 표도 분석이 바뀌면 Lectern Studio 가 '낡음' 으로 알린다.
 - **풀이 결과 다시 보기** `equion 파일.equion solution 모형 [--scenario 이름]` — 다시 풀지 않고 solve · forecast 와 같은 표를. 객체 화면의 '보기' 에도.
-- **작업 프로세스**(규약 판은 2 그대로): 요청 `values`(값 격자 — 반올림하지 않은 수, 고칠 수 있는지와 까닭, 다음 기간), `objects` 의 항목마다 지문 `digest`(같으면 그
+- **작업 프로세스**의 요청 `values`(값 격자 — 반올림하지 않은 수, 고칠 수 있는지와 까닭, 다음 기간), `objects` 의 항목마다 지문 `digest`(같으면 그
   객체의 보기도 같다), `line` 의 `readonly`(파일을 고치는 줄이면 하지 않고 denied), `run` · `line` 응답의 `view`(같은 표를 다시 볼 보기 명령), 틀린 칸의 자리
   `cells`. 화면 낱말 명령 `grid` — 모르는 화면에는 폼. 폼 `graph` 가 그 자리의
   차트를 미리보기로 준다(features `preview-chart` · `row-fields`). `values` 의 `unknown` 은 없는 이름으로 새 시리즈를 만들 수 있는지와 까닭.

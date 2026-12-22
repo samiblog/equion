@@ -16,7 +16,7 @@ Simulation(HS)·전망·시나리오를 수행한다. **방정식(회귀 체계)
 - **이름(D16)**: 패키지·import·명령 `equion`(별칭 `import equion as eqn`), 파일 `.equion`(D69). 데스크톱 앱 Equion Desk는
   그만뒀다(D68 — 코드는 태그 `desk-v0.2.0rc3`). 0.5.0에서 `macromodel` → `equion`으로 바꿨다 —
   옛 `.mmw` 워크파일·`macromodel-run` 보고서·레거시 pickle(`macromodel.*` 경로)·`MACROMODEL_PARAMS`는 계속 읽는다.
-- Equion **0.12.0** (2026-12-22, 공개 버전 하나 — 엔진 형식 표시 `ENGINE_VERSION`은 내부 값). 결정 D1~D77(`docs/DECISIONS.md`),
+- Equion **0.13.0** (2026-12-22, 공개 버전 하나 — 엔진 형식 표시 `ENGINE_VERSION`은 내부 값). 결정 D1~D77(`docs/DECISIONS.md`),
   진행 `docs/ROADMAP.md`, 바뀐 점 `CHANGELOG.md`. 사용자 문서 첫 페이지 `docs/README.md`(D27), 문서 검사 `docs/build_docs.py`.
 - **방향(D68, 2026-12-20 — 제안서 `docs/LECTERN.md`)**: 인터페이스는 둘 — ① **명령줄**: 사람도 쓰지만 주로 AI(Claude Code)가 안내
   문서(`equion guide`·스킬)를 받고 사람과 대화하며 친다 ② **Lectern Studio 의 분석 공간**(0.138부터 — equion 을 함께 담은 Lectern. 그 앞 0.131~0.137은 사이드바의 'Equion' 탭, D70 —
@@ -52,7 +52,7 @@ uv run python docs/build_docs.py              # 문서 예제 실행 → 출력 
 
 uv run python tests/test_engine.py            # 엔진 회귀 119/119 (일관성·DSL·보안·구조·HS·시나리오·기간 모듈·입력 한도/퍼징·안정성·기여도 분해·희소·stacked MCE…)
 uv run python tests/test_workfile.py          # 워크파일 API 111/111 (로그·.equion·npz 저장·선택 의존성·메타데이터·페이지·주기 변환·Denton/Chow-Lin·STL 포함)
-uv run python tests/test_cli.py               # 명령줄 92/92 (보안·Windows 인코딩·명령 한 줄 실행기 포함)
+uv run python tests/test_cli.py               # 명령줄 93/93 (보안·Windows 인코딩·명령 한 줄 실행기 포함)
 uv run python tests/test_eqfile.py            # .equion 파일 60/60 (왕복 비트 일치·한 모양·숫자·지문과 낡음·함께 쓰기·형식 검사·옛 형식·check·크기·그룹과 형식 판 2·그래프의 모양과 형식 판 3)
 uv run python tests/test_scenarios.py         # 상황별 시나리오 93/93 (합성 자료 — 경계·오용·연/월·명령줄·예제 자료·기간 표기·플랫폼 무관)
 uv run python tests/test_stats.py             # 자체 통계 189/189 (OLS·WLS·GMM·LIML·PDL·AR 오차·ECM·예측 평가·시스템(SUR·3SLS·FIML)·비선형(NL-2SLS·비선형 시스템·FIML)·VAR·VECM·강건 공분산·진단·단위근·기초 통계)

@@ -5,7 +5,7 @@ assemble them into a (non-linear) simultaneous system, solve it period by period
 forecasts and scenarios, and analyse the results. Equations are plain text in a compact time-series notation, and
 the engine is built to accept equation sets that change often — the model is an input, not code.
 
-- Version **0.12.0** (2026-12-22) · Python 3.12+ · numpy · pandas · scipy · openpyxl · tomlkit · [MIT licence](LICENSE)
+- Version **0.13.0** (2026-12-22) · Python 3.12+ · numpy · pandas · scipy · openpyxl · tomlkit · [MIT licence](LICENSE)
 - Use it as a **library** (`import equion as eqn`), from the **command line** (`equion run script.py`), or as a
   **project** — a folder with `equion.toml`, equation blocks, data vintages and a record of every computation, driven by
   commands such as `equion est`, `equion hs` and `equion sim`.
