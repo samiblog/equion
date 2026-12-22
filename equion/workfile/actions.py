@@ -360,7 +360,7 @@ def _line_spec(frame: pd.DataFrame, wf, height: int = 220) -> dict:
             v = _num(r[c])
             if v is not None:
                 rows.append({"기간": lab, "시리즈": str(c), "값": _short(v)})
-    enc = {"x": {"field": "기간", "type": "ordinal", "title": None, "axis": {"labelOverlap": True}},
+    enc = {"x": {"field": "기간", "type": "ordinal", "title": None, "axis": {"labelOverlap": True}, **md.keep_order(r["기간"] for r in rows)},
            "y": {"field": "값", "type": "quantitative", "scale": {"zero": False}, "title": None}}
     if len(frame.columns) > 1:
         enc["color"] = {"field": "시리즈", "type": "nominal", "title": None}

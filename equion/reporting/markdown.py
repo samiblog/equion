@@ -69,6 +69,22 @@ def _data(csv) -> dict:
     return {"url": csv} if isinstance(csv, str) else {"values": list(csv)}
 
 
+def keep_order(labels=None) -> dict:
+    """가로축(ordinal)을 자료의 차례대로 두는 칸 — vega-lite 는 정하지 않으면 글자 차례로 늘어놓아 월이 1·10·11·12·2월이 된다.
+    글자 차례가 자료의 차례와 같으면(분기·연) 빈 사전. labels 가 None(다른 파일의 자료)이면 늘 자료의 차례로 적는다."""
+    if labels is None:
+        return {"sort": None}
+    got = list(dict.fromkeys(labels))
+    try:
+        return {} if got == sorted(got) else {"sort": None}
+    except TypeError:
+        return {"sort": None}
+
+
+def _x_order(csv, x: str) -> dict:
+    return keep_order(None if isinstance(csv, str) else [r.get(x) for r in csv])
+
+
 def vega_line(csv, x: str, series: Sequence[str], title: str = "", height: int = 220) -> str:
     """선 차트 블록 — 같은 폴더의 CSV(넓은 표: x 열 + 시리즈 열) 또는 행 목록(차트 안에)을 vega-lite로. Lectern·vega 렌더러가 그린다."""
     spec = {
@@ -77,7 +93,7 @@ def vega_line(csv, x: str, series: Sequence[str], title: str = "", height: int =
         "data": _data(csv),
         "transform": [{"fold": list(series), "as": ["시리즈", "값"]}],
         "mark": {"type": "line"},
-        "encoding": {"x": {"field": x, "type": "ordinal", "axis": {"labelOverlap": True}, "title": None},
+        "encoding": {"x": {"field": x, "type": "ordinal", "axis": {"labelOverlap": True}, "title": None, **_x_order(csv, x)},
                      "y": {"field": "값", "type": "quantitative", "scale": {"zero": False}, "title": None},
                      "color": {"field": "시리즈", "type": "nominal", "title": None}},
     }
@@ -93,7 +109,8 @@ def vega_bar(csv, x: str, y: str, title: str = "", height: int = 200, band: floa
              x_type: str = "ordinal") -> str:
     """막대 차트 블록 — 같은 폴더 CSV의 x 열(가로)과 y 열(막대). band를 주면 ±band 점선(자기상관의 95% 한계),
     line을 주면 그 열을 점 찍은 선으로 겹친다(히스토그램의 정규 기대도수)."""
-    enc_x = {"field": x, "type": x_type, "title": None, "axis": {"labelAngle": 0, "labelOverlap": True}}
+    enc_x = {"field": x, "type": x_type, "title": None, "axis": {"labelAngle": 0, "labelOverlap": True},
+             **(_x_order(csv, x) if x_type == "ordinal" else {})}
     layers = [{"mark": {"type": "bar"}, "encoding": {"x": enc_x, "y": {"field": y, "type": "quantitative", "title": None}}}]
     if band:
         layers.append({"data": {"values": [{"한계": float(band)}, {"한계": -float(band)}]},

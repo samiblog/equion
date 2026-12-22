@@ -61,7 +61,7 @@ uv run python tests/test_100_equations.py     # 100/100
 uv run python tests/test_error_equations.py   # 에러 검증 시각화
 uv run python tests/test_journeys.py          # 사용자 관점 시나리오 65/65 (docs/TEST_SCENARIOS.md — 한 해 운영·협업·실패와 회복·적대적 입력·이식성·명령줄·규모·2차판 J8·여러 달 운영·끊김과 동시 실행·낯선 받은 파일·풀리지 않는 모형 J9~J12)
 uv run python tests/test_guide.py             # Claude용 안내·스킬 37/37 (자동 표가 코드와 같음·예시 명령이 모두 읽힘·방정식 예·guide 명령·예제 CLAUDE.md·파일로 일하기·함께 설치하는 문서와 묶음·짧은 스킬과 표시)
-uv run python tests/test_filecmds.py          # 파일 명령 80/80 (등록·새 파일(이름 없이도)·보기·고치기·다시 돌리기·오류·분석·차트 색·함께 쓰기·대화 장면·snapshot·0.12.0의 새 동작 L·값 고치기 M)
+uv run python tests/test_filecmds.py          # 파일 명령 81/81 (등록·새 파일(이름 없이도)·보기·고치기·다시 돌리기·오류·분석·차트 색·함께 쓰기·대화 장면·snapshot·0.12.0의 새 동작 L·값 고치기 M)
 uv run python tests/test_serve.py            # 작업 프로세스 규약·Lectern 등록 181/181 (뜨기·목록·개요·폼·설명서·고치기·거절(폴더 밖·숨김·모르는 요청)·함께 쓰기(conflict)·견고함·탭과 터미널의 하루·판 2 화면 자료 V·객체 중심 W·명령 줄의 제안·설명서·기록 X·값 격자와 지문 Y)
 uv run python tests/test_file_journeys.py     # 파일 시나리오 60/60 (FJ1~FJ16 — 가상 나라 자료: 주기 실수·계절성·위기·넘겨받기·git 차이·손으로 고친 파일·엇갈린 저장·장기 전망·AI의 실수·규모·한글 경로·읽기 전용·낡음·객체를 골라 일하기·다른 프로그램 습관으로 친 줄·분기마다 손으로 적는 값)
 uv run python tests/test_script.py            # 스크립트·재연 87/87 (문법·값 바꿔 넣기·허용 목록·받은 원자료·실행 기록·expect·Python 단계·미리보기·검사·재연·초안·Python으로·명령줄·완료 기준)

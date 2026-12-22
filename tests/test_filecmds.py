@@ -352,6 +352,17 @@ def _main(tmp):
     c, o, _ = run([f, "an", "corr", "CN", "Y", "I", "--charts"])
     heat = [json.loads(b.split("```")[0]) for b in o.split("```vega-lite\n")[1:]]
     check("H3 상관 색 격자도 색 조합을 적지 않는다", heat and not any(colours(s) for s in heat), f"{len(heat)}")
+    fm = os.path.join(os.path.dirname(f), "월차트.equion")
+    A.new_file(fm, example="macro_m")
+
+    def xenc(*a):
+        r = A.run_action(fm, *a, charts=True)
+        s = json.loads(r.md.split("```vega-lite\n")[1].split("```")[0])
+        return (s.get("encoding") or s["layer"][0]["encoding"])["x"]
+    q = specs[0]["encoding"]["x"]
+    m, h, g = xenc("show", {"target": "U"}), xenc("an", {"analysis": "hist", "target": ["U"]}), xenc("series", {"names": ["U", "R"]})
+    check("H4 월 차트·히스토그램의 가로축은 자료의 차례(글자 차례면 1·10·11·12·2월) — 분기는 그대로",
+          all("sort" in x and x["sort"] is None for x in (m, h, g)) and "sort" not in q, f"{m} {h} {q}")
 
     print("\n== I. 함께 쓰기 ==")
     rev = doc(f)["revision"]
