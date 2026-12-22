@@ -3,10 +3,11 @@
 이 안내는 Equion으로 모형 작업을 맡은 Claude가 먼저 읽는 글입니다(`equion guide`로 언제든 다시 본다). 작업 단위는 둘입니다.
 
 - **`.equion` 파일 하나** — 사람과 이야기하며 하는 분석의 기본. 자료·식·모형·시나리오·결과·메모·한 일이 JSON 글 파일 하나에 든다.
-  명령은 `equion 파일.equion 동작 …`(2절). 사람은 같은 파일을 Lectern의 Equion 탭에서 본다 — 둘이 같은 파일을 함께 고쳐도 꼬이지 않는다.
-  사람이 Equion 탭이 안 보인다고 하면 `equion lectern status`로 등록을 보고, 없으면 `equion lectern install`(그 뒤 Lectern을 다시 켠다).
-  사람이 화면에서 어떻게 하는지 물으면 `equion guide docs`의 'Lectern 에서' 쪽(`equion guide docs lectern-04-estimate` 처럼)을 읽고 그 쪽을 가리킨다 —
-  Lectern 사용설명서(F1)의 8장 'Equion' 에도 같은 글이 있다. 따라하기는 `follow-01-quarterly` … `follow-04-with-claude`.
+  명령은 `equion 파일.equion 동작 …`(2절). 사람은 같은 파일을 Lectern Studio 의 분석 공간(F9)에서 본다 — 둘이 같은 파일을 함께 고쳐도 꼬이지 않는다.
+  사람이 분석 공간이 없다고 하면 보고서만 다루는 Lectern 이다 — Lectern Studio 를 설치하면 된다(equion 이 함께 들어 있어 등록하지 않는다).
+  옛 Lectern(0.131~0.137)의 Equion 탭이면 `equion lectern status`로 등록을 보고, 없으면 `equion lectern install`(그 뒤 Lectern을 다시 켠다).
+  사람이 화면에서 어떻게 하는지 물으면 `equion guide docs`의 '화면 설명' 쪽(`equion guide docs lectern-04-estimate` 처럼)을 읽고 그 쪽을 가리킨다 —
+  Studio 사용설명서(F1)의 11장에도 같은 글이 있다. 따라하기는 `follow-01-quarterly` … `follow-04-with-claude`.
 - **프로젝트 폴더(`equion.toml`)** — 큰 모형의 정기 운영(자료 회차·블록·채택·월간 스크립트). 명령은 `equion est`·`hs`·`sim`·`an` …(3절부터),
   기록은 `work/`. 지금 상태를 파일 하나로 보내려면 `equion snapshot 파일.equion`.
 
@@ -47,8 +48,8 @@
 ## 2. `.equion` 파일로 일하기
 
 `equion 파일.equion 동작 …` — 동작 없이 부르면 개요(`show`). 출력은 Lectern 문서 모양의 md(제목·요약·표 캡션)이고 차트는 한 줄로 줄인다
-(`--charts`면 vega-lite 블록 — Lectern에서는 그려진다). `--json`이면 전체(계수·통계·기간·값). 고치는 동작은 파일의 자물쇠를 쥔 채
-읽기 → 고치기 → 한 일 한 줄 → 쓰기를 한 번에 해서, 사람이 Lectern에서 같은 파일을 고치고 있어도 꼬이지 않는다(기다렸다 하고, 오래 쥐고 있으면
+(`--charts`면 vega-lite 블록 — Lectern 문서에서 그려진다). `--json`이면 전체(계수·통계·기간·값). 고치는 동작은 파일의 자물쇠를 쥔 채
+읽기 → 고치기 → 한 일 한 줄 → 쓰기를 한 번에 해서, 사람이 화면에서 같은 파일을 고치고 있어도 꼬이지 않는다(기다렸다 하고, 오래 쥐고 있으면
 '고치는 중' — 종료 코드 3, 잠시 뒤 다시).
 
 사람이 되돌려 달라고 하면 `undo`(마지막으로 고친 명령 하나 — 이어서 치면 그 앞의 것), 도로 하려면 `redo`. `undo` 는 누가 한 일이든 되돌리므로 먼저 `log --last 3` 으로
@@ -88,7 +89,7 @@
 | `eqview` | 식의 실측·적합·잔차, 재귀 계수, 시차 분포(PDL) | 보기 | `equion toy.equion eqview eq_cn --what recursive` |
 | `system` | 식 여럿을 함께 추정한다(SUR·3SLS·FIML — 오차의 상관과 동시성) — 결과는 시스템 객체로 | 고친다 | `equion 나라.equion system sys1 --add eq_cp --add eq_i --method 3sls` |
 | `fcsteval` | RMSE·MAE·MAPE·Theil U — 예측이 둘이면 Diebold-Mariano 검정(두 예측의 정확도가 같은가) | 보기 | `equion 나라.equion fcsteval Y Y_0 Y_1 --start 2015Q1 --end 2019Q4` |
-| `verbs` | 고른 것으로 할 수 있는 일과 그 명령 — Lectern 의 오른쪽 메뉴·객체 화면과 같은 표(D76) | 보기 | `equion 나라.equion verbs Y CP I` |
+| `verbs` | 고른 것으로 할 수 있는 일과 그 명령 — 화면의 오른쪽 메뉴·객체 창과 같은 표 | 보기 | `equion 나라.equion verbs Y CP I` |
 <!-- /equion:auto -->
 
 ```bash
@@ -111,15 +112,18 @@ equion snapshot 운영.equion -p 프로젝트폴더                        # 프
 - **낡음**: 추정·풀이 뒤에 그 결과가 쓴 자료·식이 바뀌면(사람이 `genr`로 고침, `import`로 새 자료 등) `check`·`show`가 '낡은 결과'로 알린다.
   저절로 다시 계산하지 않는다 — 사람에게 알리고, 시키면 다시 `est`·`solve`.
 - **한 일**: 고친 동작마다 `log`에 누가(Claude·Lectern·터미널)·명령·결과 한 줄. "무엇을 했나"는 `log`로 답하고 다시 계산하지 않는다.
-  사람이 Lectern에서 한 일도 같은 `log`에 남는다 — 대화를 이어받으면 `show`·`log`부터 읽는다.
+  사람이 화면에서 한 일도 같은 `log`에 남는다 — 대화를 이어받으면 `show`·`log`부터 읽는다.
 - **보는 동작**(`show`·`series`·`log`·`check`·`an`·`verbs`·`wald`·`omitted`·`redundant`·`eqview`·`fcsteval`)은 파일을 바꾸지 않는다. 파일에서 도는 분석은
   시리즈·식·모형·식 객체가 대상인 것이다. 계절조정·시스템 추정·예측 평가는 분석이 아니라 파일 동작(`seas`·`system`·`fcsteval`)이고,
   정의로 남기는 파생과 기록이 대상인 분석(`split`)은 프로젝트에서.
-- **사람이 고른 것**: 사람이 Lectern 의 객체 목록에서 시리즈·식을 골라 "이걸로 …" 하면 `equion 파일 verbs 이름…` 으로 사람이 본 오른쪽 메뉴를
+- **사람이 고른 것**: 사람이 작업 파일 창에서 시리즈·식을 골라 "이걸로 …" 하면 `equion 파일 verbs 이름…` 으로 사람이 본 오른쪽 메뉴를
   명령과 함께 본다 — 거기 있는 일을 그 명령으로 한다. 그룹(`group`)은 구성원 목록에 붙인 이름이라 분석·값 보기의 대상에 쓰면 구성원으로 펴진다.
-- **빠른 실행 줄**: 사람이 Lectern 의 Equion 화면 맨 아래 명령 줄에 친 줄(`YD = Y - T` · `ls CP c Y`)도 `log` 에 읽은 명령(`genr …` · `est eq_cp …`)으로 남는다.
-- **차트·표를 사람에게**: md를 그대로 붙이지 말고 요점을 말한 뒤 "Lectern의 Equion 탭에서 파일을 열면 표와 차트가 보인다"고 안내한다.
-  보고서에 넣을 결과는 `an … --keep 이름`으로 메모에 남긴다.
+- **명령 줄**: 사람이 분석 공간 맨 아래 명령 줄에 친 줄(`YD = Y - T` · `ls CP c Y`)도 `log` 에 읽은 명령(`genr …` · `est eq_cp …`)으로 남는다.
+- **차트·표를 사람에게**: md를 그대로 붙이지 말고 요점을 말한 뒤 "분석 공간에서 파일을 열면 표와 차트가 보인다"고 안내한다.
+  파일에 남길 분석 결과는 `an … --keep 이름`으로 메모에 남긴다.
+- **보고서(md)에 표·차트를 옮길 때**: 보고서가 든 프로젝트의 맨 위 폴더에서 `--cite` 를 붙여 돌리고(`equion 나라.equion show eq_c --cite`), 표·차트를 그 아래
+  `자료: … <!-- equion … -->` 줄까지 그대로 옮긴다. 그 줄이 있어야 분석이 바뀌었을 때 Lectern Studio 가 표에 '낡음' 을 붙인다. 여럿 가운데 하나만 옮겨도
+  되고 캡션의 번호와 자료 글은 고쳐도 된다. 표 안의 숫자를 반올림하거나 행을 지우면 '낡음' 으로 보이니, 줄여 말할 것은 본문에 쓴다. 숫자를 손으로 옮겨 적지 않는다.
 
 ## 3. 프로젝트 지도
 
@@ -181,8 +185,8 @@ equion snapshot 운영.equion -p 프로젝트폴더                        # 프
 | `report` | 보고서 — 결과만 보내기(명령 블록 없이) · 검사 · 새 기록으로 바꾸기 | new · add · check · update |
 | `script` | 스크립트(.eqs) — 작업 기록으로 초안 · 같은 일을 하는 Python으로 | new · export |
 | `guide` | Claude(AI)용 모형 작업 안내 · Claude Code 스킬 초안 |  |
-| `serve` | 작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1~3) |  |
-| `lectern` | Lectern에 등록 — 사이드바에 Equion 탭(install · uninstall · status) | install · uninstall · status |
+| `serve` | 작업 프로세스 — Lectern Studio 가 띄운다(JSON 한 줄씩, 규약 판 1~3) |  |
+| `lectern` | 옛 Lectern(0.131~0.137)에 등록 — 사이드바에 Equion 탭(install · uninstall · status) | install · uninstall · status |
 <!-- /equion:auto -->
 
 자주 쓰는 꼴:
@@ -326,7 +330,7 @@ equion run --replay run:monthly_0001                  # 그때 그대로 다시 
 | `손으로 고쳤습니다 — 덮으려면 --force` | 보고서·노트의 결과 구역을 사람이 고쳤다 — 덮지 말고 사람에게 묻는다 |
 | `노트에서 부를 수 없습니다` · `스크립트에서 부를 수 없습니다` | 허용 목록 밖(위 표) — 바꾸는 명령은 터미널에서 |
 | `채택 기록 없이 지금 자료로 추정` | 그 식은 아직 채택 계수가 없다 — 정상이지만 결론에 말한다 |
-| `다른 쪽(터미널·Lectern·Claude)이 … 고치는 중` | 사람이 Lectern에서 같은 파일·프로젝트를 고치고 있다 — 잠시 뒤 다시(아무것도 바뀌지 않았다) |
+| `다른 쪽(터미널·Lectern·Claude)이 … 고치는 중` | 사람이 화면에서 같은 파일·프로젝트를 고치고 있다 — 잠시 뒤 다시(아무것도 바뀌지 않았다). 되풀이되면 화면에서 긴 계산(확률적 모의를 메모로 남기기 등)이 도는 중일 수 있다 — 사람에게 묻고 끝난 뒤 다시 |
 | `낡은 결과` (파일 `check`·`show`) | 추정·풀이 뒤에 쓴 자료·식이 바뀌었다 — 사람에게 알리고, 시키면 다시 `est`·`solve` |
 | `객체 이름이 올바르지 않습니다` · `이미 시리즈 이름입니다` | 객체 이름은 영문자·숫자·`_`, 시리즈와 겹치지 않게(`eq_cn` · `memo_1`) |
 
@@ -338,7 +342,7 @@ equion run --replay run:monthly_0001                  # 그때 그대로 다시 
     - dlog(Y) 계수 0.62(표준오차 0.05) · R² 0.41 · n=196 — 진단은 ARCH만 5%에서 기각
     - 모형 m에 G를 10% 늘리는 시나리오 g10: 2019Q4 Y가 기준선보다 4.1 많다(Y_1 − Y_0)
     - 판단은 메모 judgement에 적었습니다.
-    볼 것: Lectern의 Equion 탭에서 소비.equion을 열면 표와 차트가 보입니다. 이분산을 고려해 --cov hac으로 다시 추정할까요?
+    볼 것: 분석 공간에서 소비.equion을 열면 표와 차트가 보입니다. 이분산을 고려해 --cov hac으로 다시 추정할까요?
 
 프로젝트면:
 

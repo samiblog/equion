@@ -139,8 +139,8 @@ def _main(tmp, t0):
     fs = g.split("## 2. `.equion` 파일로 일하기")[1].split("## 3.")[0]
     missing = [a.name for a in A.actions() if f"| `{a.name}` |" not in fs]
     check("A13 파일로 일하기 — 동작 모두(표) · JSON을 직접 고치지 않는다 · 낡음 · 한 일(log) · Lectern 탭 · snapshot · 스킬도",
-          not missing and "JSON을 직접 고치지 않는다" in lead and "낡은 결과" in fs and "`log`" in fs and "Equion 탭" in fs
-          and "equion snapshot" in fs and ".equion" in sk and "JSON 을 손으로 고치지 않는다" in sk and "Equion 탭" in sk, f"{missing}")
+          not missing and "JSON을 직접 고치지 않는다" in lead and "낡은 결과" in fs and "`log`" in fs and "분석 공간" in fs
+          and "equion snapshot" in fs and ".equion" in sk and "JSON 을 손으로 고치지 않는다" in sk and "분석 공간" in sk, f"{missing}")
 
     print("\n== B. 명령 예 ==")
     lines = bash_lines(g) + bash_lines(sk)
@@ -226,17 +226,17 @@ def _main(tmp, t0):
     print("\n== F. 함께 설치하는 사람용 문서 (D73 · D75) ==")
     ds = guide.docs()
     groups = [d["group"] for d in ds]
-    check("F1 Lectern 에서 · 따라하기 · 사용설명서 — 차례 · 묶음 · 제목은 첫 줄", [d["file"] for d in ds] == [n for n, _, _ in guide.DOCS]
+    check("F1 화면 설명 · 따라하기 · 사용설명서 — 차례 · 묶음 · 제목은 첫 줄", [d["file"] for d in ds] == [n for n, _, _ in guide.DOCS]
           and groups == sorted(groups, key=["chapter", "guide", "manual"].index) and groups.count("chapter") == 10
           and groups.count("guide") == 5 and groups.count("manual") == 1 and set(guide.GROUPS) == set(groups)
           and ds[-1]["title"].startswith("Equion 사용설명서") and all(d["text"].startswith("# " + d["title"]) for d in ds))
     ch = [d for d in ds if d["group"] == "chapter"]
-    check("F1b Lectern 에서 열 쪽 — 쪽마다 요약 한 줄 · '같은 일을 터미널에서' · 따라하기와 서로 링크",
+    check("F1b 화면 설명 열 쪽 — 쪽마다 요약 한 줄 · '같은 일을 터미널에서' · 따라하기와 서로 링크",
           all(d["text"].split("\n")[2].startswith("> ") for d in ch) and all("## 같은 일을 터미널에서" in d["text"] for d in ch)
           and "](follow-01-quarterly.md)" in "".join(d["text"] for d in ch)
           and "](lectern-01-screen.md)" in next(d["text"] for d in ds if d["file"] == "follow-01-quarterly.md"))
     fol = [d for d in ds if d["group"] == "guide" and d["file"] != "follow.md"]
-    check("F1c 따라하기 네 장 — 차례마다 '화면에서'(Equion 탭에서 누를 곳)가 명령 블록 앞에",
+    check("F1c 따라하기 네 장 — 차례마다 '화면에서'(분석 공간에서 누를 곳)가 명령 블록 앞에",
           all(d["text"].count("**화면에서**") >= 3 for d in fol)
           and all(d["text"].count("**화면에서**") >= d["text"].count("```console") - 2 for d in fol))
     links = [(d["file"], m) for d in ds for m in re.findall(r"\]\(([^()\s]+)\)", d["text"])]
@@ -260,7 +260,7 @@ def _main(tmp, t0):
     code, out, _ = run(["guide", "docs"])
     code2, out2, _ = run(["guide", "docs", "follow-01-quarterly"])
     check("F5 equion guide docs — 목록(묶음 열) · 이름으로 한 문서", code == 0 and "| 사용설명서 | manual |" in out
-          and "| 따라하기 | follow-04-with-claude |" in out and "| Lectern 에서 | lectern-01-screen |" in out
+          and "| 따라하기 | follow-04-with-claude |" in out and "| 화면 설명 | lectern-01-screen |" in out
           and code2 == 0 and out2.startswith("# 따라하기 1."))
     code, _, err = run(["guide", "docs", "nope"])
     code2, _, err2 = run(["guide", "skill", "manual"])

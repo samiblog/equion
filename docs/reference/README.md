@@ -8,7 +8,7 @@
 | [출력 표 읽는 법](outputs.md) | 회귀 결과표·통계 사전·진단 표·풀이 상태·적합도·HS CSV의 항목 |
 | [오류 메시지](errors.md) | 메시지 → 원인 → 고치는 법(실제 메시지) |
 | [파일 형식](formats.md) | 방정식 파일 · `.equion` 파일 · 옛 워크파일 폴더(.eqw) · HS CSV · 보고서 폴더 · manifest.json |
-| [작업 프로세스 규약](protocol.md) | `equion serve --stdio` — Lectern 의 Equion 탭과 주고받는 JSON 한 줄씩의 약속(규약 판 1) |
+| [작업 프로세스 규약](protocol.md) | `equion serve --stdio` — Lectern Studio 의 분석 공간과 주고받는 JSON 한 줄씩의 약속(규약 판 1~3) |
 | [예제 자료](datasets.md) | toy_q·toy_a·toy_m·klein_like의 참 모형과 변수, 가상 나라 macro_q·macro_m·macro_a, 실제 Klein 자료 쓰는 법 |
 
 ## docstring 쓰는 법

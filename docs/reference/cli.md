@@ -55,8 +55,8 @@ Equion — 방정식 추정·연립 모델 풀이: 스크립트 실행·검사·
     report     보고서 — 결과만 보내기(명령 블록 없이) · 검사 · 새 기록으로 바꾸기
     script     스크립트(.eqs) — 작업 기록으로 초안 · 같은 일을 하는 Python으로
     guide      Claude(AI)용 모형 작업 안내 · Claude Code 스킬 초안
-    serve      작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1~3)
-    lectern    Lectern에 등록 — 사이드바에 Equion 탭(install · uninstall · status)
+    serve      작업 프로세스 — Lectern Studio 가 띄운다(JSON 한 줄씩, 규약 판 1~3)
+    lectern    옛 Lectern(0.131~0.137)에 등록 — 사이드바에 Equion 탭(install · uninstall · status)
 
 옵션:
   -h, --help   도움말을 보이고 끝낸다
@@ -190,8 +190,8 @@ helptext("info", "--help")
 
 `.equion` 파일 하나를 대상으로 하는 일입니다(D68). 첫 인자가 `.equion`으로 끝나면 그 파일의 동작으로 읽고, 동작 없이 부르면 개요(`show`)를 보입니다.
 결과는 Lectern 문서 모양의 md(첫 줄 제목 · 요약 · 표 캡션은 표 위)이고, `--json`이면 사전 하나, `--charts`면 vega-lite 차트 블록을 넣습니다(차트 자료는
-차트 안에, 색은 적지 않는다). 고치는 동작은 파일의 자물쇠를 쥔 채 읽기 → 고치기 → 한 일(`log`) 한 줄 → 쓰기를 한 번에 합니다. 보는 동작(`show` · `series` ·
-`log` · `check` · `an`)은 파일을 바꾸지 않습니다. 동작 목록과 선택지는 동작 등록(`equion.workfile.actions`)에서 나오며 Lectern의 폼과 Claude용 안내의 표도
+차트 안에, 색은 적지 않는다). `--cite`면 차트를 넣고 표·차트마다 자료 줄을 답니다 — 보고서에 그대로 옮길 글이고, Lectern Studio 가 그 줄로 표가 낡았는지 봅니다. 고치는 동작은 파일의 자물쇠를 쥔 채 읽기 → 고치기 → 한 일(`log`) 한 줄 → 쓰기를 한 번에 합니다. 보는 동작(`show` · `series` ·
+`log` · `check` · `an`)은 파일을 바꾸지 않습니다. 동작 목록과 선택지는 동작 등록(`equion.workfile.actions`)에서 나오며 화면의 폼과 Claude용 안내의 표도
 같은 등록을 봅니다.
 
 ```python
@@ -237,7 +237,7 @@ helptext("toy.equion", "an", "--help")
     eqview     식의 다른 보기 — 식의 실측·적합·잔차, 재귀 계수, 시차 분포(PDL)
     system     시스템 추정 — 식 여럿을 함께 추정한다(SUR·3SLS·FIML — 오차의 상관과 동시성) — 결과는 시스템 객체로 (파일을 고친다)
     fcsteval   예측 평가 — RMSE·MAE·MAPE·Theil U — 예측이 둘이면 Diebold-Mariano 검정(두 예측의 정확도가 같은가)
-    verbs      할 수 있는 일 — 고른 것으로 할 수 있는 일과 그 명령 — Lectern 의 오른쪽 메뉴·객체 화면과 같은 표(D76)
+    verbs      할 수 있는 일 — 고른 것으로 할 수 있는 일과 그 명령 — 화면의 오른쪽 메뉴·객체 창과 같은 표
 
 옵션:
   -h, --help   도움말을 보이고 끝낸다
@@ -927,7 +927,7 @@ Equion 프로젝트에서 일하는 Claude가 먼저 읽는 **모형 작업 안�
 | `equion guide --path` | 안내 파일의 경로 — Claude에게 "이 파일을 읽어"라고 줄 때 |
 | `equion guide skill` | 스킬 초안(`SKILL.md` — `name: equion`)을 보인다 |
 | `equion guide skill --install user` · `--install project [-p 폴더]` | `~/.claude/skills/equion/SKILL.md` · `<프로젝트>/.claude/skills/equion/SKILL.md`에 쓴다(사람이 시킬 때만 — 다른 내용이 있으면 `--force` 없이는 덮지 않는다) |
-| `equion guide docs` · `equion guide docs 문서` | 함께 설치된 사람용 문서 — 목록, 이름(`manual` · `follow` · `follow-01-quarterly` …)을 주면 그 문서(md). 인터넷 없이 읽는다. Lectern 에서는 Equion 탭의 '설명서' (0.10.1) |
+| `equion guide docs` · `equion guide docs 문서` | 함께 설치된 사람용 문서 — 목록, 이름(`manual` · `follow` · `follow-01-quarterly` …)을 주면 그 문서(md). 인터넷 없이 읽는다. Lectern Studio 에서는 분석 공간의 '설명서' (0.10.1) |
 
 ```python
 helptext("guide", "--help")
@@ -955,7 +955,7 @@ Equion 프로젝트에서 일하는 Claude가 먼저 읽는 안내(규칙·프�
 
 ## 작업 프로세스 — serve
 
-Lectern 의 Equion 탭이 띄워 두는 작업 프로세스입니다. 표준 입출력으로 JSON 한 줄씩 요청을 받아 폴더 안의 `.equion` 파일을 읽고 고칩니다.
+Lectern Studio 의 분석 공간(과 Lectern 0.131~0.137 의 Equion 탭)이 띄워 두는 작업 프로세스입니다. 표준 입출력으로 JSON 한 줄씩 요청을 받아 폴더 안의 `.equion` 파일을 읽고 고칩니다.
 사람이 직접 칠 일은 드뭅니다 — 주고받는 꼴과 요청 여덟 가지는 [작업 프로세스 규약](protocol.md).
 
 ```python
@@ -965,8 +965,8 @@ helptext("serve", "--help")
 ```text
 사용법: equion serve [-h] [--stdio] [--who {lectern,terminal,claude}] [폴더]
 
-표준 입출력으로 JSON 한 줄씩 요청을 받아 .equion 파일을 읽고 고치는 작업 프로세스(D70). Lectern의 Equion 탭이 띄워 둔다 — 사람이 직접 칠 일은 드물다. 규약:
-docs/reference/protocol.md
+표준 입출력으로 JSON 한 줄씩 요청을 받아 .equion 파일을 읽고 고치는 작업 프로세스. Lectern Studio(와 옛 Lectern 의 Equion 탭)가 띄워 둔다 — 사람이 직접
+칠 일은 드물다. 규약: docs/reference/protocol.md
 
 인자:
   폴더                    프로젝트 폴더(기본: 지금 폴더) — 경로는 모두 이 안만
@@ -980,7 +980,7 @@ docs/reference/protocol.md
 
 ## Lectern에 등록 — lectern
 
-설치된 Lectern 의 설정 폴더에 이 equion 을 등록합니다. Lectern 을 다시 켜면 사이드바에 Equion 탭이 보이고, 그 탭이 등록한 실행 파일을
+Lectern 0.131~0.137 의 설정 폴더에 이 equion 을 등록합니다. Lectern Studio 에는 equion 이 함께 들어 있어 등록하지 않습니다. Lectern 을 다시 켜면 사이드바에 Equion 탭이 보이고, 그 탭이 등록한 실행 파일을
 작업 프로세스(`serve`)로 띄웁니다. 등록 파일은 Lectern 설정 폴더의 `addons\equion.json` 하나 — 이름·탭 이름·실행 파일의 전체 경로·판·규약 판.
 등록하기 전에 실행 파일을 `--version` 으로 불러 equion 인지 봅니다. 설정 폴더는 Lectern 과 같은 규칙(`LECTERN_CONFIG_DIR` → `%APPDATA%\Lectern`).
 

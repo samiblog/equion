@@ -142,7 +142,7 @@ def main() -> int:
             check("S8 Lectern 이 띄우는 그대로 작업 프로세스 — 뜨기·hello·outline", bool(ok), r.stdout[:400] + r.stderr[-300:])
             got = lines[3].get("result", {}).get("docs", []) if len(lines) >= 4 and lines[3].get("ok") else []
             groups = [d.get("group") for d in got]
-            check("S8b 설명서가 함께 설치됐다 — 작업 프로세스의 docs, 묶음 차례 Lectern 에서 10 · 따라하기 5 · 사용설명서 1 (휠의 help/docs, D73·D75)",
+            check("S8b 설명서가 함께 설치됐다 — 작업 프로세스의 docs, 묶음 차례 화면 설명 10 · 따라하기 5 · 사용설명서 1 (휠의 help/docs, D73·D75)",
                   len(got) == 16 and groups == ["chapter"] * 10 + ["guide"] * 5 + ["manual"] and got[0].get("file") == "lectern-01-screen.md",
                   r.stdout[-300:] + r.stderr[-300:])
             check("S8c 등록의 스킬 자리 — 설치본의 SKILL.md (Lectern 설정 'AI 도구'의 Equion 스킬, D75)",

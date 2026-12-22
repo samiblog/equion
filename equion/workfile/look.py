@@ -222,6 +222,7 @@ class Plot:
     forecast: Optional[str] = None
     stacked: bool = False
     auto: Dict[str, Any] = field(default_factory=dict)      # 자동으로 정한 값(폼의 '자동 — …')
+    unseen: List[str] = field(default_factory=list)         # 그리라고 했지만 이 구간에 보이지 않는 것
 
 
 def transformed(wf, col: str, how: str, base: Optional[int]) -> np.ndarray:
@@ -250,6 +251,7 @@ def resolve(wf, columns: List[str], kind: str, look: dict, start=None, end=None)
     whole = look.get("transform", "level")
     base = wf._index_of(look["base"]) if look.get("base") else None
     series: List[dict] = []
+    unseen: List[str] = []
     base_auto = None
     for c in columns:
         own = look.get("set", {}).get(c, {})
@@ -263,7 +265,11 @@ def resolve(wf, columns: List[str], kind: str, look: dict, start=None, end=None)
                 base_auto = base_auto or (wf._label(wf.index[b]) if b is not None else None)
             elif not np.isfinite(x[b]) or x[b] == 0:
                 raise ValueError(f"지수의 기준 {look['base']} 에 {c} 의 값이 없거나 0 입니다 — 다른 기간을 고르세요")
-        y = transformed(wf, c, how, b)[s0:e0 + 1]
+        whole_y = transformed(wf, c, how, b)
+        y = whole_y[s0:e0 + 1]
+        if not np.isfinite(y).any():
+            at = np.flatnonzero(np.isfinite(whole_y))
+            unseen.append(f"{c}(값은 {wf._label(wf.index[at[0]])}~{wf._label(wf.index[at[-1]])})" if len(at) else f"{c}(값이 없음)")
         series.append({"name": c, "kind": own.get("kind", all_kind), "axis": own.get("axis", "left"), "transform": how,
                        "stack": kind == "stacked" and "kind" not in own,
                        "values": [float(v) if np.isfinite(v) else None for v in y]})
@@ -303,6 +309,8 @@ def resolve(wf, columns: List[str], kind: str, look: dict, start=None, end=None)
         if "at" in ln:
             if ln["at"] in labels:                                  # 구간 밖의 기준선은 그리지 않는다
                 lines.append(ln)
+            else:
+                unseen.append(f"기준선 {line_text(ln)}")
         elif ln["axis"] in axes:
             lines.append(ln)
         else:
@@ -311,9 +319,11 @@ def resolve(wf, columns: List[str], kind: str, look: dict, start=None, end=None)
     if look.get("forecast"):
         i = wf._index_of(look["forecast"])
         fc = labels[max(i - s0, 0)] if i <= e0 else None
+        if fc is None:
+            unseen.append(f"전망의 처음 {look['forecast']}")
     legend = look.get("legend") or ("bottom" if len(series) > 1 else "none")
     return Plot(labels, series, axes, legend, lines, fc, kind == "stacked",
-                {"base": base_auto, "start": labels[0], "end": labels[-1]})
+                {"base": base_auto, "start": labels[0], "end": labels[-1]}, unseen)
 
 
 def sentence(p: Plot, kind: str) -> str:
@@ -325,7 +335,12 @@ def sentence(p: Plot, kind: str) -> str:
         names.append(s["name"] + (f"({', '.join(marks)})" if marks else ""))
     how = f", {TRANSFORMS[next(iter(hows))]}" if len(hows) == 1 and hows != {"level"} else ""
     more = (f" 전망은 {p.forecast} 부터." if p.forecast else "") + (f" 기준선 {len(p.lines)}개." if p.lines else "")
-    return f"{KINDS[kind]} 차트 — {' · '.join(names)}{how}, {p.labels[0]}~{p.labels[-1]}.{more}"
+    return f"{KINDS[kind]} 차트 — {' · '.join(names)}{how}, {p.labels[0]}~{p.labels[-1]}.{more}" + (f" {hidden(p)}" if p.unseen else "")
+
+
+def hidden(p: Plot) -> str:
+    """그리라고 했지만 이 구간에 보이지 않는 것 한 문장 — 없으면 빈 글."""
+    return f"이 구간({p.labels[0]}~{p.labels[-1]})에 보이지 않는 것: {' · '.join(p.unseen)}." if p.unseen else ""
 
 
 # ---------------------------------------------------------------------------

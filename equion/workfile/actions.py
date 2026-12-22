@@ -348,7 +348,7 @@ class _Tables:
     def chart(self, title: str, spec: dict) -> str:
         self.g += 1
         if not _CHARTS[0]:
-            return f"그림 {self.g}. {title} — 차트는 Lectern의 Equion 탭에서 보입니다(명령줄은 --charts)."
+            return f"그림 {self.g}. {title} — 차트는 Lectern Studio 에서 보입니다(명령줄은 --charts)."
         spec = {"$schema": "https://vega.github.io/schema/vega-lite/v5.json", **spec}
         return f"그림 {self.g}. {title}\n\n```vega-lite\n" + json.dumps(spec, ensure_ascii=False) + "\n```"
 
@@ -1411,7 +1411,7 @@ def _an_chart(T, chart) -> str:
     kind = spec.get("kind", "line")
     T.g += 1
     if not _CHARTS[0]:
-        return f"그림 {T.g}. {title} — 차트는 Lectern의 Equion 탭에서 보입니다(명령줄은 --charts)."
+        return f"그림 {T.g}. {title} — 차트는 Lectern Studio 에서 보입니다(명령줄은 --charts)."
     rows = _rows(df)
     x = df.index.name or "기간"
     if kind == "bar":
@@ -1974,7 +1974,7 @@ def _fcsteval(wf, ctx, actual, forecasts, start=None, end=None, h=1):
 
 @action(FileAction("verbs", "할 수 있는 일", "보기", False,
                    args=[Arg("names", "고른 이름 — 시리즈·그룹·식·모형 …(여럿, 없으면 파일)", nargs="*", kind="name", metavar="이름")],
-                   help="고른 것으로 할 수 있는 일과 그 명령 — Lectern 의 오른쪽 메뉴·객체 화면과 같은 표(D76)",
+                   help="고른 것으로 할 수 있는 일과 그 명령 — 화면의 오른쪽 메뉴·객체 창과 같은 표",
                    example="equion 나라.equion verbs Y CP I"))
 def _verbs(wf, ctx, names=()):
     from ..cli import objects as O

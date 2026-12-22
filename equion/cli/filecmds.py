@@ -49,7 +49,7 @@ def _parser(fname: str) -> argparse.ArgumentParser:
             else:
                 sp.add_argument(flag, dest=o.name, default=o.default, metavar=o.metavar or "값", help=_esc(o.help))
         sp.add_argument("--json", action="store_true", help="결과를 JSON으로")
-        sp.add_argument("--charts", action="store_true", help="md에 차트(vega-lite) 블록을 넣는다(기본: 한 줄로 — Lectern에서 보인다)")
+        sp.add_argument("--charts", action="store_true", help="md에 차트(vega-lite) 블록을 넣는다(기본: 한 줄로 — Lectern Studio 에서 보인다)")
         sp.add_argument("--cite", action="store_true", help="보고서에 옮길 때 — 표·차트마다 자료 줄을 단다(차트도 넣는다). Lectern Studio 가 나중에 그 표가 낡았는지 알린다")
     return p
 

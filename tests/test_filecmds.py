@@ -673,6 +673,13 @@ def _edit_cells(tmp):
     got = {k: run([q, *k]) for k in bad}
     check("N6 틀린 것은 까닭과 함께 3 — 다른 객체를 덮지 않고 파일은 그대로", all(got[k][0] == 3 and bad[k] in got[k][2] for k in bad)
           and doc(q)["revision"] == before and eqfile.read(q)._objects["m1"].kind == "model", str({k[1:]: v[2][:90] for k, v in got.items() if v[0] != 3 or bad[k] not in v[2]}))
+    run([q, "genr", "OLD = Y"])
+    run([q, "edit", *[f"OLD=NA@{y}Q1:{y}Q4" for y in range(2005, 2020)]])
+    c, o, e = run([q, "graph", "g_out", "Y", "OLD", "--start", "2005Q1", "--end", "2019Q4", "--forecast", "2020Q1", "--line", "2020Q2=충격", "--line", "2008Q4"])
+    c2, o2, e2 = run([q, "graph", "g_out", "--end", "2024Q4"])
+    check("N8 이 구간에 보이지 않는 것을 알린다 — 값이 없는 시리즈 · 전망의 처음 · 기준선. 구간을 늘리면 전망과 기준선이 나온다", c == 0 and c2 == 0
+          and "이 구간(2005Q1~2019Q4)에 보이지 않는 것: OLD(값은 1985Q1~2004Q4) · 기준선 2020Q2=충격 · 전망의 처음 2020Q1." in o
+          and "전망은 2020Q1 부터. 기준선 2개. 이 구간(2005Q1~2024Q4)에 보이지 않는 것: OLD(값은 1985Q1~2004Q4)." in o2, f"{o} {o2} {e}")
     run([q, "graph", "g_log", "CP", "--yscale", "log"])
     run([q, "edit", "CP=-1@2019Q4"])
     c, o, e = run([q, "show", "g_log"])

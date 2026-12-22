@@ -346,17 +346,17 @@ def build_parser() -> argparse.ArgumentParser:
                     help="(skill) 스킬 폴더에 쓴다 — user: ~/.claude/skills/equion/ · project: <프로젝트>/.claude/skills/equion/")
     gd.add_argument("--project", "-p", default=".", metavar="폴더", help="(--install project) 프로젝트 폴더")
     gd.add_argument("--force", action="store_true", help="(--install) 다른 내용의 스킬이 있어도 덮는다")
-    sv = sub.add_parser("serve", help="작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1~3)",
-                        description="표준 입출력으로 JSON 한 줄씩 요청을 받아 .equion 파일을 읽고 고치는 작업 프로세스(D70). "
-                                    "Lectern의 Equion 탭이 띄워 둔다 — 사람이 직접 칠 일은 드물다. 규약: docs/reference/protocol.md")
+    sv = sub.add_parser("serve", help="작업 프로세스 — Lectern Studio 가 띄운다(JSON 한 줄씩, 규약 판 1~3)",
+                        description="표준 입출력으로 JSON 한 줄씩 요청을 받아 .equion 파일을 읽고 고치는 작업 프로세스. "
+                                    "Lectern Studio(와 옛 Lectern 의 Equion 탭)가 띄워 둔다 — 사람이 직접 칠 일은 드물다. 규약: docs/reference/protocol.md")
     sv.add_argument("folder", nargs="?", default=".", metavar="폴더", help="프로젝트 폴더(기본: 지금 폴더) — 경로는 모두 이 안만")
     sv.add_argument("--stdio", action="store_true", help="표준 입출력으로(지금은 이것만)")
     sv.add_argument("--who", default="lectern", choices=("lectern", "terminal", "claude"),
                     help="한 일 기록의 '누가'(기본 lectern)")
 
-    lc = sub.add_parser("lectern", help="Lectern에 등록 — 사이드바에 Equion 탭(install · uninstall · status)",
+    lc = sub.add_parser("lectern", help="옛 Lectern(0.131~0.137)에 등록 — 사이드바에 Equion 탭(install · uninstall · status)",
                         description="설치된 Lectern의 설정 폴더(%APPDATA%\\Lectern\\addons\\equion.json)에 이 equion을 등록한다. "
-                                    "Lectern을 다시 켜면 사이드바에 Equion 탭이 보이고, 그 탭이 이 equion을 작업 프로세스로 띄운다.")
+                                    "Lectern(0.131~0.137)을 다시 켜면 사이드바에 Equion 탭이 보이고, 그 탭이 이 equion을 작업 프로세스로 띄운다. Lectern Studio 에는 equion 이 함께 들어 있어 등록하지 않는다.")
     lsub = lc.add_subparsers(dest="lectern_action", metavar="할 일", parser_class=type(p))
     lsub.required = True
     li = lsub.add_parser("install", help="등록(있으면 바꾼다)")
@@ -722,7 +722,7 @@ def cmd_guide(args) -> int:
         print("# 함께 설치된 문서\n\n표 1. 문서\n\n| 묶음 | 이름 | 제목 |\n|---|---|---|")
         for d in items:
             print(f"| {guide.GROUPS.get(d.get('group'), '')} | {d['file'][:-3]} | {d['title']} |")
-        print("\n읽기: `equion guide docs 이름` — Lectern 에서는 사용설명서(F1)의 'Equion' 장과 Equion 탭의 '설명서'")
+        print("\n읽기: `equion guide docs 이름` — Lectern Studio 에서는 사용설명서(F1)의 11장과 분석 공간의 '설명서'")
         return EXIT_OK
     if args.install:
         if args.topic != "skill":

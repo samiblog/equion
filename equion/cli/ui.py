@@ -68,9 +68,9 @@ def full_ui() -> UI:
 
 PROMPTS = {
     "start": "Equion 으로 일해 줘 — 먼저 equion guide 를 읽고: ",
-    "file": "Equion 파일 @{path} 로 일해 줘 — 먼저 equion guide 를 읽고, equion {path} show 로 지금 상태를 본 뒤: ",
-    "object": "Equion 파일 @{path} 의 {name} 을(를) 다뤄 줘 — 먼저 equion guide 를 읽고, equion {path} show {name} 으로 지금 상태를 본 뒤: ",
-    "objects": "Equion 파일 @{path} 의 {names} 로 일해 줘 — 먼저 equion guide 를 읽고, equion {path} verbs {names} 로 할 수 있는 일을 본 뒤: ",
+    "file": "작업 파일 @{path} 로 일해 줘 — 먼저 equion guide 를 읽고, equion {path} show 로 지금 상태를 본 뒤: ",
+    "object": "작업 파일 @{path} 의 {name} 을(를) 다뤄 줘 — 먼저 equion guide 를 읽고, equion {path} show {name} 으로 지금 상태를 본 뒤: ",
+    "objects": "작업 파일 @{path} 의 {names} 로 일해 줘 — 먼저 equion guide 를 읽고, equion {path} verbs {names} 로 할 수 있는 일을 본 뒤: ",
 }
 ICONS = {"equation": "equation", "model": "model", "system": "model", "var": "model", "vecm": "model", "graph": "chart",
          "table": "table", "text": "note", "series": "series", "result": "series", "group": "group", "scenario": "scenario"}
@@ -445,7 +445,7 @@ def _preview_wf(wf, lead: str) -> str:
 
 
 def _ask_data(rel: str) -> str:
-    return (f"자료 파일 @{rel} 로 Equion 파일을 만들어 줘 — 먼저 equion guide 를 읽고, 표의 꼴(머리 줄 · 시점 열 · 단위 줄)을 "
+    return (f"자료 파일 @{rel} 로 작업 파일(.equion)을 만들어 줘 — 먼저 equion guide 를 읽고, 표의 꼴(머리 줄 · 시점 열 · 단위 줄)을 "
             "본 뒤 시점이 첫 열인 표로 맞춰 equion new 로: ")
 
 
@@ -611,7 +611,7 @@ def new_form(root: str, values: Optional[dict] = None, changed: Optional[str] = 
         preview["before"] = "name"
         if not ui.has("features", "preview"):
             preview = None
-    return {"action": "new", "scope": "project", "title": "새 Equion 파일",
+    return {"action": "new", "scope": "project", "title": "새 작업 파일",
             "help": "자료 · 식 · 모형 · 결과 · 한 일을 파일 하나에 — 사람은 이 화면에서, Claude 는 터미널에서 같은 파일로 일합니다",
             "fields": fields, "values": v, "errors": errors, "preview": preview, "changes": True, "ready": ready, "why": why,
             "submit": f"{name}.equion 만들기" if ready else "만들기"}
@@ -647,7 +647,7 @@ def run_new(root: str, values: Optional[dict], context: Optional[dict] = None, w
         out["notice"] = {"text": f"{rel} 을(를) 만들었습니다 — 설명서의 {doc[1]}이 이 파일로 합니다. 옆에 띄우고 따라 해 보세요",
                          "label": f"{doc[1]} 열기", "do": {"docs": doc[0]}}
     else:
-        out["notice"] = {"text": f"{rel} 을(를) 만들었습니다 — 위의 '추정' 묶음의 '식 추정'으로 첫 식을 추정해 보세요"}
+        out["notice"] = {"text": f"{rel} 을(를) 만들었습니다 — 위의 '추정' 메뉴의 '식 추정'으로 첫 식을 추정해 보세요"}
     return out
 
 
@@ -686,7 +686,7 @@ def _block(block: dict, ui: UI) -> Optional[dict]:
 
 
 def start_screen(files: Sequence[dict], version: str, ui: UI) -> dict:
-    """Equion 탭의 시작 화면 — 파일이 하나도 없으면 '예제로 바로 시작', 새 파일 폼, 이 프로젝트의 Equion 파일."""
+    """시작 화면 — 파일이 하나도 없으면 '예제로 바로 시작', 새 작업 파일 폼, 이 프로젝트의 작업 파일."""
     blocks = []
     if not files:
         blocks.append({"type": "buttons", "title": "처음이라면", "items": [
@@ -695,10 +695,10 @@ def start_screen(files: Sequence[dict], version: str, ui: UI) -> dict:
              "do": {"run": "new", "values": {"source": "example", "example": "macro_q"}}}],
             "note": "만든 뒤 설명서의 따라하기 1 을 옆에 띄우고 그대로 따라 하면 됩니다. 아래에서 고르면 다른 자료로 시작합니다."})
     blocks.append({"type": "form", "action": "new"})
-    blocks.append({"type": "list", "title": "이 프로젝트의 Equion 파일",
+    blocks.append({"type": "list", "title": "이 프로젝트의 작업 파일",
                    "items": [{"label": f["path"], "desc": f.get("title") or "", "do": {"open": f["path"]}} for f in files],
-                   "empty": "이 프로젝트에는 아직 Equion 파일이 없습니다."})
-    return {"name": "start", "title": "Equion", "sub": f"equion {version} · 이 프로젝트의 Equion 파일",
+                   "empty": "이 프로젝트에는 아직 작업 파일이 없습니다."})
+    return {"name": "start", "title": "Equion", "sub": f"equion {version} · 이 프로젝트의 작업 파일",
             "blocks": [b for b in (_block(x, ui) for x in blocks) if b]}
 
 

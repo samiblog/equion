@@ -25,7 +25,7 @@ jobs:
         with:
           sparse-checkout: |
             .github/pages
-            docs/images/lectern-equion-tab.png
+            docs/images/studio-analysis.png
           sparse-checkout-cone-mode: false
 
       - name: Fetch latest release

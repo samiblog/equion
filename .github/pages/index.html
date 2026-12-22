@@ -10,7 +10,7 @@
   <meta property="og:title" content="Equion — 거시 계량 모형 패키지">
   <meta property="og:description" content="식을 추정하고, 모형으로 묶어 풀고, 시나리오와 전망까지 한 파일에서. 최신 판 $version">
   <meta property="og:url" content="$site/">
-  <meta property="og:image" content="$site/img/equion-tab.png">
+  <meta property="og:image" content="$site/img/studio-analysis.png">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ko_KR">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
@@ -212,13 +212,13 @@
         <p class="kicker">04 · Lectern Studio 에서 화면으로</p>
         <h2 id="lec-title">시리즈와 식을 고르면,<br>할 수 있는 일이 나온다</h2>
         <p><a href="/lectern/">Lectern Studio</a>(0.138.0 부터)는 보고서를 쓰는 Lectern 에 분석 공간을 더한 판이고, Equion 이 함께 들어 있습니다. F9 로 보고서와 분석을 오가고 Shift+F9 로 나란히 봅니다. 왼쪽에는 작업 파일과 그 안의 시리즈 · 그룹 · 식 · 모형이, 가운데에는 연 것마다 창 하나가, 아래에는 지금까지 한 일과 명령 줄이 있습니다.</p>
-        <p>시리즈 둘을 고르고 오른쪽 단추를 누르면 상관 · Granger 인과 · 식 추정처럼 그 둘로 할 수 있는 일이 나옵니다. 화면에서 한 일도 다시 돌릴 명령 한 줄로 남아, 화면으로 익히고 명령으로 넘어갈 수 있습니다. 맨 아래 명령 줄에는 <code>YD = Y - T</code> · <code>ls CP c Y</code> 처럼 짧게 칩니다. 몇 글자를 치면 맞는 시리즈 · 함수 · 선택지가 뜨고, <code>? est</code> 를 치면 그 명령의 설명서가 나옵니다.</p>
+        <p>시리즈 둘을 고르고 오른쪽 단추를 누르면 상관 · Granger 인과 · 식 추정처럼 그 둘로 할 수 있는 일이 나옵니다. 값은 표에서 바로 고치고, 차트는 보면서 다듬고, 잘못하면 Ctrl+Z 로 되돌립니다. 화면에서 한 일도 다시 돌릴 명령 한 줄로 남아, 화면으로 익히고 명령으로 넘어갈 수 있습니다. 맨 아래 명령 줄에는 <code>YD = Y - T</code> · <code>ls CP c Y</code> 처럼 짧게 칩니다. 몇 글자를 치면 맞는 시리즈 · 함수 · 선택지가 뜨고, <code>? est</code> 를 치면 그 명령의 설명서가 나옵니다.</p>
         <p>터미널의 Claude 도 같은 파일로 일합니다. Claude 가 파일을 고치면 화면이 그 고침을 알아채고, 출력 기록에는 누가 한 일인지가 함께 남습니다. 결과는 표와 차트가 든 문서라 보고서로 그대로 옮깁니다. 설명서와 따라하기도 함께 설치되어 인터넷 없이 읽습니다.</p>
         <p><b>Lectern 0.137 까지 쓰시던 Equion 탭은 Lectern Studio 로 옮겨 갔습니다.</b> Lectern 0.138.0 부터 보고서만 다루는 Lectern 에는 그 탭이 없습니다. <code>.equion</code> 파일은 그대로 이어 씁니다.</p>
 
         <figure class="fig">
-          <a href="img/equion-tab.png"><img src="img/equion-tab.png" width="1899" height="1235" alt="Lectern 의 Equion 탭 — 예제 자료로 만든 소비.equion 에서 식 추정 폼에 이름 cons 와 식을 넣고 실행하자, 폼 아래에 같은 일을 할 명령 한 줄과 추정 결과 문서가 나온 화면" loading="lazy"></a>
-          <figcaption>Lectern 0.137 까지의 Equion 탭 — Lectern Studio 에서는 자리가 다르지만 폼과 결과는 같습니다. 예제 자료로 만든 파일에서 '식 추정' 폼을 채워 실행하면 결과가 아래에 문서로 나오고, 폼 아래에 같은 일을 할 명령 한 줄이 보입니다. 누르면 크게 봅니다.</figcaption>
+          <a href="img/studio-analysis.png"><img src="img/studio-analysis.png" width="1700" height="1000" alt="Lectern Studio 의 두 공간을 나란히 놓은 화면 — 왼쪽 보고서의 계수 표 아래에 자료 줄과 낡음 표시가, 오른쪽 분석 공간에 실측과 전망을 이은 차트와 출력 기록, 명령 줄이 보인다" loading="lazy"></a>
+          <figcaption>왼쪽은 보고서, 오른쪽은 분석입니다. 예제 자료로 추정한 소비함수의 표를 보고서로 보낸 뒤 값을 고쳐 다시 추정하자, 보고서의 표에 '낡음 — 다시 보내기…' 가 붙었습니다. 그 표시를 누르면 달라진 칸을 보고 새 값으로 바꿉니다. 그림을 누르면 크게 봅니다.</figcaption>
         </figure>
       </section>
 
@@ -245,7 +245,7 @@
 
       <h2 class="section-title">배우기</h2>
       <ul class="start">
-        <li><a href="https://github.com/samiblog/equion/tree/main/docs/lectern">Lectern 에서</a> — 화면을 하나하나 설명한 열 쪽(아직 Lectern 0.137 의 자리 이름으로 적혀 있습니다): 탭과 화면 · 새 파일 · 자료 · 식 추정과 진단 · 모형 · 분석 · 메모와 한 일 · Claude 와 함께 · 문서로 보내기 · 문제가 생겼을 때</li>
+        <li><a href="https://github.com/samiblog/equion/tree/main/docs/lectern">화면 설명</a> — Lectern Studio 의 분석 공간을 하나하나 설명한 열 쪽: 작업 파일과 창 · 새 작업 파일 · 자료 · 식 추정과 진단 · 모형 · 분석 · 메모와 한 일 · Claude 와 함께 · 보고서로 보내기 · 문제가 생겼을 때</li>
         <li><a href="https://github.com/samiblog/equion/tree/main/docs/follow">따라하기</a> — 화면에서 누를 곳과 같은 일의 명령을 나란히 적어 분석 한 바퀴를 해 보는 네 장: 분기 자료로 작은 거시 모형 · 월 자료로 물가와 실업 · 연 자료로 긴 흐름과 전망 · Claude 와 대화하며 분석하기</li>
         <li><a href="https://github.com/samiblog/equion/tree/main/docs/manual">사용설명서</a> — 명령과 선택지 전부. 사용설명서와 따라하기는 Equion 과 함께 설치되어, Lectern Studio 의 '설명서' 나 <code>equion guide docs</code> 로 인터넷 없이도 읽습니다</li>
         <li><a href="https://github.com/samiblog/equion/blob/main/CHANGELOG.md">바뀐 점</a> — 판마다 바뀐 것</li>

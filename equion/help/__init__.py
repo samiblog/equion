@@ -6,7 +6,7 @@
     equion guide --path                안내 파일의 경로 — "이 파일을 읽어"라고 Claude에게
     equion guide skill                 스킬 초안을 보인다
     equion guide skill --install user  ~/.claude/skills/equion/SKILL.md에 쓴다(project면 <프로젝트>/.claude/skills/equion/)
-    equion guide docs [이름]            함께 설치된 사람용 문서(Lectern 에서·따라하기·사용설명서) — 목록, 이름을 주면 그 문서
+    equion guide docs [이름]            함께 설치된 사람용 문서(화면 설명·따라하기·사용설명서) — 목록, 이름을 주면 그 문서
 
 안내의 표 몇 개(`<!-- equion:auto 이름 -->` … `<!-- /equion:auto -->`)는 등록부·명령줄에서 만든다. 파일에 든 표가 코드와 같은지는
 `python docs/make_api.py --check`가 본다(CI).
@@ -172,7 +172,7 @@ def install_skill(where: str = "user", project: str = ".", force: bool = False) 
     return dst
 
 
-# ---- 함께 설치하는 사람용 문서 (Lectern 에서 · 따라하기 · 사용설명서) ------------------------------------
+# ---- 함께 설치하는 사람용 문서 (화면 설명 · 따라하기 · 사용설명서) ------------------------------------
 # 원본은 저장소의 docs/ 하나 — 휠을 만들 때 pyproject.toml 의 force-include 가 equion/help/docs/ 로 넣는다.
 # 개발 설치(편집 가능)에는 그 폴더가 없으므로 저장소의 docs/ 를 읽는다. Lectern 이 사용설명서의 'Equion' 장과 '설명서' 창에 그린다(D73 · D75).
 # (보이는 파일 이름, docs/ 아래의 원본, 묶음) — 차례대로. 문서 사이의 링크는 보이는 이름으로, 묶음 밖의 문서는 GitHub 의 같은 판으로 바꾼다.
@@ -195,7 +195,7 @@ DOCS = [
     ("follow-04-with-claude.md", "follow/04-with-claude.md", "guide"),
     ("manual.md", "manual/README.md", "manual"),
 ]
-GROUPS = {"chapter": "Lectern 에서", "guide": "따라하기", "manual": "사용설명서"}
+GROUPS = {"chapter": "화면 설명", "guide": "따라하기", "manual": "사용설명서"}
 DOCS_WEB = "https://github.com/samiblog/equion/blob/v{version}/docs/"
 _LINK = re.compile(r"\]\(([^()\s]+)\)")
 
@@ -229,7 +229,7 @@ def _relink(text: str, src: str, version: str) -> str:
 
 
 def docs() -> List[Dict[str, str]]:
-    """함께 설치된 사람용 문서를 차례대로 → [{file, title, group, text}] — Lectern 에서(화면 설명 열 쪽) · 따라하기(목차 · 네 장) · 사용설명서.
+    """함께 설치된 사람용 문서를 차례대로 → [{file, title, group, text}] — 화면 설명(열 쪽) · 따라하기(목차 · 네 장) · 사용설명서.
 
     file 은 보이는 이름(`lectern-01-screen.md` 처럼), title 은 첫 줄의 `# 제목`, group 은 묶음(chapter · guide · manual — 이름은
     `GROUPS`), text 는 본문(Markdown). 문서 사이의 링크는 file 이름으로, 묶음에 없는 문서(명령줄 참조 등)는 GitHub 의 같은 판 주소로
@@ -246,7 +246,7 @@ def docs() -> List[Dict[str, str]]:
         >>> eqn.help.docs()[-1]["title"]
         'Equion 사용설명서 — .equion 파일과 명령줄'
 
-    관련: `doc_text` · Lectern 사용설명서의 'Equion' 장 · Equion 탭 '설명서'
+    관련: `doc_text` · Lectern Studio 사용설명서의 11장 · 분석 공간의 '설명서'
     """
     from ..version import project_version
     base, version, out = docs_dir(), project_version(), []

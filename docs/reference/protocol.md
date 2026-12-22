@@ -1,10 +1,10 @@
 # 작업 프로세스 규약 — equion serve
 
-Lectern 의 Equion 탭이 equion 을 띄워 두고 JSON 한 줄씩 주고받는 약속이다. 판 2 부터는 시작 화면·폼·알림까지 equion 이 '화면 자료'로 보내고 Lectern 은 정한 화면 낱말로 그리기만 하므로, equion 에 기능이 늘어도 Lectern 은 그대로 둔다.
+Lectern Studio 의 분석 공간(과 Lectern 0.131~0.137 의 Equion 탭)이 equion 을 띄워 두고 JSON 한 줄씩 주고받는 약속이다. 판 2 부터는 시작 화면·폼·알림까지 equion 이 '화면 자료'로 보내고 Lectern 은 정한 화면 낱말로 그리기만 하므로, equion 에 기능이 늘어도 Lectern 은 그대로 둔다.
 
 ## 1. 누가 쓰나
 
-사람이 직접 칠 일은 드물다. Lectern 이 Equion 탭을 처음 열 때 등록된 equion 을 전체 경로로 띄우고, 탭을 닫거나 Lectern 이 끝날 때 끝낸다. 다른 앱도 같은 규약으로 equion 을 쓸 수 있다.
+사람이 직접 칠 일은 드물다. Studio 는 분석 공간을 처음 열 때 함께 든 equion 을, 옛 Lectern 은 Equion 탭을 처음 열 때 등록된 equion 을 전체 경로로 띄우고, 프로젝트를 닫거나 프로그램이 끝날 때 끝낸다. 다른 앱도 같은 규약으로 equion 을 쓸 수 있다.
 
 ```text
 equion serve --stdio 폴더 [--who lectern]
@@ -82,7 +82,7 @@ equion serve --stdio 폴더 [--who lectern]
 폼 하나는 이런 꼴이다(빈 파일을 고른 새 파일 폼, 줄임).
 
 ```json
-{"action": "new", "scope": "project", "title": "새 Equion 파일",
+{"action": "new", "scope": "project", "title": "새 작업 파일",
  "fields": [{"name": "source", "kind": "cards", "live": true, "section": "1. 무엇으로 시작할까요", "value": "empty", "choices": […]},
             {"name": "freq", "kind": "buttons", "live": true, "section": "2. 주기와 기간", "value": "Q", "choices": […]},
             {"name": "name", "kind": "text", "suffix": ".equion", "live": true, "section": "3. 확인하고 만들기", "value": "모형"}, …],

@@ -372,7 +372,7 @@ def verbs_result(wf, path: str, names: List[str]):
     rows = [{"갈래": x["group"], "할 일": x["label"], "명령": f"`{x['command']}`" if x["command"] else "(폼에서 더 적는다)",
              "파일을 고치나": "예" if x["changes"] else ""} for x in v["items"]]
     T = A._Tables()
-    lead = (f"{what}로 할 수 있는 일 {len(rows)}가지 — Lectern 의 오른쪽 메뉴·객체 화면과 같은 표입니다. "
+    lead = (f"{what}로 할 수 있는 일 {len(rows)}가지 — 화면의 오른쪽 메뉴·객체 창과 같은 표입니다. "
             "명령은 처음 값을 채운 것이라 선택지(--…)를 바꿔 칠 수 있습니다.")
     return A.Result("할 수 있는 일", A._doc(f"할 수 있는 일 — {fname}", lead, [("할 일", T.table("할 수 있는 일", pd.DataFrame(rows)))]),
                     data=v)

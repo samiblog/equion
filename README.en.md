@@ -14,7 +14,7 @@ the engine is built to accept equation sets that change often — the model is a
   (`macro_q`, `macro_m`, `macro_a`) is built from public-domain U.S. federal statistics with units changed and small noise added —
   realistic shapes, not real numbers (`equion new practice.equion --example macro_q`).
 - **Direction (2026-12-20)**: two interfaces — the command line (mostly driven by an AI such as Claude in conversation with a person)
-  and an 'Equion' tab inside the document app Lectern — sharing one file per analysis, `.equion` (JSON: data, equations, models,
+  and the analysis space of Lectern Studio (the document app Lectern with equion built in) — sharing one file per analysis, `.equion` (JSON: data, equations, models,
   results and a log in one file, like a workfile). Work in progress; the plan (in Korean) is [`docs/LECTERN.md`](docs/LECTERN.md).
   The standalone desktop app Equion Desk was discontinued at 0.2.0rc3.
 - Most documentation is in Korean ([`docs/README.md`](docs/README.md)). In English: [getting started](docs/en/README.md),
@@ -96,7 +96,7 @@ with size limits — equation text can never execute code.
 | Command line | `equion run` (report folder, exit codes 0/1/2/3, `--set`, `--smpl`, `--fail-on`, `--watch`, `--redact`), `check`, `info`, `new`, `convert` |
 | Projects | `equion.toml` with blocks and models (`assemble`); data definitions and vintages built from raw files (`data build · diff · inbox`); work commands that leave a record each — `est` (candidates and criteria), `adopt`, `compare`, `hs` (swap, before/after, replay), `sim` (assumptions, add factors, scenarios); analyses, notes and reports that are refreshed from new records; history of definition changes with revert; milestones and bundles (zip) for moving a project |
 | Scripts | `.eqs` scripts — one `equion` command per line, parameters, `expect` checks — with a run record; `equion run --replay run:…` re-runs a past run on a copy and compares the numbers; `script export --py` |
-| Lectern add-on | `equion lectern install` registers it; an 'Equion' tab in Lectern (0.131 or later): pick a `.equion` file, run a function, read the result as a Lectern document; Claude in the terminal works on the same file |
+| Screen | the analysis space of Lectern Studio (equion is built in): pick series, equations or models and choose what to do, edit values and charts on screen, undo, and send tables and charts to a report that tells you when they are out of date; Claude in the terminal works on the same file. For Lectern 0.131–0.137, `equion lectern install` registers an 'Equion' tab |
 
 Estimation and solving share one intermediate representation of every equation, so "the residual of the compiled
 model on actual data equals the estimation residual" holds by construction — this is checked in the test suite.

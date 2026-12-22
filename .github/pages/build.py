@@ -24,7 +24,7 @@ LATEST_NAME = "equion-setup.exe"
 # 페이지에 싣는 그림: (저장소 안의 원본, 사이트의 img/ 아래 이름).
 # 원본을 더하거나 바꾸면 pages.yml 의 sparse-checkout 목록도 같이 고친다.
 IMAGES = [
-    ("docs/images/lectern-equion-tab.png", "equion-tab.png"),
+    ("docs/images/studio-analysis.png", "studio-analysis.png"),
 ]
 
 

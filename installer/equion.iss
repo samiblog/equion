@@ -2,7 +2,7 @@
 ;   ISCC /DAppVersion=0.10.0 /DSourceDir=dist\equion equion.iss
 ; 사용자별 설치(관리자 권한 없음). 설치 폴더 안의 Python 런타임 하나로 명령줄과 Lectern 의 작업 프로세스가 돈다 —
 ; bin\equion.exe 가 런타임의 python.exe 를 격리 모드(-I)로 띄워 PC 의 Python 설정을 읽지 않는다.
-; 고를 수 있는 일 두 가지: 터미널의 PATH 에 bin 넣기(equion 명령), Lectern 에 등록(사이드바의 Equion 탭 — D70 F5).
+; 고를 수 있는 일 두 가지: 터미널의 PATH 에 bin 넣기(equion 명령), 옛 Lectern(0.131~0.137)에 등록(사이드바의 Equion 탭 — D70 F5, D77 부터는 기본으로 끔).
 ; 틀은 그만둔 Equion Desk 의 설치 파일(태그 desk-v0.2.0rc3 의 desk/build/equiondesk.iss)을 따랐다.
 
 #ifndef AppVersion
@@ -41,8 +41,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 korean.PathTask=터미널에서 equion 명령을 쓰도록 PATH 에 넣기 (Claude Code 가 이 명령을 씁니다)
 english.PathTask=Add equion to PATH so the terminal (and Claude Code) can run it
-korean.LecternTask=Lectern 에 등록 — Lectern 사이드바에 Equion 탭 (Lectern 을 다시 켜면 보입니다)
-english.LecternTask=Register with Lectern — an Equion tab in the Lectern sidebar (shown after restarting Lectern)
+korean.LecternTask=옛 Lectern(0.131~0.137)에 등록 — 사이드바에 Equion 탭 (Lectern Studio 에는 필요 없습니다)
+english.LecternTask=Register with an older Lectern (0.131-0.137) — an Equion tab in its sidebar (not needed for Lectern Studio)
 korean.ExtraTasks=추가 작업:
 english.ExtraTasks=Additional tasks:
 korean.Registering=Lectern 에 등록하는 중…
@@ -50,7 +50,7 @@ english.Registering=Registering with Lectern…
 
 [Tasks]
 Name: "path"; Description: "{cm:PathTask}"; GroupDescription: "{cm:ExtraTasks}"
-Name: "lectern"; Description: "{cm:LecternTask}"; GroupDescription: "{cm:ExtraTasks}"
+Name: "lectern"; Description: "{cm:LecternTask}"; GroupDescription: "{cm:ExtraTasks}"; Flags: unchecked
 
 [InstallDelete]
 ; 새 판은 런타임째 바꾼다(제자리 갱신 없음) — 옛 판의 파일이 남아 섞이지 않게

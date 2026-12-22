@@ -241,6 +241,8 @@ def form(wf, values: Optional[dict], changed: Optional[str], context: Optional[d
             preview = {"md": why, "bad": True}
         elif g is not None:
             preview = {"md": _drawn(wf, g) if ui.has("features", "preview-chart") else L.sentence(p, g.chart)}
+            if p is not None and p.unseen and ui.has("features", "preview-chart"):
+                preview["md"] = f"{L.hidden(p)}\n\n{preview['md']}"
         if preview is not None:
             if notice:
                 preview["md"] = f"{notice}\n\n{preview['md']}"

@@ -1385,8 +1385,12 @@ D41에서 "터미널은 어느 바탕에서나 어둡다"고 정했던 것을 �
 - **멈춤은 BaseException 이다**: 풀이 안의 폴백(`except Exception`)이 삼키면 멈추지 않고 다른 해법으로 넘어간다.
 - **듣는 쪽이 있든 없든 같은 값**: 알리는 함수는 되풀이의 번호만 받고 값은 보지도 바꾸지도 않는다. 시험이 비트까지 견준다.
 - **읽기와 계산을 두 스레드로 나누되 계산은 하나씩**: 도는 동안의 읽기 요청에 답하게 하면 파일을 고치는 사이의 상태를 보일 수 있다. 이번에는 cancel 만 끼어든다.
+- **보고서의 표를 잇는 줄은 equion 도 단다**(`--cite`): Studio 의 단추로 보낸 표만 이어지면, Claude 가 쓴 보고서의 표는 낡아도 아무도 모른다. 표의 경계와 지문을 정하는 규칙은 Studio 의
+  것(`studio/web/js/sourcedata.js`)과 글자까지 같아야 하므로, 그쪽 계산으로 낸 값을 시험에 고정한다(test_filecmds O1). 다시 볼 수 없는 표에는 글만 단다 — 틀린 줄을 다는 것보다 낫다.
+- **화면의 말은 Studio 하나로**(설명서 · 안내 · 폼): 옛 Lectern(0.131~0.137)의 자리 이름을 함께 적으면 두 쪽 모두 읽기 어렵다. 첫 쪽에 자리 이름을 견주는 글 하나만 두고, 등록(`equion lectern`)은
+  옛 Lectern 의 일로 적는다. 설치 파일의 등록은 기본으로 끈다.
 - **묶음의 차례는 따로 적는다**(`serve.GROUPS`): 등록한 차례를 쓰면 되돌리기를 더하는 것만으로 메뉴의 자리가 바뀐다.
-- **시험**: test_serve P1~P9(진행과 멈춤) · N1~N5(되돌리기 요청) · test_filecmds P1~P16(되돌리기). test_serve Z1~Z15(차트 폼) · test_filecmds N1~N7 · test_eqfile J1~J5. test_serve Y1~Y26(그 가운데 Y15 는 고침 열한 가지 뒤마다 모든 객체의 모든 보기로 지문의 약속을 확인) · test_filecmds M1~M9 · test_file_journeys FJ16.
+- **시험**: test_serve P1~P9(진행과 멈춤) · N1~N5(되돌리기 요청) · test_filecmds P1~P16(되돌리기). test_serve Z1~Z15(차트 폼) · test_filecmds N1~N7 · O1~O6(자료 줄) · test_eqfile J1~J5. test_serve Y1~Y26(그 가운데 Y15 는 고침 열한 가지 뒤마다 모든 객체의 모든 보기로 지문의 약속을 확인) · test_filecmds M1~M9 · test_file_journeys FJ16.
 
 ## D75. 설명서와 AI 도구 안내도 equion 이 내준다 — Lectern 사용설명서의 Equion 장 · Equion 스킬 (2026-12-21, 사용자 지시 "equion 설치시 equion에 대한 자세한 설명을 lectern 사용설명서 및 사용 가이드에 넣어주세요 … 8과 같은 레벨로 충분하고 자세한 설명" · "lectern은 옵션에서 AI도구 알려주기 기능이 있습니다. 여기에 넣을 수는 없을까요?" → 권고 → "사용설명서와 가이드를 최대한 자세히 작성해주세요. 진행합니다.")
 

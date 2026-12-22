@@ -251,8 +251,8 @@ def cmd_lectern(args) -> int:
                 return EXIT_OK
             note = "" if config_dir().joinpath("config.json").exists() else \
                 "\n\nLectern 의 설정이 아직 없습니다 — Lectern 을 설치해 한 번 켜면 Equion 탭이 보입니다."
-            print("# Lectern 에 등록했습니다\n\nLectern 을 다시 켜면 사이드바 탭 줄 끝에 Equion 탭이 보입니다. "
-                  "프로젝트의 .equion 파일을 누르면 그 화면에서 기능을 고르고, 터미널의 Claude 는 같은 파일로 일합니다." + note +
+            print("# Lectern 에 등록했습니다\n\nLectern(0.131~0.137)을 다시 켜면 사이드바 탭 줄 끝에 Equion 탭이 보입니다. "
+                  "프로젝트의 .equion 파일을 누르면 그 화면에서 기능을 고르고, 터미널의 Claude 는 같은 파일로 일합니다.\n\nLectern 0.138 부터는 이 탭이 Lectern Studio 의 분석 공간으로 옮겨 갔고, Studio 에는 equion 이 함께 들어 있어 등록하지 않습니다." + note +
                   "\n\n표 1. 등록\n\n" + _md_table([("등록 파일", r["file"]), ("실행 파일", " ".join([r["exe"], *r.get("args", [])])), ("판", r["version"]),
                                                      ("규약 판", r["protocol"]), ("탭 이름", r["tab"]),
                                                      ("스킬 폴더", r.get("skill") or "(없음)")]) +
@@ -272,7 +272,7 @@ def cmd_lectern(args) -> int:
             print(json.dumps(st, ensure_ascii=False))
             return EXIT_OK
         if not st["registered"]:
-            print(f"# Lectern 에 등록되어 있지 않습니다\n\n등록하려면 `equion lectern install` — 등록 파일 {st['file']}.")
+            print(f"# Lectern 에 등록되어 있지 않습니다\n\nLectern Studio 를 쓰면 등록할 것이 없습니다 — equion 이 함께 들어 있습니다. Lectern 0.131~0.137 의 Equion 탭을 쓰려면 `equion lectern install` — 등록 파일 {st['file']}.")
             return EXIT_OK
         if "problem" in st:
             print(f"# 등록 파일에 문제가 있습니다\n\n{st['problem']} — `equion lectern install` 로 다시 쓰면 고쳐집니다.")

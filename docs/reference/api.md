@@ -6276,5 +6276,5 @@ type(eng).__name__, sorted(eng.get_endogenous_variables())
 | `report` | --help | 보고서 — 결과만 보내기(명령 블록 없이) · 검사 · 새 기록으로 바꾸기 |
 | `script` | --help | 스크립트(.eqs) — 작업 기록으로 초안 · 같은 일을 하는 Python으로 |
 | `guide` | --force --help --install --path --project | Claude(AI)용 모형 작업 안내 · Claude Code 스킬 초안 |
-| `serve` | --help --stdio --who | 작업 프로세스 — Lectern의 Equion 탭이 띄운다(JSON 한 줄씩, 규약 판 1~3) |
-| `lectern` | --help | Lectern에 등록 — 사이드바에 Equion 탭(install · uninstall · status) |
+| `serve` | --help --stdio --who | 작업 프로세스 — Lectern Studio 가 띄운다(JSON 한 줄씩, 규약 판 1~3) |
+| `lectern` | --help | 옛 Lectern(0.131~0.137)에 등록 — 사이드바에 Equion 탭(install · uninstall · status) |
