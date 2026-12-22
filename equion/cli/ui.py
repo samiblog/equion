@@ -13,7 +13,7 @@
 
 import os
 import re
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 # ---------------------------------------------------------------------------
 # 낱말
@@ -191,7 +191,7 @@ def request(action: str, values: Optional[dict], wf=None) -> Tuple[dict, dict]:
         many = g.nargs in ("+", "*")
         if not text:
             if g.nargs not in ("?", "*"):
-                missing.append(g.metavar or g.name)
+                missing.append(g.label or g.metavar or g.name)
             continue
         args[g.name] = split_words(text) if many else text
     if missing:
@@ -263,8 +263,10 @@ def _option_field(prefix: str, o, values: dict, ui: UI, live: bool = False, labe
 
 
 def file_form(wf, action: str, values: Optional[dict] = None, changed: Optional[str] = None, context: Optional[dict] = None,
-              ui: Optional[UI] = None) -> dict:
-    """파일 동작 하나의 폼 — 칸(이름 후보 · 처음 값 · 도움말), 단추의 글, 파일을 고치나. 분석(an)은 고른 분석의 선택지를 더한다."""
+              ui: Optional[UI] = None, files: Optional[Callable[[], List[str]]] = None) -> dict:
+    """파일 동작 하나의 폼 — 칸(이름 후보 · 처음 값 · 도움말), 단추의 글, 파일을 고치나. 분석(an)은 고른 분석의 선택지를 더한다.
+
+    files 는 이 파일을 뺀 다른 작업 파일의 목록을 내는 함수 — 작업 파일을 고르는 칸(compare)이 쓴다."""
     from ..workfile import actions as A
     ui = ui or UI()
     a = A.get(action)
@@ -293,7 +295,7 @@ def file_form(wf, action: str, values: Optional[dict] = None, changed: Optional[
         text = " ".join(raw) if isinstance(raw, list) else ("" if raw is None else str(raw))
         need = g.nargs not in ("?", "*")
         many = g.nargs in ("+", "*")
-        label = g.metavar or g.name
+        label = g.label or g.metavar or g.name
         if g.kind == "analysis":
             choices = [{"value": "", "label": "— 고르기 —"}]
             for n in _analyses_by_group():
@@ -307,8 +309,13 @@ def file_form(wf, action: str, values: Optional[dict] = None, changed: Optional[
             fields.append(_field(key, label, "period", ui, value=text, help=g.help, required=need, placeholder=_placeholder(wf.freq),
                                  freq=wf.freq))
         elif g.kind == "path":
-            fields.append(_field(key, label, "project-file", ui, value=text, help=g.help, required=need, accept=[".csv", ".xlsx"],
+            fields.append(_field(key, label, "project-file", ui, value=text, help=g.help, required=need, accept=list(g.accept),
                                  empty="이 프로젝트에 엑셀·CSV 파일이 없습니다 — 탐색기에서 이 프로젝트 폴더로 옮기면 여기에 나옵니다"))
+        elif g.kind == "workfile":
+            have = list(files()) if files is not None else []
+            fields.append(_field(key, label, "select", ui, value=text, required=need,
+                                 choices=[{"value": "", "label": "— 고르기 —"}] + [{"value": f, "label": f} for f in have],
+                                 help=g.help if have else "이 프로젝트에 다른 작업 파일이 없습니다"))
         else:
             fields.append(_field(key, label, "text", ui, value=text, help=g.help, required=need, many=many,
                                  placeholder="여럿이면 빈칸으로" if many else None, suggest=suggest.get(g.kind) or None))
@@ -704,14 +711,21 @@ def start_screen(files: Sequence[dict], version: str, ui: UI) -> dict:
 
 def head_text(data: dict) -> str:
     """파일 머리의 한 줄 — 파일 · 주기 기간 · 표본 · 고친 차례."""
+    return " · ".join(x["text"] for x in head_parts(data))
+
+
+def head_parts(data: dict) -> List[dict]:
+    """파일 머리의 조각들 — 이으면 head_text 다. do 가 있는 조각은 누르면 그것을 고치는 폼이 열린다(verbs 의 do 와 같은 꼴)."""
     from ..workfile.actions import FREQ_KO
     rng = f"{data['range'][0]}~{data['range'][1]}" if data.get("range") else "기간 없음"
     smpl = "~".join(data["smpl"]) if data.get("smpl") else "–"
     rev = data.get("revision")
-    return (f"{data.get('path') or data.get('file')} · {FREQ_KO.get(data.get('freq'), data.get('freq') or '')} {rng} · 표본 {smpl}"
-            f" · 고친 차례 {rev if rev is not None else '–'}")
+    return [{"text": f"{data.get('path') or data.get('file')}"},
+            {"text": f"{FREQ_KO.get(data.get('freq'), data.get('freq') or '')} {rng}"},
+            {"text": f"표본 {smpl}", "tip": "추정과 풀이에 쓰는 기간", **({"do": {"form": "smpl", "values": {}}} if data.get("smpl") else {})},
+            {"text": f"고친 차례 {rev if rev is not None else '–'}"}]
 
 
 __all__ = ["VOCAB", "BASE", "FALLBACK", "UI", "full_ui", "PROMPTS", "icon", "request", "split_words", "split_lines", "file_form",
-           "new_form", "run_new", "suggest_name", "stem_for", "name_problem", "clean_folder", "start_screen", "head_text",
+           "new_form", "run_new", "suggest_name", "stem_for", "name_problem", "clean_folder", "start_screen", "head_text", "head_parts",
            "PROJECT_FORMS", "EXAMPLE_NAME", "EXAMPLE_TITLE"]

@@ -418,6 +418,10 @@ wf = eqn.datasets.klein("TableF10-3.csv")
 | [`group`](#workfilegroup) | `(name, *members)` | 그룹 객체 — 시리즈·식 여럿에 붙인 이름(D76). 구성원을 주면 그것으로 정하고(있으면 바꾼다), 주지 않으면 있는 그룹을 돌려준다. |
 | `table` | `(name, data, title=None)` | 표 객체(DataFrame·출력 객체·방정식 등). |
 | [`text`](#workfiletext) | `(name, md=None)` | 메모 객체 — Markdown 글 하나(분석의 설명·판단·할 일). 워크파일과 함께 저장된다. |
+| [`refresh`](#workfilerefresh) | `(*names, series=False)` | 낡은 결과를 다시 계산한다 — 낡은 식을 다시 추정하고, 그것을 쓰는 풀이까지 다시 푼다. |
+| [`rename`](#workfilerename) | `(old, new)` | 시리즈나 객체의 이름을 바꾸고, 그 이름을 쓰는 것을 모두 함께 바꾼다 — 값과 추정 결과는 그대로이고 이름만 바뀐다. |
+| [`compare`](#workfilecompare) | `(other)` | 다른 워크파일과 견준다 — 한쪽에만 있는 것, 값이 다른 시리즈, 설정이나 계수가 다른 식, 구성이 다른 모형. 이 워크파일이 a, 다른 쪽이 b. |
+| [`stale`](#workfilestale) | `()` | 낡은 결과 — 추정하거나 푼 뒤에 쓴 자료 · 식 · 시나리오가 바뀐 것들. 저절로 다시 계산하지 않는다. |
 | [`objects`](#workfileobjects) | `()` | 워크파일 객체 목록 표(종류·이름·요약, 시리즈 수 포함). |
 | `show` | `()` | 워크파일 요약(시리즈·객체 목록)을 보인다. |
 | [`save`](#workfilesave) | `(path=None, force=False)` | 워크파일을 `.equion` 파일 하나로 저장한다 — 시리즈·표본·메타데이터·페이지와 방정식(계수·잔차)·모델·시나리오·풀이 결과· 시스템·VAR·VECM·그래프·표·메모. 다시 열면 재추정 없이 그대로 돌아온다(D69 — 글 파일, JSON). |
@@ -1220,6 +1224,134 @@ wf.obj("memo").kind
 # 'text'
 ```
 
+### Workfile.refresh
+
+`refresh(*names, series=False)`
+
+낡은 결과를 다시 계산한다 — 낡은 식을 다시 추정하고, 그것을 쓰는 풀이까지 다시 푼다.
+
+설정은 처음 계산할 때의 것이다: 추정법 · 표본 · 공분산 · 가중치 · 도구변수, 풀이의 구간 · 방식 · 시나리오, 전망의 외생 채우기 규칙.  
+워크파일의 지금 표본은 쓰지 않는다(지금 표본으로 하려면 다시 ls·solve). 하나가 안 되어도 나머지는 한다. 다만 식을 다시 추정하지  
+못하면 그 식을 쓰는 모형은 풀지 않는다.  
+
+**매개변수**
+
+- `*names`: 식 · 모형(그 모형의 낡은 풀이 모두) · '모형:시나리오' — 없으면 낡은 것 모두
+- `series`: True면 식(genr)으로 만든 시리즈 가운데 지금 재료와 맞지 않는 것도 만든 식으로 다시 만든다
+
+**돌려주는 것**
+
+RefreshResult — .done(다시 계산한 것 · 앞뒤) · .failed(못 한 것과 까닭) · .left(아직 낡은 것) · .series(재료와 맞지 않는 시리즈)  
+
+**오류**
+
+- `ValueError`: 모르는 이름 · 아직 추정하거나 풀지 않은 것
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+eq_i = wf.equation("eq_i").ls("I c Y(-1) R")
+eq_cn = wf.equation("eq_cn").tsls("CN c Y CN(-1) @inst G R CN(-1) Y(-1)")
+m = wf.model("toy").merge(eq_i, eq_cn).append("Y = CN + I + G")
+_ = m.solve("2010Q1", "2019Q4")
+_ = wf.genr("R = R + 0.5*@d(2015Q1)")
+[x["object"] for x in wf.stale()]
+# ['eq_i', 'eq_cn', 'toy']
+r = wf.refresh()
+r.text(), wf.stale()
+# ('식 2 · 풀이 1 다시 계산', [])
+```
+
+**관련** — stale
+
+### Workfile.rename
+
+`rename(old, new)`
+
+시리즈나 객체의 이름을 바꾸고, 그 이름을 쓰는 것을 모두 함께 바꾼다 — 값과 추정 결과는 그대로이고 이름만 바뀐다.
+
+시리즈면 식(계수 이름까지) · 항등식 · 시나리오 · 풀이 결과 시리즈(CP_0 …) · 그룹 · 그래프 · 시스템 · VAR 가, 식이면 그것을 쓰는 모형이  
+함께 바뀐다. 메모와 제목 · 설명의 글은 바꾸지 않는다.  
+
+**매개변수**
+
+- `old`: 지금 이름(대소문자는 가리지 않는다)
+- `new`: 새 이름 — 영문자 · 숫자 · 밑줄
+
+**돌려주는 것**
+
+{old, new, kind, renamed: [[옛 이름, 새 이름] …], changed: 함께 바뀐 객체, texts: 옛 이름이 나오는 메모}  
+
+**오류**
+
+- `ValueError`: 없는 이름 · 이미 쓰는 이름 · 함수 이름 · 풀이 결과 시리즈나 시나리오(따로 바꿀 수 없다) — 아무것도 바뀌지 않는다
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+eq = wf.equation("eq_i").ls("I c Y(-1) R")
+wf.rename("R", "RATE")["changed"]
+# [{'kind': 'equation', 'name': 'eq_i'}]
+eq.spec, list(eq.coefs.index), wf.stale()
+# ('I c Y(-1) RATE', ['const', 'Y(-1)', 'RATE'], [])
+```
+
+### Workfile.compare
+
+`compare(other)`
+
+다른 워크파일과 견준다 — 한쪽에만 있는 것, 값이 다른 시리즈, 설정이나 계수가 다른 식, 구성이 다른 모형. 이 워크파일이 a, 다른 쪽이 b.
+
+이름으로 짝을 짓고 같은 기간끼리 견준다. 상대 차이가 1e-9보다 작으면 같은 것으로 본다(컴퓨터마다 끝자리가 다를 수 있다).  
+
+**매개변수**
+
+- `other`: 워크파일이나 .equion 파일의 경로
+
+**돌려주는 것**
+
+{equal, file, series, results, objects, equations, models, others} — series 와 results 는 {only_a, only_b, same, diff}  
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+_ = wf.equation("eq_i").ls("I c Y(-1) R")
+other = eqn.datasets.load("toy_q")
+_ = other.equation("eq_i").ls("I c Y(-1)")
+r = wf.compare(other)
+r["series"]["same"], [x["settings"][0]["b"] for x in r["equations"]]
+# (10, ['I c Y(-1)'])
+```
+
+### Workfile.stale
+
+`stale()`
+
+낡은 결과 — 추정하거나 푼 뒤에 쓴 자료 · 식 · 시나리오가 바뀐 것들. 저절로 다시 계산하지 않는다.
+
+**돌려주는 것**
+
+[{object, kind('equation' · 'solution'), scenario(풀이면), detail(한 문장)}] — 없으면 []  
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+_ = wf.equation("eq_i").ls("I c Y(-1) R")
+wf["R"] = wf["R"] + 0.1
+[(x["object"], x["kind"]) for x in wf.stale()]
+# [('eq_i', 'equation')]
+```
+
+**관련** — refresh
+
 ### Workfile.objects
 
 `objects()`
@@ -1305,6 +1437,7 @@ eqn.Workfile.load(p).name
 | [`liml`](#equationobjectliml) | `(spec, inst=None, cov=None, lags=None)` | 제한정보 최우(LIML, k-class) — 약한 도구에 TSLS보다 덜 치우친다. κ는 stats['liml_kappa']. |
 | [`nls`](#equationobjectnls) | `(spec, start=None, cov=None, lags=None)` | 비선형 최소제곱(NLS) — 식은 `Y = c(1) + c(2)*X^c(3)` 꼴. 기울기는 식을 미분해 정확히 계산한다. |
 | [`set_cov`](#equationobjectset_cov) | `(cov=None, lags=None)` | 계수 공분산만 바꿔 다시 계산한다(계수는 그대로). cov=None이면 보통 공분산. |
+| [`refresh`](#equationobjectrefresh) | `()` | 지금 자료로 다시 추정한다 — 식 · 추정법 · 표본 · 공분산 · 가중치 · 도구변수는 처음 추정할 때의 것 그대로. |
 | [`fixed`](#equationobjectfixed) | `(spec, coefs)` | 다른 곳(다른 프로그램·Python 추정 등)에서 얻은 계수를 고정해 넣는다 — 모델에서 추정식처럼 쓰인다. |
 | [`serial_lm`](#equationobjectserial_lm) | `(lags=2)` | 계열상관 LM 검정(Breusch-Godfrey). 귀무가설: 시차 lags까지 잔차에 계열상관이 없다. AR 오차가 없는 OLS 식. |
 | [`ljungbox`](#equationobjectljungbox) | `(lags=None)` | Ljung-Box Q 검정(잔차 자기상관). 결과의 .table에 시차별 자기상관·Q·p값. 모든 추정법. |
@@ -1504,6 +1637,29 @@ _ = eq.set_cov("hac", lags=4)
 eq.stderrs.round(4).tolist() != before
 # True
 ```
+
+### EquationObject.refresh
+
+`refresh()`
+
+지금 자료로 다시 추정한다 — 식 · 추정법 · 표본 · 공분산 · 가중치 · 도구변수는 처음 추정할 때의 것 그대로.
+
+워크파일의 지금 표본은 쓰지 않는다(지금 표본으로 하려면 ls 등을 다시 부른다). 고정 계수식은 잔차만 다시 셈한다.  
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+_ = wf.smpl("1980Q1", "2009Q4")
+eq = wf.equation("eq_i").ls("I c Y(-1) R", cov="hac")
+_ = wf.smpl("@all")
+wf["R"] = wf["R"] * 2
+eq.refresh().stats["n_obs"], eq.eq.cov_type
+# (120, 'hac')
+```
+
+**관련** — Workfile.refresh
 
 ### EquationObject.fixed
 
@@ -1831,6 +1987,7 @@ f.name, int(f.notna().sum())
 | `scenarios` | `속성` | 시나리오 {이름: ScenarioObject}. |
 | [`solve`](#modelobjectsolve) | `(start=None, end=None, mode='dynamic', scenario=None, **opts)` | 활성(또는 지정) 시나리오로 풀고, 결과를 별칭 시리즈(예: Y_0)로 워크파일에 쓴다(구간 밖은 빈 칸). |
 | [`forecast`](#modelobjectforecast) | `(start, end, exog_fill=None, mode='dynamic', scenario=None, **opts)` | 전망 — 필요하면 기간을 늘리고, exog_fill로 외생 경로를 채운 뒤 푼다. 시작 앞 내생변수 실측과 외생 경로를 미리 진단한다. |
+| [`refresh`](#modelobjectrefresh) | `(scenario=None)` | 푼 것을 지금 자료와 식으로 다시 푼다 — 구간 · 방식 · 풀이 설정은 처음 풀 때의 것 그대로. |
 | [`stochastic`](#modelobjectstochastic) | `(start=None, end=None, reps=100, seed=None, scenario=None, **kw)` | 확률적 모의 — 추정 잔차를 기간마다 다시 뽑아(식 사이 상관 보존) reps번 풀어 평균·표준편차·분위수 띠를 낸다. |
 | [`control`](#modelobjectcontrol) | `(target, instrument, path, start=None, end=None, name=None, scenario=None, **kw)` | 목표 추적 — target(내생)이 path를 따르도록 instrument(외생)를 거꾸로 풀어 시리즈(기본 이름 instrument + '_C')로 쓴다. |
 | [`multipliers`](#modelobjectmultipliers) | `(var, shock, start=None, end=None, scenario=None, **kw)` | 충격 승수 — var(외생)를 shock만큼 바꿨을 때 내생변수의 기간별 반응(충격 − 기준선). |
@@ -2069,6 +2226,38 @@ r = m.forecast("2020Q1", "2020Q4", exog_fill="last")
 r.counts()["ok"]
 # 4
 ```
+
+### ModelObject.refresh
+
+`refresh(scenario=None)`
+
+푼 것을 지금 자료와 식으로 다시 푼다 — 구간 · 방식 · 풀이 설정은 처음 풀 때의 것 그대로.
+
+전망이었으면 전망으로 푼다: 외생 경로는 지금 있는 값을 쓰고, 빈 곳만 처음의 규칙(exog_fill)으로 채운다.  
+
+**매개변수**
+
+- `scenario`: 시나리오 이름(기본: 활성)
+
+**오류**
+
+- `ValueError`: 아직 풀지 않은 시나리오
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+eq_i = wf.equation("eq_i").ls("I c Y(-1) R")
+eq_cn = wf.equation("eq_cn").tsls("CN c Y CN(-1) @inst G R CN(-1) Y(-1)")
+m = wf.model("toy").merge(eq_i, eq_cn).append("Y = CN + I + G")
+_ = m.solve("2010Q1", "2019Q4", mode="static")
+r = m.refresh()
+r.start, r.end, m.refresh().counts()["ok"]
+# ('2010Q1', '2019Q4', 40)
+```
+
+**관련** — Workfile.refresh
 
 ### ModelObject.stochastic
 

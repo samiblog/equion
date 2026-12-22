@@ -333,8 +333,8 @@ class Server:
         if extra:
             raise ValueError(f"{action}: 모르는 선택지 {', '.join(sorted(extra))} (선택지: {', '.join(sorted(kopts)) or '없음'})")
         for g in a.args:                                   # 자료 파일 같은 경로 인자도 폴더 안만 — 한 일 기록에는 폴더 안 상대 경로로
-            if g.kind == "path" and args.get(g.name):
-                args[g.name] = _rel(self.root, inside(self.root, args[g.name], suffix=None))
+            if g.kind in ("path", "workfile") and args.get(g.name):
+                args[g.name] = _rel(self.root, inside(self.root, args[g.name], suffix=EXTENSION if g.kind == "workfile" else None))
         with contextlib.chdir(self.root):                  # 상대 경로는 폴더에서
             res = A.run_action(full, action, args, opts, who=self.who, charts=bool(charts), revision=revision)
         out = {"title": res.title, "md": res.md, "data": res.data, "changed": bool(res.changed), "summary": res.summary,
@@ -375,7 +375,7 @@ class Server:
         cache[full] = (key, wf)
         return wf
 
-    def _data_files(self) -> List[str]:
+    def _data_files(self, kinds=(EXTENSION, ".csv", ".xlsx", ".xls")) -> List[str]:
         """경로 칸의 제안 — 폴더 안의 .equion · csv · 엑셀(숨김·작업 폴더는 빼고, 300개까지)."""
         out, stack = [], [self.root]
         while stack and len(out) < 300:
@@ -390,9 +390,13 @@ class Server:
                 if e.is_dir(follow_symlinks=False):
                     if e.name not in SKIP_DIRS and not e.name.endswith(".eqw"):
                         stack.append(e.path)
-                elif e.name.lower().endswith((EXTENSION, ".csv", ".xlsx", ".xls")):
+                elif e.name.lower().endswith(tuple(kinds)):
                     out.append(_rel(self.root, e.path))
         return sorted(out, key=str.lower)
+
+    def _other_files(self, full: str) -> List[str]:
+        """이 파일을 뺀 다른 작업 파일들 — 견줄 파일을 고르는 칸에."""
+        return [f for f in self._data_files((EXTENSION,)) if f != _rel(self.root, full)]
 
     def complete(self, path: str, text: str, cursor: int = None, history: list = None) -> dict:
         """0.12.0 — 명령 줄의 제안: 지금 치는 낱말에 맞는 이름들(items — 동작 · 시리즈 · 객체 · 함수 · 선택지 · 기간 · 파일),
@@ -403,7 +407,7 @@ class Server:
         if history is not None and not (isinstance(history, list) and all(isinstance(h, str) for h in history)):
             raise ValueError("history 는 글 목록이어야 합니다")
         full = inside(self.root, path)
-        return Q.complete(self._wf(full), text, cursor, files=self._data_files, history=(history or [])[:200])
+        return Q.complete(self._wf(full), text, cursor, files=self._data_files, history=(history or [])[:200], own=_rel(self.root, full))
 
     def history(self, path: str, limit: int = 100) -> dict:
         """0.12.0 — 이 파일의 한 일로 된 명령 기록(새것 먼저 — 명령 · 누가 · 언제 · 결과 한 줄). 보기만 한 명령은 파일에 남지 않는다."""
@@ -527,7 +531,7 @@ class Server:
             raise Denied(f"모르는 동작입니다: {action} — 할 수 있는 것: {', '.join(A.ACTIONS)}")
         full = inside(self.root, path)
         wf = eqfile.read(full)
-        out = U.file_form(wf, action, values, changed, context, self.ui)
+        out = U.file_form(wf, action, values, changed, context, self.ui, files=lambda: self._other_files(full))
         out["revision"] = (wf._source or {}).get("revision")
         return out
 

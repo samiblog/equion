@@ -574,6 +574,7 @@ def _new_actions(tmp):
     _undo_section(tmp)
     _why_section(tmp)
     _out_section(tmp)
+    _refresh_section(tmp)
 
 
 def _edit_cells(tmp):
@@ -886,6 +887,102 @@ def _out_section(tmp):
     except A.ActionError as err:
         said = str(err)
     check("R6 화면의 명령 줄에서는 받지 않고 까닭을 말한다", "터미널에서만" in said, said)
+
+
+def _refresh_section(tmp):
+    print("\n== S. 다시 계산 · 이름 바꾸기 · 견주기 (D79) ==")
+    home = os.path.join(tmp, "다시")
+    os.makedirs(home)
+    f, at = "나라.equion", os.path.join(home, "나라.equion")
+    for a in (["new", f, "--example", "macro_q"], [f, "genr", "YD = Y - G"], [f, "smpl", "1990Q1", "2019Q4"],
+              [f, "est", "eq_c", "dlog(CP) c dlog(YD) dlog(CP(-1))", "--cov", "hac"], [f, "est", "eq_i", "dlog(I) c dlog(Y(-1)) d(RL(-1))"],
+              [f, "est", "eq_m", "dlog(M) c dlog(Y)"],
+              [f, "model", "m1", "--add", "eq_c", "--add", "eq_i", "--identity", "Y = CP + I + G + X - M + SD", "--identity", "YD = Y - G"],
+              [f, "scenario", "m1", "g5", "--shock", "G=+5%@2015Q1:2019Q4"], [f, "solve", "m1", "--start", "2010Q1", "--end", "2019Q4"],
+              [f, "solve", "m1", "--scenario", "g5", "--start", "2010Q1", "--end", "2019Q4"], [f, "smpl", "2000Q1", "2009Q4"]):
+        c, o, e = run(a, home)
+        assert c == 0, (a, e)
+    c, o, e = run([f, "refresh"], home)
+    rev = doc(at)["revision"]
+    check("S1 낡은 것이 없으면 그렇다고 하고 파일을 쓰지 않는다", c == 0 and "낡은 결과가 없습니다" in o and md_shape(o) and rev == len(doc(at)["log"]), f"{o}{e}")
+    run([f, "edit", "RL=9@2001Q1", "Y=800@2005Q1"], home)
+    c, o, e = run([f, "refresh", "--json"], home)
+    j = json.loads(o)
+    d = doc(at)
+    smpl = {x["name"]: (x["saved"]["smpl_start"], x["saved"]["smpl_end"], x["saved"]["cov_type"]) for x in d["objects"] if x["type"] == "equation"}
+    check("S2 낡은 식 둘과 풀이 둘을 한 번에 — 표본 · 공분산은 처음 것(지금 표본이 아니다) · 고친 차례는 하나만 오른다",
+          c == 0 and [(x["object"], x.get("scenario")) for x in j["done"]] == [("eq_i", None), ("eq_m", None), ("m1", "baseline"), ("m1", "g5")]
+          and j["failed"] == [] and j["left"] == [] and smpl["eq_i"][:2] == ("1990Q1", "2019Q4") and smpl["eq_c"][2] == "hac" and d["revision"] == rev + 2, f"{j} {smpl}"[:600])
+    check("S3 식으로 만든 시리즈(YD)의 재료가 바뀐 것을 알린다 — 값은 그대로", [x["name"] for x in j["series"]] == ["YD"] and j["series"][0]["n"] == 1
+          and j["made"] == [] and d["log"][-1]["summary"] == "식 2 · 풀이 2 다시 계산", f"{j['series']} {d['log'][-1]}")
+    c, o, e = run([f, "refresh", "--series"], home)
+    check("S4 --series — 만든 식으로 다시 만들고 그것을 쓰는 식(eq_c)과 풀이까지", c == 0 and md_shape(o) and "| YD | YD = Y - G | 2005Q1 | 1 |" in o
+          and "| eq_c |" in o and "| eq_i |" not in o and "재료와 맞지 않는" not in o, f"{o}{e}"[:1200])
+    c, o, e = run([f, "refresh", "nope"], home)
+    c2, _, e2 = run([f, "refresh", "YD_0"], home)
+    c3, o3, _ = run([f, "refresh", "eq_c"], home)
+    check("S5 모르는 이름 · 풀이 결과의 이름은 3 · 낡지 않은 이름은 그렇다고", c == c2 == 3 and "없습니다" in e and "모형의 이름" in e2 and c3 == 0 and "낡지 않아 그대로 둔 것: eq_c" in o3, e + e2 + o3)
+    # 재료를 지우면 그 식은 못 하고, 그것을 쓰는 모형은 옛 계수로 풀지 않는다
+    run([f, "edit", "RL=9.5@2001Q1"], home)
+    run([f, "delete", "RL"], home)
+    was = {x["name"]: x for x in doc(at)["objects"]}
+    c, o, e = run([f, "refresh"], home)
+    now = {x["name"]: x for x in doc(at)["objects"]}
+    check("S6 못 한 식은 까닭과 함께 앞의 결과 그대로, 그것을 쓰는 모형은 풀지 않는다 — 종료 코드는 0", c == 0 and "## 하지 못한 것" in o and "eq_i" in o
+          and "다시 추정하지 못해 풀지 않았습니다" in o and now["eq_i"] == was["eq_i"] and now["m1"] == was["m1"] and md_shape(o), f"{o}{e}"[:1500])
+    # 값을 손으로 고친 시리즈 · 가져온 시리즈는 다시 만들지 않는다
+    g, gt = "둘째.equion", os.path.join(home, "둘째.equion")
+    for a in (["new", g, "--example", "toy_q"], [g, "genr", "A1 = Y - G"], [g, "genr", "A2 = A1 * 2"], [g, "genr", "Y9 = Y9(-1) + 1"], [g, "genr", "B1 = log(Y)"],
+              [g, "edit", "B1=7@2001Q1"], [g, "genr", "C1 = I + 1"], [g, "edit", "Y=500@2001Q2", "I=100@2001Q3"]):
+        c, o, e = run(a, home)
+    with open(os.path.join(home, "새.csv"), "w", encoding="utf-8") as fh:
+        fh.write("period,C1\n" + "\n".join(f"{y}Q{q},{y}" for y in range(1970, 2020) for q in range(1, 5)))
+    c, o, e = run([g, "import", "새.csv"], home)
+    log = doc(gt)["log"][-1]
+    c, o, e = run([g, "refresh", "--json"], home)
+    check("S7 재료가 바뀐 시리즈 — 이어진 것(A1 → A2)은 A1 부터, 손으로 고친 것(B1) · 가져온 것(C1)은 빼고", log.get("series") == ["C1"]
+          and [x["name"] for x in json.loads(o)["series"]] == ["A1"], f"{log} {o}")
+    c, o, e = run([g, "refresh", "A1", "A2", "--json"], home)
+    j = json.loads(o)
+    wf = eqfile.read(gt)
+    check("S8 이름을 준 시리즈만 다시 — 이어진 것까지 맞는다", [x["name"] for x in j["made"]] == ["A1", "A2"] and j["series"] == []
+          and np.allclose(wf["A2"], 2 * (wf["Y"] - wf["G"]), equal_nan=True), f"{o}{e}")
+
+    # 이름 바꾸기
+    for a in (["new", "셋째.equion", "--example", "macro_q"], ["셋째.equion", "est", "eq_c", "dlog(CP) c dlog(Y)"], ["셋째.equion", "model", "m1", "--add", "eq_c", "--identity", "Y = CP + I + G + X - M + SD"],
+              ["셋째.equion", "solve", "m1", "--start", "2010Q1", "--end", "2019Q4"], ["셋째.equion", "graph", "g1", "CP", "CP_0"]):
+        assert run(a, home)[0] == 0
+    h = os.path.join(home, "셋째.equion")
+    c, o, e = run(["셋째.equion", "rename", "cp", "CONS"], home)
+    text = open(h, encoding="utf-8").read().split('"log"')[0]
+    check("S9 rename — 식 · 모형 · 그래프 · 풀이 결과까지 함께, 옛 이름이 파일에 남지 않는다(한 일 말고)", c == 0 and md_shape(o) and "CP_0 → CONS_0" in o
+          and re.search(r"\bCP(_0)?\b", text) is None and "| 그래프 | g1 | CONS CONS_0 |" in o and run(["check", h])[0] == 0, f"{o}{e}")
+    c, o, _ = run(["셋째.equion", "refresh"], home)
+    c2, o2, _ = run(["셋째.equion", "show", "eq_c"], home)
+    check("S10 바꾼 뒤에도 낡지 않고, 보기도 새 이름으로", "낡은 결과가 없습니다" in o and "dlog(CONS)" in o2 and "낡음" not in o2, o + o2[:300])
+    rev = doc(h)["revision"]
+    bad = [run(["셋째.equion", "rename", a, b], home) for a, b in (("Y", "I"), ("Y", "exp"), ("CONS_0", "Z"), ("nope", "Z"), ("Y", "가"), ("eq_c", "m1"))]
+    check("S11 바꿀 수 없으면 3 과 까닭 · 파일은 그대로", all(b[0] == 3 and b[2].strip() for b in bad) and doc(h)["revision"] == rev, str([b[2] for b in bad]))
+    # 한 일을 스크립트로 다시 돌려도 같은 파일
+    c, script, e = run(["셋째.equion", "log", "--script"], home)
+    check("S12 한 일의 명령에도 남는다", c == 0 and "rename cp CONS" in script, script + e)
+
+    # 견주기
+    shutil.copy(h, os.path.join(home, "넷째.equion"))
+    c, o, e = run(["셋째.equion", "compare", "넷째.equion"], home)
+    check("S13 compare — 같은 내용이면 같다고", c == 0 and "은(는) 같습니다" in o and doc(h)["revision"] == rev, o + e)
+    for a in (["edit", "G=1@2001Q1"], ["est", "eq_c", "dlog(CONS) c dlog(Y) dlog(CONS(-1))"], ["memo", "n1", "넷째에만"], ["smpl", "1990Q1", "2019Q4"]):
+        run(["넷째.equion", *a], home)
+    c, o, e = run(["셋째.equion", "compare", "넷째.equion"], home)
+    c2, o2, _ = run(["셋째.equion", "compare", "넷째.equion", "--json"], home)
+    j = json.loads(o2)
+    check("S14 compare — 값이 다른 시리즈 · 다른 식(글 · 관측 수 · 계수) · 한쪽에만 있는 것 · 표본", c == 0 and md_shape(o)
+          and [x["name"] for x in j["series"]["diff"]] == ["G"] and j["series"]["diff"][0]["first"] == "2001Q1" and j["equations"][0]["name"] == "eq_c"
+          and j["objects"]["only_b"] == [{"name": "n1", "kind": "text"}] and j["file"][0]["what"] == "표본" and "| 메모 | n1 | 넷째.equion |" in o
+          and "## 다른 식" in o and "(없음)" not in o.split("## 다른 식")[0], f"{o}{e}"[:2500])
+    bad = [run(["셋째.equion", "compare", x], home) for x in ("셋째.equion", "없다.equion", "새.csv")]
+    check("S15 compare — 같은 파일 · 없는 파일 · 자료 파일은 3 과 까닭", all(b[0] == 3 for b in bad) and "같은 파일" in bad[0][2] and "없습니다" in bad[1][2] and "작업 파일" in bad[2][2],
+          str([b[2] for b in bad]))
 
 
 def test_suite():

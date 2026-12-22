@@ -180,7 +180,8 @@ def _short(s, n: int = 60) -> str:
 class _Pool:
     """제안할 이름들 — 파일 하나에서 한 번 모은다(시리즈 설명·객체 한 줄)."""
 
-    def __init__(self, wf, files=None):
+    def __init__(self, wf, files=None, own=None):
+        self.own = own                                             # 지금 파일(견줄 파일의 제안에서 뺀다)
         from ..workfile import actions as A
         self.wf = wf
         self.files = files
@@ -300,8 +301,16 @@ def _arg_cands(pool, action: str, arg, pos: List[str]):
         return
     elif k == "path":
         yield from pool.paths()
+    elif k == "workfile":
+        yield from ((n, kind, detail) for n, kind, detail in pool.paths() if n.lower().endswith(".equion") and n != pool.own)
     elif k == "analysis":
         yield from pool.analyses()
+    elif action == "refresh":                                      # 낡음을 보는 것 — 식 · 모형 · 시나리오
+        yield from pool.objects("equation", "model")
+        yield from pool.scenarios()
+    elif action == "rename" and k == "name":                       # 풀이 결과의 이름은 변수를 따라가므로 뺀다
+        yield from ((n, kind, detail) for n, kind, detail in pool.series() if pool.wf is None or n.lower() not in pool.wf._results)
+        yield from pool.objects()
     elif k == "name" or k == "target":
         yield from pool.series()
         yield from pool.objects()
@@ -394,10 +403,11 @@ def _hint(head: str, action, an=None, cur_arg=None, cur_opt=None, opts=None) -> 
             "changes": bool(action.changes) if an is None else False}
 
 
-def complete(wf, text: str, cursor: int = None, files=None, history=None) -> dict:
+def complete(wf, text: str, cursor: int = None, files=None, history=None, own: str = None) -> dict:
     """명령 줄의 제안 — 지금 치는 낱말에 맞는 이름들(items), 흐린 글자(ghost)와 받으면 바꿀 곳(accept), 지금 칠 것의 설명(hint).
 
     text 는 친 글, cursor 는 커서 자리(없으면 끝). files 는 프로젝트의 자료 파일 목록(경로 칸에만 — 함수도 된다), history 는 화면이 기억한 최근 줄(새것 먼저).
+    own 은 files 에서 지금 파일의 이름(견줄 파일로는 제안하지 않는다).
     흐린 글자는 커서가 끝이고 두 글자 넘게 쳤을 때 앞서 친 줄(화면의 기록 → 파일의 한 일)이 이어지면 그 줄의 나머지, 아니면 첫 제안의 나머지."""
     from .. import registry as reg
     from ..workfile import actions as A
@@ -406,7 +416,7 @@ def complete(wf, text: str, cursor: int = None, files=None, history=None) -> dic
     m = _LEAD.match(text)
     base = m.end() if m and m.end() <= cursor else 0
     before = text[base:cursor]
-    pool = _Pool(wf, files)
+    pool = _Pool(wf, files, own)
     toks = [(t.group(0), t.start(), t.end()) for t in _TOK.finditer(before)]
     if toks and toks[-1][2] == len(before) and not before[-1:].isspace():
         cur, done = toks[-1], toks[:-1]

@@ -615,30 +615,34 @@ class Workfile:
             self._check_series_name(name)
             vals = self._as_array(func(self.data))
         else:
-            text = normalize(expr)
-            lhs, rhs = split_equation(text)
-            name = lhs.strip()
-            self._check_series_name(name)
-            rhs = canonicalize_columns(quiet(expand_indicators, self._data, rhs, bare_seas=False), self.data.columns)
-            freq = self.freq
-            ctx = ir.BuildContext(yoy_periods={"Q": 4, "A": 1, "M": 12}.get(freq, 4),
-                                  disable_qoq=(freq == "A"))
-            node = ir.build(convert_at_functions(rhs), ctx)
-            target = self._col(name) or name
-            unknown = sorted(v for v in ir.variables(node) if self._col(v) is None and v != target)
-            if unknown:
-                raise UnknownVariableError(f"워크파일에 없는 시리즈 {unknown}: {expr}")
-            node = _rename_vars(node, {v: self._col(v) or v for v in ir.variables(node)})
-            recursive = any(n == target and lag < 0 for n, lag in ir.leaves(node))
-            if recursive:
-                vals = self._genr_sequential(node, target, smpl)
-            else:
-                vals = ir.evaluate(node, lambda n: self.data[n].to_numpy(dtype=float), length=len(self.data))
+            name, vals, _ = self._genr_values(expr, smpl)
         col = self._col(name) or name
         mask = self._smpl_mask() if smpl else np.ones(len(self.data), dtype=bool)
         old = self.data[col].to_numpy(dtype=float) if col in self.data.columns else np.full(len(self.data), np.nan)
         self._data.set_user_columns({col: np.where(mask, vals, old)})
         return self[col]
+
+    def _genr_values(self, expr: str, smpl: bool = True) -> Tuple[str, np.ndarray, bool]:
+        """'이름 = 식' 을 셈한다(쓰지 않는다) → (이름, 값, 같은 기의 자기 값을 쓰는 식인가 — 다시 하면 두 번 고쳐진다)."""
+        lhs, rhs = split_equation(normalize(expr))
+        name = lhs.strip()
+        self._check_series_name(name)
+        rhs = canonicalize_columns(quiet(expand_indicators, self._data, rhs, bare_seas=False), self.data.columns)
+        freq = self.freq
+        ctx = ir.BuildContext(yoy_periods={"Q": 4, "A": 1, "M": 12}.get(freq, 4),
+                              disable_qoq=(freq == "A"))
+        node = ir.build(convert_at_functions(rhs), ctx)
+        target = self._col(name) or name
+        unknown = sorted(v for v in ir.variables(node) if self._col(v) is None and v != target)
+        if unknown:
+            raise UnknownVariableError(f"워크파일에 없는 시리즈 {unknown}: {expr}")
+        node = _rename_vars(node, {v: self._col(v) or v for v in ir.variables(node)})
+        lags = [lag for n, lag in ir.leaves(node) if n == target]
+        if any(lag < 0 for lag in lags):
+            vals = self._genr_sequential(node, target, smpl)
+        else:
+            vals = ir.evaluate(node, lambda n: self.data[n].to_numpy(dtype=float), length=len(self.data))
+        return name, vals, any(lag >= 0 for lag in lags)
 
     def _genr_sequential(self, node, target, smpl) -> np.ndarray:
         """자기 시차가 있는 식: 표본 안을 앞에서부터 한 기씩 계산(앞 결과를 다음 기가 읽음)."""
@@ -1456,6 +1460,112 @@ class Workfile:
         if md is not None:
             obj.md = str(md)
         return obj
+
+    def refresh(self, *names, series: bool = False):
+        """낡은 결과를 다시 계산한다 — 낡은 식을 다시 추정하고, 그것을 쓰는 풀이까지 다시 푼다.
+
+        설정은 처음 계산할 때의 것이다: 추정법 · 표본 · 공분산 · 가중치 · 도구변수, 풀이의 구간 · 방식 · 시나리오, 전망의 외생 채우기 규칙.
+        워크파일의 지금 표본은 쓰지 않는다(지금 표본으로 하려면 다시 ls·solve). 하나가 안 되어도 나머지는 한다. 다만 식을 다시 추정하지
+        못하면 그 식을 쓰는 모형은 풀지 않는다.
+
+        매개변수
+            *names: 식 · 모형(그 모형의 낡은 풀이 모두) · '모형:시나리오' — 없으면 낡은 것 모두
+            series: True면 식(genr)으로 만든 시리즈 가운데 지금 재료와 맞지 않는 것도 만든 식으로 다시 만든다
+
+        돌려주는 것
+            RefreshResult — .done(다시 계산한 것 · 앞뒤) · .failed(못 한 것과 까닭) · .left(아직 낡은 것) · .series(재료와 맞지 않는 시리즈)
+
+        오류
+            ValueError: 모르는 이름 · 아직 추정하거나 풀지 않은 것
+
+        예
+            >>> wf = eqn.datasets.load("toy_q")
+            >>> eq_i = wf.equation("eq_i").ls("I c Y(-1) R")
+            >>> eq_cn = wf.equation("eq_cn").tsls("CN c Y CN(-1) @inst G R CN(-1) Y(-1)")
+            >>> m = wf.model("toy").merge(eq_i, eq_cn).append("Y = CN + I + G")
+            >>> _ = m.solve("2010Q1", "2019Q4")
+            >>> _ = wf.genr("R = R + 0.5*@d(2015Q1)")
+            >>> [x["object"] for x in wf.stale()]
+            ['eq_i', 'eq_cn', 'toy']
+            >>> r = wf.refresh()
+            >>> r.text(), wf.stale()
+            ('식 2 · 풀이 1 다시 계산', [])
+
+        관련: stale
+        """
+        from .refresh import refresh
+        return refresh(self, names, series=series)
+
+    def rename(self, old: str, new: str) -> dict:
+        """시리즈나 객체의 이름을 바꾸고, 그 이름을 쓰는 것을 모두 함께 바꾼다 — 값과 추정 결과는 그대로이고 이름만 바뀐다.
+
+        시리즈면 식(계수 이름까지) · 항등식 · 시나리오 · 풀이 결과 시리즈(CP_0 …) · 그룹 · 그래프 · 시스템 · VAR 가, 식이면 그것을 쓰는 모형이
+        함께 바뀐다. 메모와 제목 · 설명의 글은 바꾸지 않는다.
+
+        매개변수
+            old: 지금 이름(대소문자는 가리지 않는다)
+            new: 새 이름 — 영문자 · 숫자 · 밑줄
+
+        돌려주는 것
+            {old, new, kind, renamed: [[옛 이름, 새 이름] …], changed: 함께 바뀐 객체, texts: 옛 이름이 나오는 메모}
+
+        오류
+            ValueError: 없는 이름 · 이미 쓰는 이름 · 함수 이름 · 풀이 결과 시리즈나 시나리오(따로 바꿀 수 없다) — 아무것도 바뀌지 않는다
+
+        예
+            >>> wf = eqn.datasets.load("toy_q")
+            >>> eq = wf.equation("eq_i").ls("I c Y(-1) R")
+            >>> wf.rename("R", "RATE")["changed"]
+            [{'kind': 'equation', 'name': 'eq_i'}]
+            >>> eq.spec, list(eq.coefs.index), wf.stale()
+            ('I c Y(-1) RATE', ['const', 'Y(-1)', 'RATE'], [])
+        """
+        from .rename import rename
+        return rename(self, old, new)
+
+    def compare(self, other) -> dict:
+        """다른 워크파일과 견준다 — 한쪽에만 있는 것, 값이 다른 시리즈, 설정이나 계수가 다른 식, 구성이 다른 모형. 이 워크파일이 a, 다른 쪽이 b.
+
+        이름으로 짝을 짓고 같은 기간끼리 견준다. 상대 차이가 1e-9보다 작으면 같은 것으로 본다(컴퓨터마다 끝자리가 다를 수 있다).
+
+        매개변수
+            other: 워크파일이나 .equion 파일의 경로
+
+        돌려주는 것
+            {equal, file, series, results, objects, equations, models, others} — series 와 results 는 {only_a, only_b, same, diff}
+
+        예
+            >>> wf = eqn.datasets.load("toy_q")
+            >>> _ = wf.equation("eq_i").ls("I c Y(-1) R")
+            >>> other = eqn.datasets.load("toy_q")
+            >>> _ = other.equation("eq_i").ls("I c Y(-1)")
+            >>> r = wf.compare(other)
+            >>> r["series"]["same"], [x["settings"][0]["b"] for x in r["equations"]]
+            (10, ['I c Y(-1)'])
+        """
+        from .compare import compare
+        if isinstance(other, str):
+            from . import eqfile
+            other = eqfile.read(other)
+        return compare(self, other)
+
+    def stale(self) -> List[dict]:
+        """낡은 결과 — 추정하거나 푼 뒤에 쓴 자료 · 식 · 시나리오가 바뀐 것들. 저절로 다시 계산하지 않는다.
+
+        돌려주는 것
+            [{object, kind('equation' · 'solution'), scenario(풀이면), detail(한 문장)}] — 없으면 []
+
+        예
+            >>> wf = eqn.datasets.load("toy_q")
+            >>> _ = wf.equation("eq_i").ls("I c Y(-1) R")
+            >>> wf["R"] = wf["R"] + 0.1
+            >>> [(x["object"], x["kind"]) for x in wf.stale()]
+            [('eq_i', 'equation')]
+
+        관련: refresh
+        """
+        from .eqfile import stale
+        return stale(self)
 
     def objects(self) -> TableOutput:
         """워크파일 객체 목록 표(종류·이름·요약, 시리즈 수 포함).

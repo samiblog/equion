@@ -10,6 +10,7 @@ test_workfile.py — 워크파일 API(라이브러리 1단계) 테스트.
   C. 모델 객체: merge(파일·객체)·append·drop·blocks, solve → 별칭 시리즈(엔진 HS와 동일), 시나리오
   D. 전망·확률·control·승수, 그래프·표, params, 오류 메시지
   E. 저장/복원(.equion·옛 .eqw)·옛 Work Table 번들 가져오기
+  F. 다시 계산(refresh)·이름 바꾸기(rename)·견주기(compare) — 처음부터 그렇게 만든 파일과 견준다(D79)
 자료는 패키지의 예제 자료(eqn.datasets.toy_q — 참 모형을 아는 가상 자료)만 쓴다.
 """
 
@@ -32,6 +33,7 @@ os.environ.setdefault("EQUION_UNDO", "0")                  # 사용자 폴더에
 os.chdir(ROOT)
 
 import equion as eqn  # noqa: E402
+from equion.workfile import eqfile  # noqa: E402
 from equion.worktable import WorkTable  # noqa: E402
 
 PASS, FAIL = [], []
@@ -695,6 +697,165 @@ def main():
           and raises(lambda: mm_.stochastic("2015Q1", "2015Q4", reps=0), ValueError, "reps는 1 이상")
           and raises(lambda: wm_.fill("I", method="growth", window=0), ValueError, "window는 1 이상")
           and raises(lambda: wy_.elem("Y", 2000), IndexError, "wf.elem('Y', '2000')"))
+
+    # ==================================================================
+    # F. 다시 계산 · 이름 바꾸기 · 견주기 (0.14.0, D79)
+    # ==================================================================
+    print("\n" + "=" * 80)
+    print("  F. 다시 계산 · 이름 바꾸기 · 견주기 (D79)")
+    print("=" * 80)
+
+    def world(cn="CN", r="R", scale=1.0, smpl=("1980Q1", "2012Q4")):
+        """여러 추정법 · 모형 · 시나리오 · 그 밖의 객체가 든 워크파일 — 이름과 자료를 바꾸어 가며 같은 것을 만든다."""
+        w = eqn.datasets.load("toy_q")
+        if cn != "CN" or r != "R":
+            w._wt.data.data = w.data.rename(columns={"CN": cn, "R": r})
+            w._meta = {{"CN": cn, "R": r}.get(k, k): v for k, v in w._meta.items()}
+        path_ = w[r] + 1                                  # 시나리오의 경로는 자료를 바꾸어도 그대로인 값
+        w[r] = w[r] * scale
+        w.smpl(*smpl)
+        q = {
+            "e_ols": lambda e: e.ls(f"I c Y(-1) {r}"),
+            "e_hac": lambda e: e.ls(f"dlog({cn}) c dlog(Y) dlog({cn}(-1)) @seas", cov="hac", lags=3),
+            "e_yoy": lambda e: e.ls(f"{cn}.yoy c Y.yoy {r}(-1 to -2) @smpl 1990Q1 2009Q4", cov="hc1"),
+            "e_iv": lambda e: e.tsls(f"{cn} c Y {cn}(-1) @inst G {r} {cn}(-1) Y(-1)"),
+            "e_iv2": lambda e: e.tsls(f"{cn} c Y {cn}(-1)", inst=["G", r, f"{cn}(-1)", "Y(-1)"]),
+            "e_wls": lambda e: e.wls(f"I c Y(-1) {r}", weights=f"1/{cn}"),
+            "e_gmm": lambda e: e.gmm(f"{cn} c Y {cn}(-1) @inst G G(-1) {r} {cn}(-1) Y(-1)"),
+            "e_liml": lambda e: e.liml(f"{cn} c Y {cn}(-1) @inst G G(-1) {r} {cn}(-1) Y(-1)"),
+            "e_nls": lambda e: e.nls(f"I = c(1) + c(2)*Y(-1) + c(3)*{r}"),
+            "e_ar": lambda e: e.ls(f"I c Y(-1) {r} ar(1)"),
+            "e_pdl": lambda e: e.ls(f"I c pdl({r}, 4, 2)"),
+            "e_fix": lambda e: e.fixed(f"I c Y(-1) {r}", [5.0, 0.15, -1.0]),
+        }
+        for k, fn in q.items():
+            quiet(fn, w.equation(k))
+        m_ = w.model("m").merge(w.obj("e_ols"), w.obj("e_iv")).append(f"Y = {cn} + I + G")
+        m_.scenario("hi", alias="_h").override(r, path_).exclude("I", "2010Q1", "2010Q4").add_factor(cn, 2.0)
+        quiet(m_.solve, "2008Q1", "2011Q4", scenario="baseline")
+        quiet(m_.solve, "2008Q1", "2011Q4", scenario="hi", mode="static")
+        w.group("grp", cn, "I", f"{cn}_0")
+        w.graph("gr", [cn, r], look={"set": {r: {"axis": "right"}}})
+        quiet(w.system("s").append(f"I c Y(-1) {r}", f"{cn} c Y {cn}(-1)", f"@inst G {r} {cn}(-1) Y(-1)").three_sls)
+        quiet(w.var, "v", [f"dlog({cn})", r], lags=2)
+        w.text("t", f"{cn} 를 설명하는 글")
+        return w
+
+    def body(w, skip=()):
+        d = eqfile.to_document(w)
+        for o_ in d["objects"]:
+            for s_ in o_.get("solved") or []:
+                s_.pop("at", None)
+        d["objects"] = [o_ for o_ in d["objects"] if o_["name"] not in skip]
+        return json.loads(eqfile.dumps({k: v for k, v in d.items() if k not in ("revision", "written_by", "created", "modified", "log", "name", "title")}))
+
+    wa, wb = world(), world(cn="CONS")
+    e_held, m_held = wa.obj("e_iv"), wa.obj("m")
+    got_ = wa.rename("cn", "CONS")
+    da_, db_ = body(wa, skip=("t",)), body(wb, skip=("t",))
+    off_ = [k for k in da_ if da_[k] != db_[k]]
+    check("이름 바꾸기: 처음부터 그 이름으로 만든 파일과 저장한 내용이 같다(열두 추정법 · 모형 · 시나리오 · 시스템 · VAR · 그룹 · 그래프)",
+          not off_ and wa.stale() == [], str(off_))
+    check("이름 바꾸기: 바뀐 것을 알린다 — 풀이 결과 시리즈까지, 메모의 글은 그대로 두고 이름을 댄다",
+          got_["renamed"] == [["CN", "CONS"], ["CN_0", "CONS_0"], ["CN_h", "CONS_h"]] and got_["texts"] == ["t"]
+          and "CN 를" in wa.obj("t").md and {"kind": "model", "name": "m"} in got_["changed"]
+          and not any(x["name"] == "e_ols" for x in got_["changed"]))
+    check("이름 바꾸기: 들고 있던 객체가 그대로 이 워크파일의 것 — 이어서 풀린다",
+          wa.obj("e_iv") is e_held and wa.obj("m") is m_held and "CONS(-1)" in e_held.coefs.index
+          and quiet(m_held.solve, "2009Q1", "2009Q4").counts()["ok"] == 4)
+    wa["R"] = wa["R"] * 1.01
+    old_ = {(x["object"], x.get("scenario")) for x in wa.stale()}
+    wa.rename("R", "RATE")
+    check("이름 바꾸기: 낡은 것은 낡은 채로, 낡지 않은 것은 낡지 않은 채로",
+          {(x["object"], x.get("scenario")) for x in wa.stale()} == old_ and ("e_ols", None) in old_ and ("e_hac", None) not in old_)
+    wa.rename("e_iv", "cons_eq")
+    wa.rename("m", "nara")
+    check("객체의 이름 바꾸기: 모형이 쓰는 식 · 결과 시리즈의 임자도", wa.obj("nara")._eq_names == ["e_ols", "cons_eq"]
+          and all(v.startswith("모델 nara·") for v in wa._results.values()) and "m" not in wa
+          and quiet(wa.obj("nara").solve, "2009Q1", "2009Q4").counts()["ok"] == 4)
+    was_ = body(wa)
+    bad_ = [("Y", "I", "이미 시리즈"), ("Y", "log", "함수"), ("Y", "nara", "이미 model"), ("Y_0", "Z", "풀이 결과"), ("nope", "Z", "아닙니다"),
+            ("Y", "Y", "같습니다"), ("Y", "1a", "쓸 수 없는"), ("nara:hi", "z", "시나리오"), ("nara", "Y", "이미 시리즈"), ("nara", "grp", "이미 group")]
+    check("이름 바꾸기: 못 바꾸는 이름은 까닭을 말하고 아무것도 바뀌지 않는다",
+          all(raises(lambda a=a, b=b: wa.rename(a, b), ValueError, c) for a, b, c in bad_) and body(wa) == was_)
+    wa.rename("Y", "y")
+    check("대소문자만 바꾸기", "y" in wa.data.columns and "Y" not in wa.data.columns and wa.obj("cons_eq").spec.split()[2] == "y")
+    wn_ = eqn.datasets.load("toy_q")
+    wn_["COV"] = wn_["R"]
+    wn_["HAC"] = wn_["R"] + 1
+    quiet(wn_.equation("e").ls, "I c Y(-1) HAC COV", cov="hac")
+    wn_.graph("g_all", ["C*"])
+    before_ = [str(c) for c in wn_.obj("g_all")._columns()]
+    wn_.rename("HAC", "H2")
+    wn_.rename("COV", "ZZ")
+    check("설정 낱말과 같은 시리즈 이름(HAC · COV)도 설정은 건드리지 않는다 · 무늬로 적은 그래프는 그리던 시리즈 그대로",
+          wn_.obj("e").eq.cov_type == "hac" and wn_.obj("e").spec == "I c Y(-1) H2 ZZ" and quiet(wn_.obj("e").refresh).eq.cov_type == "hac"
+          and [str(c) for c in wn_.obj("g_all")._columns()] == ["ZZ" if c == "COV" else c for c in before_])
+
+    wr, wq = world(), world(scale=1.02)
+    wr["R"] = wr["R"] * 1.02
+    wr.smpl("2000Q1", "2005Q4")                          # 지금 표본은 다시 계산과 상관이 없어야 한다
+    n_old = len(wr.stale())
+    res_ = quiet(wr.refresh)
+    wr.smpl("1980Q1", "2012Q4")
+    skip_ = ("s", "v", "m")
+    da_, db_ = body(wr, skip_), body(wq, skip_)
+    check("다시 계산: 바뀐 자료로 처음부터 만든 것과 추정 결과가 비트까지 같다(열두 추정법, 지금 표본과 상관없이)",
+          n_old > 5 and da_["objects"] == db_["objects"] and res_.left == [] and res_.failed == [], str(res_))
+    check("다시 계산: 풀이도 같은 구간 · 방식으로 — 결과 시리즈가 같다",
+          all(np.array_equal(wr[c].to_numpy(), wq[c].to_numpy(), equal_nan=True) for c in ("Y_0", "I_0", "CN_0", "Y_h", "CN_h"))
+          and wr.obj("m")._solved["hi"]["options"]["mode"] == "static")
+    ent_ = {x["object"]: x for x in res_.done if x["kind"] == "equation"}
+    check("다시 계산: 앞뒤를 알린다 — 관련 없는 식은 건드리지 않고, 낡은 것이 없으면 아무것도 하지 않는다",
+          "e_hac" not in ent_ and ent_["e_ols"]["largest"]["name"] == "R" and ent_["e_ols"]["n_obs"][0] == ent_["e_ols"]["n_obs"][1]
+          and [x["scenario"] for x in res_.done if x["kind"] == "solution"] == ["baseline", "hi"]
+          and not quiet(wr.refresh).done and quiet(wr.refresh).text() == "")
+    wr["R"] = wr["R"] + 0.01
+    one_ = quiet(wr.refresh, "e_ols")
+    check("다시 계산: 이름을 주면 그것만 · 모르는 이름은 오류", [x["object"] for x in one_.done] == ["e_ols"] and any(x["object"] == "m" for x in one_.left)
+          and raises(lambda: wr.refresh("nope"), ValueError, "없습니다") and raises(lambda: wr.refresh("gr"), ValueError, "낡음"))
+    keep_ = wr["R"]
+    wr["R"] = np.nan
+    lost_ = quiet(wr.refresh)
+    why_ = {(x["object"], x.get("scenario")): x["why"] for x in lost_.failed}
+    check("다시 계산: 추정하지 못한 식은 까닭과 함께 그대로 두고, 그것을 쓰는 모형은 풀지 않는다",
+          ("e_ols", None) in why_ and "e_ols" in why_[("m", "baseline")] and wr.obj("e_ols").eq is not None
+          and np.isfinite(wr.obj("e_ols").coefs).all() and np.isfinite(wr.elem("Y_0", "2009Q1")), str(lost_))
+    wr["R"] = keep_
+    wf_ = eqn.datasets.load("toy_q")
+    quiet(wf_.equation("a").ls, "I c Y(-1) R")
+    quiet(wf_.equation("b").ls, "CN c Y CN(-1)")
+    mf_ = wf_.model("m").merge(wf_.obj("a"), wf_.obj("b")).append("Y = CN + I + G")
+    quiet(mf_.forecast, "2020Q1", "2020Q4", exog_fill="last")
+    wf_.data.loc[wf_.data.index[-2]:, "G"] = 700.0         # 전망 구간의 외생값을 손으로 적었다
+    wf_["R"] = wf_["R"] * 1.001
+    r_f = quiet(wf_.refresh)
+    check("전망은 전망으로 다시 — 손으로 적은 외생 경로는 그대로", (wf_["G"].iloc[-2:] == 700.0).all() and mf_._solved["baseline"]["action"] == "forecast"
+          and [x["forecast"] for x in r_f.done if x["kind"] == "solution"] == [True] and r_f.left == [])
+
+    wc_, wd_ = world(), world()
+    same_ = wc_.compare(wd_)
+    check("견주기: 같은 파일은 같다", same_["equal"] and same_["series"]["same"] > 5 and same_["objects"]["same"] == len(wc_._objects), str(same_)[:300])
+    wd_["G"] = wd_["G"].where(wd_.data.index != wd_.data.index[10], 999.0)
+    wd_["NEW"] = 1.0
+    quiet(wd_.equation("e_ols").ls, "I c Y(-1)")
+    quiet(wd_.equation("e_hac").ls, "dlog(CN) c dlog(Y) dlog(CN(-1)) @seas")
+    wd_.model("m").append("Q = Y - G")
+    wd_.obj("m").scenario("hi").override("R", 3.0)
+    wd_.delete("gr")
+    df_ = wc_.compare(wd_)
+    eqs_ = {x["name"]: x for x in df_["equations"]}
+    sets_ = {k: {s["what"]: (s["a"], s["b"]) for s in v["settings"]} for k, v in eqs_.items()}
+    check("견주기: 값이 다른 시리즈(처음 다른 기간 · 가장 큰 차이) · 한쪽에만 있는 것",
+          not df_["equal"] and [x["name"] for x in df_["series"]["diff"]] == ["G"] and df_["series"]["diff"][0]["n"] == 1
+          and df_["series"]["diff"][0]["largest"]["b"] == 999.0 and df_["series"]["only_b"] == ["NEW"]
+          and df_["objects"]["only_a"] == [{"name": "gr", "kind": "graph"}])
+    check("견주기: 식의 글과 계수 · 표준오차 방식만 다른 식 · 모형의 항등식과 시나리오",
+          sets_["e_ols"]["식"] == ("I c Y(-1) R", "I c Y(-1)") and any(c["name"] == "R" and c["b"] is None for c in eqs_["e_ols"]["coefs"])
+          and sets_["e_hac"] == {"공분산": ("hac(3)", "보통")} and eqs_["e_hac"]["coefs"] == [] and set(eqs_) == {"e_ols", "e_hac"}
+          and {p_["what"] for p_ in df_["models"][0]["parts"]} == {"항등식", "시나리오 hi의 내용"}, str(df_["models"]))
+    check("견주기: 주기가 다르면 값은 견주지 않는다", not wc_.compare(eqn.datasets.load("toy_a"))["comparable"]
+          and wc_.compare(eqn.datasets.load("toy_a"))["file"][0] == {"what": "주기", "a": "Q", "b": "A"})
 
     print("\n" + "=" * 80)
     total = len(PASS) + len(FAIL)

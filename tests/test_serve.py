@@ -241,7 +241,7 @@ def _main(tmp) -> int:
     kinds = {g["kind"] for a in cat["actions"] for g in a["args"]}
     types = {o_["type"] for a in cat["actions"] for o_ in a["options"]}
     check("D2 인자 종류·선택지 형이 정해진 것만(화면이 칸을 고른다)",
-          kinds <= {"str", "series", "object", "equation", "model", "period", "expr", "path", "text", "name", "analysis",
+          kinds <= {"str", "series", "object", "equation", "model", "period", "expr", "path", "workfile", "text", "name", "analysis",
                     "target", "pct", "cells"} and types <= {"str", "int", "float", "bool", "choice", "list", "dict"}, f"{kinds} {types}")
     an = next(a for a in cat["actions"] if a["name"] == "an")
     check("D3 분석 목록은 파일에서 도는 등록부 분석 그대로 · 분석마다 선택지", [x["name"] for x in an["analyses"]] == A.file_analyses()
@@ -619,6 +619,7 @@ def _main(tmp) -> int:
     _chart_section(tmp)
     _progress_section(tmp)
     _why_section(tmp)
+    _refresh_section(tmp)
     _undo_section(tmp)
 
     print("[J] Lectern에 등록 — equion lectern install · status · uninstall (F5)")
@@ -1489,6 +1490,116 @@ def _values_section(tmp):
           and not any(x["insert"].startswith("CP_0") for x in w.ok("complete", path=F, text="edit CP")["items"]))
     assert C.MAX_EDIT == 1000
     w.close()
+
+
+def _refresh_section(tmp):
+    print("[R] 다시 계산 · 견주기 · 이름 바꾸기 — 화면에서 (D79)")
+    from unittest import mock
+
+    from equion.cli import ui as U
+    root = os.path.join(tmp, "다시")
+    os.makedirs(os.path.join(root, "옛것"))
+    full = {k: list(v) for k, v in U.VOCAB.items()}
+    with mock.patch.dict(os.environ, {"EQUION_UNDO": "1", "EQUION_UNDO_DIR": os.path.join(tmp, "다시 — 되돌리기 자리")}):
+        w = Worker(root)
+        w.ok("hello", protocol=3, client="Lectern Studio", client_version="0.141.0", ui=full)
+        w.ok("run", action="new", values={"source": "example", "example": "macro_q"})
+        F = "나라.equion"
+        path = os.path.join(root, F)
+
+        def line(t):
+            r = w.ok("line", path=F, text=t)
+            return r
+
+        def verbs(*names):
+            return {x["id"]: x for x in w.ok("verbs", path=F, names=list(names))["items"]}
+
+        for t in ("est eq_c dlog(CP) c dlog(Y) --cov hac --lags 3", "est eq_i dlog(I) c dlog(Y(-1)) d(RL(-1))", "est eq_v CP c Y CP(-1) @inst G X CP(-1) --method gmm",
+                  "est eq_w I c Y RL --weights 1/Y", 'model nara --add eq_c --add eq_i --identity "Y = CP + I + G + X - M + SD"',
+                  "scenario nara g5 --shock G=+5%@2015Q1:2019Q4", "solve nara --start 2005Q1 --end 2019Q4", "solve nara --scenario g5 --start 2005Q1 --end 2019Q4"):
+            line(t)
+        o = w.ok("objects", path=F)
+        check("R1 objects — 머리의 조각(parts)을 이으면 head · 누를 수 있는 것은 표본뿐 · 낡은 것이 없으면 stale 은 빈 목록이고 '모두 다시 계산'도 없다",
+              " · ".join(x["text"] for x in o["parts"]) == o["head"] and [x["do"] for x in o["parts"] if "do" in x] == [{"form": "smpl", "values": {}}]
+              and o["stale"] == [] and "file.refresh" not in verbs() and "eq.refresh" not in verbs("eq_i"), f"{o['parts']}")
+        line("edit RL=9@2001Q1")
+        o, v = w.ok("objects", path=F), verbs()
+        check("R2 낡으면 — objects.stale 에 목록, 파일의 할 일에 수와 함께(폼 없이 바로)", [(x["object"], x["kind"], x.get("scenario")) for x in o["stale"]] ==
+              [("eq_i", "equation", None), ("eq_w", "equation", None), ("nara", "solution", "baseline"), ("nara", "solution", "g5")]
+              and v["file.refresh"]["label"] == "모두 다시 계산(4)" and v["file.refresh"]["do"] == {"run": "refresh", "values": {}} and v["file.refresh"]["changes"], f"{o['stale']}")
+        many = verbs("eq_c", "eq_i", "eq_w")
+        check("R3 고른 것의 '다시 계산' — 낡은 것만 이름으로, 낡지 않은 식에는 없다", verbs("eq_i")["eq.refresh"]["do"] == {"run": "refresh", "values": {"a:names": ["eq_i"]}}
+              and "eq.refresh" not in verbs("eq_c") and many["eqs.refresh"]["do"]["values"] == {"a:names": ["eq_i", "eq_w"]} and "model.refresh" in verbs("nara")
+              and verbs("nara:g5")["scen.refresh"]["do"]["values"] == {"a:names": ["nara:g5"]}, f"{many}"[:300])
+        # 진행 줄과 멈춤
+        w.seq += 1
+        n = w.seq
+        w.p.stdin.write((json.dumps({"id": n, "op": "run", "args": {"path": F, "action": "refresh", "values": {}}}, ensure_ascii=False) + "\n").encode("utf-8"))
+        w.p.stdin.flush()
+        steps = []
+        while True:
+            r = w.read()
+            if "progress" not in r:
+                break
+            steps.append(r["progress"])
+        d = r["result"]["data"]
+        check("R4 run refresh — 폼 없이 바로, 답의 done · failed · left · 한 번에 하나의 고친 차례 · 다시 볼 줄은 없다", r["ok"] and r["result"]["changed"]
+              and [(x["object"], x["kind"]) for x in d["done"]] == [("eq_i", "equation"), ("eq_w", "equation"), ("nara", "solution"), ("nara", "solution")]
+              and d["failed"] == [] and d["left"] == [] and w.ok("objects", path=F)["stale"] == [] and r["result"]["revision"] == o["revision"] + 1, f"{r}"[:500])
+        check("R5 진행 줄 — '다시 계산 — 이름', 끝낸 수와 전체(풀이까지)", all(p["text"].startswith("다시 계산 — ") and p["total"] == 4 for p in steps), f"{steps}")
+        u = w.ok("undo", path=F)
+        check("R6 되돌리기 한 번에 앞의 결과(낡은 채)로", len(w.ok("objects", path=F)["stale"]) == 4, f"{u}"[:200])
+        r = w.ok("run", path=F, action="refresh", args={"names": ["eq_i"]})
+        check("R7 이름을 준 것만 · 남은 것은 left 로", [x["object"] for x in r["data"]["done"]] == ["eq_i"] and {x["object"] for x in r["data"]["left"]} == {"eq_w", "nara"})
+        none = [w.ok("run", path=F, action="refresh", args={"names": ["eq_c"]}), w.call("run", path=F, action="refresh", args={"names": ["없음"]})]
+        check("R8 낡지 않은 이름은 changed 가 false · 모르는 이름은 input", none[0]["changed"] is False and none[1]["kind"] == "input", f"{none[1]}")
+        sv, seen = Server(root), [0]
+
+        def late():
+            seen[0] += 1
+            return seen[0] > 3
+        raw = open(path, "rb").read()
+        r = sv.handle({"id": 1, "op": "run", "args": {"path": F, "action": "refresh"}}, stopped=late)
+        check("R9 도중에 멈추면 파일은 그대로", r.get("kind") == "cancelled" and open(path, "rb").read() == raw, f"{r}"[:200])
+        # '다시 추정' 폼의 처음 값 — 그 식의 방법 그대로
+        forms = {k: verbs(k)["eq.reest"]["do"]["values"] for k in ("eq_c", "eq_v", "eq_w")}
+        was = {x["name"]: x for x in doc(path)["objects"]}
+        for k, v in forms.items():
+            w.ok("run", path=F, action="est", values=v)
+        now = {x["name"]: x for x in doc(path)["objects"]}
+        check("R10 '다시 추정' 폼을 그대로 누르면 방법 · 공분산 · 가중치가 그대로(보통 OLS 로 바뀌지 않는다)", forms["eq_c"]["o:cov"] == "hac" and forms["eq_c"]["o:lags"] == "3"
+              and forms["eq_v"]["o:method"] == "gmm" and forms["eq_w"]["o:weights"] == "1/Y" and now["eq_c"] == was["eq_c"] and now["eq_v"] == was["eq_v"], f"{forms}")
+
+        # 견주기
+        shutil.copy(path, os.path.join(root, "옛것", "나라.equion"))
+        shutil.copy(path, os.path.join(root, "둘째.equion"))
+        v = verbs()["file.compare"]
+        fm = w.ok("form", path=F, action="compare")
+        fld = fm["fields"][0]
+        check("R11 견주기 — 보기(고치지 않음)의 폼, 고르는 칸은 아는 낱말(select)에 이 폴더의 다른 작업 파일만", v["group"] == "보기" and v["changes"] is False and v["do"] == {"form": "compare", "values": {}}
+              and fld["kind"] == "select" and [c["value"] for c in fld["choices"]] == ["", "둘째.equion", "옛것/나라.equion"], f"{fld}")
+        a = w.ok("run", path=F, action="compare", values={"a:other": "옛것/나라.equion"})
+        b = w.call("run", path=F, action="compare", args={"other": "../밖.equion"})
+        c = w.call("run", path=F, action="compare", args={"other": ""})
+        check("R12 견주기 — 파일을 고치지 않는다 · 폴더 밖은 denied · 고르지 않으면 input", a["changed"] is False and a["data"]["equal"] and "같습니다" in a["md"] and b["kind"] == "denied"
+              and c["kind"] == "input", f"{a['md'][:200]} {b} {c}")
+
+        # 이름 바꾸기
+        ids = {n: [k for k in verbs(n) if k.endswith(".rename")] for n in ("CP", "eq_c", "nara", "CP_0", "nara:g5")}
+        r = w.ok("run", path=F, action="rename", values={"a:old": "CP", "a:new": "CONS"})
+        check("R13 이름 바꾸기 — 시리즈 · 식 · 모형의 할 일(풀이 결과 · 시나리오에는 없다) · 답의 renamed 로 열린 탭을 옮긴다",
+              ids == {"CP": ["series.rename"], "eq_c": ["eq.rename"], "nara": ["model.rename"], "CP_0": [], "nara:g5": []}
+              and r["data"]["renamed"] == [["CP", "CONS"], ["CP_0", "CONS_0"], ["CP_1", "CONS_1"]] and w.ok("screen", name="object", context={"path": F, "names": ["CONS"]})["names"] == ["CONS"], f"{ids} {r['data']}"[:400])
+        c = [[x["insert"] for x in w.ok("complete", path=F, text=t)["items"]] for t in ("refresh n", "compare ", "rename CON")]
+        check("R14 명령 줄의 제안 — 이름 · 작업 파일만", any(x.startswith("nara") for x in c[0]) and [x.strip().strip('"') for x in c[1]] == ["둘째.equion", "옛것/나라.equion"] and c[2] == ["CONS"], f"{c}")
+        r = w.call("line", path=F, text="compare 둘째.equion", readonly=True)
+        r2 = w.call("line", path=F, text="refresh", readonly=True)
+        check("R15 명령 줄 — compare 는 보기, refresh 는 고치기(readonly 면 denied)", r["ok"] and "한쪽에만 있는 것" in r["result"]["md"] and r["result"]["changed"] is False and r2["kind"] == "denied", f"{r}"[:300])
+        os.replace(os.path.join(root, "둘째.equion"), os.path.join(root, "거시 자료.equion"))
+        c = {x["id"]: x for x in w.ok("verbs", path="거시 자료.equion", names=["Y"])["items"]}["series.show"]
+        check("R16 이름에 빈칸이 있는 파일 — 명령에 큰따옴표로(터미널에 그대로 붙여 돈다)", c["command"] == 'equion "거시 자료.equion" show Y' and '"거시 자료.equion"' in c["tip"]
+              and verbs("Y")["series.show"]["command"] == "equion 나라.equion show Y", f"{c}")
+        w.close()
 
 
 def test_suite():

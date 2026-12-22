@@ -77,6 +77,7 @@
 | `forecast` | 필요하면 기간을 늘리고 외생 경로를 채운 뒤 푼다 | 고친다 | `equion toy.equion forecast m 2020Q1 2021Q4 --exog-fill last` |
 | `memo` | 메모(Markdown 글)를 쓴다 — 분석의 설명·판단·할 일 | 고친다 | `equion toy.equion memo note "소비함수는 2SLS로"` |
 | `graph` | 그래프 객체를 만들거나 고친다 — 모양·축·값·기준선. 시리즈를 적으면 새로 정하고, 적지 않으면 준 것만 고친다(auto 는 자동으로) | 고친다 | `equion toy.equion graph g_y Y CN R --transform yoy --set "R=right level" --title 국민소득` |
+| `refresh` | 낡은 식을 다시 추정하고 그것을 쓰는 풀이까지 다시 푼다 — 추정법·표본·공분산·풀이 구간은 처음 계산할 때의 것 그대로 | 고친다 | `equion toy.equion refresh` |
 | `title` | 파일의 제목·메모 | 고친다 | `equion toy.equion title "소비함수 점검" --note "2026년 1분기 자료"` |
 | `an` | 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 … — 파일에서 도는 분석: `summary` · `unitroot` · `coint` · `diag` · `stability` · `multipliers` · `ecm` · `var` · `vecm` · `stats` · `hist` · `acf` · `corr` · `xcorr` · `granger` · `fevd` · `convert` · `stochastic` | 보기(--keep이면 고친다) | `equion toy.equion an unitroot CN Y --trend ct` |
 | `edit` | 시리즈의 값을 손으로 고친다 — 칸 여럿을 한 번에(하나라도 틀리면 아무것도 고치지 않는다), 풀이 결과는 못 고친다 | 고친다 | `equion toy.equion edit CN=812.3@2019Q4 "Y=1900 1912.5@2019Q3"` |
@@ -90,6 +91,8 @@
 | `system` | 식 여럿을 함께 추정한다(SUR·3SLS·FIML — 오차의 상관과 동시성) — 결과는 시스템 객체로 | 고친다 | `equion 나라.equion system sys1 --add eq_cp --add eq_i --method 3sls` |
 | `fcsteval` | RMSE·MAE·MAPE·Theil U — 예측이 둘이면 Diebold-Mariano 검정(두 예측의 정확도가 같은가) | 보기 | `equion 나라.equion fcsteval Y Y_0 Y_1 --start 2015Q1 --end 2019Q4` |
 | `verbs` | 고른 것으로 할 수 있는 일과 그 명령 — 화면의 오른쪽 메뉴·객체 창과 같은 표 | 보기 | `equion 나라.equion verbs Y CP I` |
+| `rename` | 시리즈나 객체의 이름을 바꾸고 그 이름을 쓰는 식·항등식·시나리오·그룹·그래프까지 함께 바꾼다(다시 계산하지 않는다) | 고친다 | `equion toy.equion rename CN CONS` |
+| `compare` | 다른 작업 파일과 견준다 — 한쪽에만 있는 것, 값이 다른 시리즈, 다른 식(계수까지)과 모형. 어느 파일도 고치지 않는다 | 보기 | `equion toy.equion compare toy-2.equion` |
 <!-- /equion:auto -->
 
 ```bash

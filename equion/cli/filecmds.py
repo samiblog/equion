@@ -20,7 +20,7 @@ from .runner import EXIT_INPUT, EXIT_OK
 def _parser(fname: str) -> argparse.ArgumentParser:
     from ..workfile import actions as A
     from .commands import _Parser               # 사용법 오류도 입력 오류(3) · --json이면 JSON 하나
-    p = _Parser(prog=f"equion {fname}", description="`.equion` 파일 하나를 대상으로 하는 동작 — 보기·자료·추정·모형·메모",
+    p = _Parser(prog=f"equion {A.file_word(fname)}", description="`.equion` 파일 하나를 대상으로 하는 동작 — 보기·자료·추정·모형·메모",
                                 formatter_class=argparse.RawDescriptionHelpFormatter,
                                 epilog="예:\n  " + "\n  ".join(a.example for a in A.actions() if a.example))
     sub = p.add_subparsers(dest="action", metavar="동작", parser_class=_Parser)
@@ -108,7 +108,7 @@ def main_file(argv) -> int:
     if a.name == "an":
         from .. import registry as reg
         if not getattr(args, "analysis", None):
-            return fail(f"분석을 고르세요 — equion {fname} an --help", EXIT_INPUT)
+            return fail(f"분석을 고르세요 — equion {A.file_word(fname)} an --help", EXIT_INPUT)
         x = reg.get(args.analysis)
         pos = {"analysis": args.analysis, "target": args.target}
         opts = {"smpl": getattr(args, "smpl", None), "keep": args.keep,

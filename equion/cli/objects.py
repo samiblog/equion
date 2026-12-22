@@ -12,6 +12,7 @@
 """
 
 import os
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -101,6 +102,7 @@ class Verb:
     tip: str = ""
     default: bool = False                       # 객체 화면의 첫 보기
     when: Optional[Callable[[Any, List[str]], bool]] = None
+    note: Optional[Callable[[Any, List[str]], str]] = None      # 이름표 뒤에 붙일 것(낡은 수 같은)
 
 
 def _an(analysis: str, target: Callable[[Any, List[str]], Any] = None):
@@ -122,6 +124,48 @@ def _not_single_group(wf, ns) -> bool:
 def _has_pdl(wf, ns) -> bool:
     o = wf._objects.get(ns[0].lower())
     return bool(o is not None and getattr(o, "eq", None) is not None and getattr(o.eq, "pdl_terms", None))
+
+
+def _old(wf) -> List[dict]:
+    """낡은 결과 — 할 일 하나마다 자료의 지문을 다시 만들지 않게, 할 일을 고르는 동안(`verbs_for`)만 기억한다."""
+    from ..workfile import eqfile
+    seen = _SEEN.get()
+    if seen is None:
+        return eqfile.stale(wf)
+    if id(wf) not in seen:
+        seen[id(wf)] = eqfile.stale(wf)
+    return seen[id(wf)]
+
+
+_SEEN: ContextVar[Optional[dict]] = ContextVar("equion_verbs_stale", default=None)
+
+
+def _old_names(wf, ns) -> List[str]:
+    """고른 것(식 · 모형 · 시나리오) 가운데 낡은 것."""
+    st = _old(wf)
+    whole = {x["object"].lower() for x in st}
+    part = {f"{x['object']}:{x.get('scenario')}".lower() for x in st if x["kind"] == "solution"}
+    return [n for n in ns if n.lower() in (part if ":" in n else whole)]
+
+
+def _reest(wf, ns) -> Dict[str, Any]:
+    """'다시 추정' 폼의 처음 값 — 그 식의 추정법 · 공분산 · 가중치까지(비워 두면 보통 OLS 로 바뀐다)."""
+    o = wf._objects[ns[0].lower()]
+    out: Dict[str, Any] = {"a:name": ns[0], "a:spec": o.spec or ""}
+    eq = o.eq
+    if eq is None:
+        return out
+    if eq.instruments and "@inst" not in out["a:spec"].lower():        # 도구변수를 따로 준 식(Python)
+        out["a:spec"] += " @inst " + " ".join(eq.instruments)
+    if eq.method in ("gmm", "liml"):
+        out["o:method"] = eq.method
+    if eq.method == "wls":
+        out.update({"o:method": "wls", "o:weights": eq.weights_expr or ""})
+    if eq.cov_type and eq.cov_type != "nonrobust":
+        out["o:cov"] = eq.cov_type
+    if eq.cov_lags is not None:
+        out["o:lags"] = str(eq.cov_lags)
+    return out
 
 
 def _seasonal(wf, ns) -> bool:
@@ -159,12 +203,17 @@ VERBS: Tuple[Verb, ...] = (
     Verb("file.show", "개요", "보기", ("file",), "file", "show", lambda wf, ns: {}, default=True, tip="시리즈·객체·낡은 결과·최근에 한 일"),
     Verb("file.log", "한 일", "보기", ("file",), "file", "log", lambda wf, ns: {}, tip="누가·언제·무엇을 했나"),
     Verb("file.check", "검사", "보기", ("file",), "file", "check", lambda wf, ns: {}, tip="형식과 낡은 결과"),
+    Verb("file.refresh", "모두 다시 계산", "할 일", ("file",), "file", "refresh", lambda wf, ns: {},
+         tip="낡은 식을 다시 추정하고 풀이까지 다시 푼다 — 설정은 처음 계산할 때의 것", when=lambda wf, ns: bool(_old(wf)),
+         note=lambda wf, ns: f"({len(_old(wf))})"),
     Verb("file.edit", "값 고치기", "할 일", ("file",), "file", "edit", lambda wf, ns: {}, form=True,
          tip="시리즈의 값을 표로 — 새 시리즈도 여기서 친다"),
     Verb("file.genr", "새 시리즈(식으로)", "할 일", ("file",), "file", "genr", lambda wf, ns: {}, form=True),
     Verb("file.import", "자료 가져오기", "할 일", ("file",), "file", "import", lambda wf, ns: {}, form=True),
     Verb("file.disagg", "낮은 주기 자료 나누기", "할 일", ("file",), "file", "disagg", lambda wf, ns: {}, form=True,
          when=lambda wf, ns: wf.freq != "A"),
+    Verb("file.compare", "다른 파일과 견주기", "보기", ("file",), "file", "compare", lambda wf, ns: {}, form=True,
+         tip="한쪽에만 있는 것 · 값이 다른 시리즈 · 다른 식과 모형"),
     Verb("file.smpl", "표본", "할 일", ("file",), "file", "smpl", lambda wf, ns: {}, form=True),
     Verb("file.title", "제목", "할 일", ("file",), "file", "title", lambda wf, ns: {"a:text": wf.title or ""}, form=True),
 
@@ -189,12 +238,15 @@ VERBS: Tuple[Verb, ...] = (
     Verb("series.est", "식 추정(이것을 목표로)", "할 일", ("series",), "one", "est",
          lambda wf, ns: {"a:name": _unique(wf, "eq_" + _ident(ns[0]).lower()), "a:spec": f"{ns[0]} c "}, form=True),
     Verb("series.meta", "설명·단위", "할 일", ("series",), "one", "meta", lambda wf, ns: {"a:name": ns[0]}, form=True),
+    Verb("series.rename", "이름 바꾸기", "할 일", ("series",), "one", "rename", lambda wf, ns: {"a:old": ns[0]}, form=True,
+         tip="식 · 모형 · 그래프에 쓰인 것까지 함께"),
     Verb("series.delete", "지우기", "할 일", S1, "one", "delete", lambda wf, ns: {"a:names": list(ns)}, form=True),
 
     # 그룹 하나 (아래 '여럿' 의 할 일도 그룹의 구성원으로 함께 나온다)
     Verb("group.show", "개요", "보기", ("group",), "one", "show", lambda wf, ns: {"a:target": ns[0]}, default=True, tip="구성원의 끝 8기·흐름"),
     Verb("group.edit", "구성원 바꾸기", "할 일", ("group",), "one", "group",
          lambda wf, ns: {"a:name": ns[0], "a:members": list(wf._objects[ns[0].lower()].members)}, form=True),
+    Verb("group.rename", "이름 바꾸기", "할 일", ("group",), "one", "rename", lambda wf, ns: {"a:old": ns[0]}, form=True),
     Verb("group.delete", "지우기", "할 일", ("group",), "one", "delete", lambda wf, ns: {"a:names": list(ns)}, form=True),
 
     # 시리즈 여럿(또는 그룹 — 구성원이 둘 이상)
@@ -237,13 +289,18 @@ VERBS: Tuple[Verb, ...] = (
          lambda wf, ns: {"a:equation": ns[0], "o:what": "recursive"}),
     Verb("eq.lags", "시차 분포(PDL)", "보기", ("equation",), "one", "eqview",
          lambda wf, ns: {"a:equation": ns[0], "o:what": "lags"}, when=_has_pdl),
-    Verb("eq.reest", "다시 추정", "할 일", ("equation",), "one", "est",
-         lambda wf, ns: {"a:name": ns[0], "a:spec": wf._objects[ns[0].lower()].spec or ""}, form=True),
+    Verb("eq.refresh", "다시 계산", "할 일", ("equation",), "one", "refresh", lambda wf, ns: {"a:names": _old_names(wf, ns)},
+         tip="바뀐 자료로 — 추정법 · 표본은 처음 추정할 때의 것", when=lambda wf, ns: bool(_old_names(wf, ns))),
+    Verb("eq.reest", "다시 추정", "할 일", ("equation",), "one", "est", _reest, form=True, tip="식이나 설정을 바꿔 — 표본은 파일의 지금 표본"),
     Verb("eq.model", "모형 만들기", "할 일", ("equation",), "one", "model",
          lambda wf, ns: {"a:name": _unique(wf, "m1"), "o:add": [ns[0]]}, form=True),
+    Verb("eq.rename", "이름 바꾸기", "할 일", ("equation",), "one", "rename", lambda wf, ns: {"a:old": ns[0]}, form=True,
+         tip="그 식을 쓰는 모형도 함께"),
     Verb("eq.delete", "지우기", "할 일", ("equation",), "one", "delete", lambda wf, ns: {"a:names": list(ns)}, form=True),
 
     # 식 여럿
+    Verb("eqs.refresh", "다시 계산", "할 일", ("equation", "model"), "many", "refresh", lambda wf, ns: {"a:names": _old_names(wf, ns)},
+         tip="고른 것 가운데 낡은 것만", when=lambda wf, ns: bool(_old_names(wf, ns))),
     Verb("eqs.system", "시스템 추정", "할 일", ("equation",), "many", "system",
          lambda wf, ns: {"a:name": _unique(wf, "sys1"), "o:add": list(ns)}, form=True, tip="SUR · 3SLS · FIML"),
     Verb("eqs.model", "모형 만들기", "할 일", ("equation",), "many", "model",
@@ -257,10 +314,13 @@ VERBS: Tuple[Verb, ...] = (
     Verb("model.stability", "동태 안정성", "보기", ("model",), "one", "an", _an("stability")),
     Verb("model.multipliers", "충격 승수", "보기", ("model",), "one", "an", _an("multipliers"), form=True),
     Verb("model.stochastic", "확률적 모의", "보기", ("model",), "one", "an", _an("stochastic"), form=True),
+    Verb("model.refresh", "다시 계산", "할 일", ("model",), "one", "refresh", lambda wf, ns: {"a:names": _old_names(wf, ns)},
+         tip="낡은 풀이를 같은 구간과 방식으로 다시 푼다", when=lambda wf, ns: bool(_old_names(wf, ns))),
     Verb("model.solve", "풀기", "할 일", ("model",), "one", "solve", lambda wf, ns: {"a:model": ns[0]}, form=True),
     Verb("model.scenario", "시나리오 만들기", "할 일", ("model",), "one", "scenario",
          lambda wf, ns: {"a:model": ns[0], "a:name": _next_scenario(wf, ns[0])}, form=True),
     Verb("model.forecast", "전망", "할 일", ("model",), "one", "forecast", lambda wf, ns: {"a:model": ns[0]}, form=True),
+    Verb("model.rename", "이름 바꾸기", "할 일", ("model",), "one", "rename", lambda wf, ns: {"a:old": ns[0]}, form=True),
     Verb("model.delete", "지우기", "할 일", ("model",), "one", "delete", lambda wf, ns: {"a:names": list(ns)}, form=True),
 
     # 시나리오 하나('모형:시나리오')
@@ -268,6 +328,8 @@ VERBS: Tuple[Verb, ...] = (
     Verb("scen.solution", "풀이 결과", "보기", ("scenario",), "one", "solution",
          lambda wf, ns: {"a:model": _scen(ns)[0], "o:scenario": _scen(ns)[1]}, tip="이미 푼 결과를 다시 본다",
          when=lambda wf, ns: _solved(wf, *_scen(ns))),
+    Verb("scen.refresh", "다시 계산", "할 일", ("scenario",), "one", "refresh", lambda wf, ns: {"a:names": _old_names(wf, ns)},
+         tip="낡은 풀이를 같은 구간과 방식으로 다시 푼다", when=lambda wf, ns: bool(_old_names(wf, ns))),
     Verb("scen.solve", "이 시나리오로 풀기", "할 일", ("scenario",), "one", "solve",
          lambda wf, ns: {"a:model": _scen(ns)[0], "o:scenario": _scen(ns)[1]}, form=True),
     Verb("scen.edit", "고치기", "할 일", ("scenario",), "one", "scenario",
@@ -283,6 +345,8 @@ VERBS: Tuple[Verb, ...] = (
          lambda wf, ns: {"a:name": ns[0], "a:text": wf._objects[ns[0].lower()].md}, form=True),
     Verb("graph.edit", "차트 고치기", "할 일", ("graph",), "one", "graph", lambda wf, ns: {"a:name": ns[0]}, form=True,
          tip="모양·축·값·기준선을 미리 보며 고친다"),
+    Verb("obj.rename", "이름 바꾸기", "할 일", ("system", "var", "vecm", "graph", "table", "text"), "one", "rename",
+         lambda wf, ns: {"a:old": ns[0]}, form=True),
     Verb("obj.delete", "지우기", "할 일", ("system", "var", "vecm", "graph", "table", "text"), "one", "delete",
          lambda wf, ns: {"a:names": list(ns)}, form=True),
 )
@@ -299,7 +363,7 @@ def _next_scenario(wf, model: str) -> str:
 
 def _fits(v: Verb, wf, names: List[str], kinds: List[str]) -> bool:
     if v.count == "file":
-        return not names
+        return not names and (v.when is None or bool(v.when(wf, names)))
     if not names or any(k not in v.kinds for k in kinds):
         return False
     n = len(_members(wf, names)) if all(k in SERIESLIKE for k in kinds) else len(names)
@@ -311,6 +375,14 @@ def _fits(v: Verb, wf, names: List[str], kinds: List[str]) -> bool:
 
 def verbs_for(wf, path: str, names: Sequence[str], ui=None) -> dict:
     """고른 이름들 → 할 수 있는 일(오른쪽 메뉴·객체 화면 — 보기·할 일). 섞여서 맞는 것이 없으면 message 로 까닭."""
+    token = _SEEN.set({})
+    try:
+        return _verbs_for(wf, path, names, ui)
+    finally:
+        _SEEN.reset(token)
+
+
+def _verbs_for(wf, path: str, names: Sequence[str], ui=None) -> dict:
     from ..workfile import actions as A
     from . import ui as U
     names = [_canon(wf, str(n).strip()) for n in names if str(n).strip()]
@@ -329,14 +401,14 @@ def verbs_for(wf, path: str, names: Sequence[str], ui=None) -> dict:
         a = A.get(v.action)
         try:
             args, opts = U.request(v.action, values)
-            command = f"equion {fname} " + A.command_text(v.action, args, {**a.defaults(), **opts})
+            command = f"equion {A.file_word(fname)} " + A.command_text(v.action, args, {**a.defaults(), **opts})
         except A.ActionError:
             command = None                       # 폼에서 더 적어야 한다
         changes = a.changing(_opts_only(values))
         do, form = {("form" if v.form else "run"): v.action, "values": values}, v.form
         if v.action == "edit" and ui is not None and ui.has("commands", "grid"):      # 값 격자를 아는 화면(D77)에는 폼 대신 격자
             do, form = {"grid": _plain_series(wf, names)}, False
-        items.append({"id": v.id, "label": v.label, "group": v.group, "action": v.action, "form": form, "default": v.default,
+        items.append({"id": v.id, "label": v.label + (v.note(wf, names) if v.note else ""), "group": v.group, "action": v.action, "form": form, "default": v.default,
                       "changes": changes, "command": command,
                       "tip": " — ".join(x for x in (v.tip or (_analysis_help(values) if v.action == "an" else a.help), command) if x),
                       "do": do})
@@ -420,7 +492,7 @@ def object_list(wf, path: str, ui=None) -> dict:
     data = A._overview_data(wf, path)
     data["path"] = path
     return {"path": path, "title": wf.title or wf.name, "revision": (wf._source or {}).get("revision"), "head": U.head_text(data),
-            "sections": sections, "select": "한 파일 안에서 Ctrl·Shift 로 여럿을 고른다 — 시리즈와 그룹은 함께 고를 수 있다"}
+            "parts": U.head_parts(data), "stale": stale, "sections": sections, "select": "한 파일 안에서 Ctrl·Shift 로 여럿을 고른다 — 시리즈와 그룹은 함께 고를 수 있다"}
 
 
 # ---------------------------------------------------------------------------

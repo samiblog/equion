@@ -630,6 +630,6 @@ def check_text(rep: dict) -> str:
         return f"{name}: 형식 문제 {len(rep['problems'])}개\n  " + "\n  ".join(rep["problems"][:20])
     lines = [f"{name}: 문제 없음 — revision {rep['revision']} · 시리즈 {rep['series']} · 객체 {rep['objects']}"]
     if rep["stale"]:
-        lines.append(f"낡은 결과 {len(rep['stale'])}개(지문이 맞지 않음 — 다시 추정하거나 풀면 맞습니다):")
+        lines.append(f"낡은 결과 {len(rep['stale'])}개(지문이 맞지 않음 — `equion 파일 refresh` 로 한꺼번에 다시 계산):")
         lines += [f"  {x['detail']}" for x in rep["stale"]]
     return "\n".join(lines)

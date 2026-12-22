@@ -43,8 +43,10 @@ class Arg:
     name: str
     help: str = ""
     nargs: Optional[str] = None       # None(하나) · "?"(없어도) · "+"(하나 이상) · "*"
-    kind: str = "str"                 # str · series · object · equation · model · period · expr · path · text
+    kind: str = "str"                 # str · series · object · equation · model · period · expr · path · workfile · text
     metavar: Optional[str] = None
+    accept: Tuple[str, ...] = (".csv", ".xlsx")     # path 가 받는 파일(화면의 고르기가 이것만 보인다)
+    label: Optional[str] = None       # 폼에서 칸의 이름(없으면 metavar — 명령줄의 자리 이름에는 띄어쓰기를 두지 않는다)
 
 
 @dataclass
@@ -92,6 +94,7 @@ class Result:
     changed: bool = False
     command: Optional[str] = None     # 한 일에 남긴 명령(run_action 이 채운다)
     view: Optional[str] = None        # 고친 결과의 표를 다시 볼 보기 명령(같은 표가 나오는 것이 있을 때만 — D77)
+    wrote: Optional[List[str]] = None # 이 동작이 쓴 시리즈 — 한 일에 함께 적는다(명령에 이름이 없는 import)
     written: bool = False             # 동작이 파일을 스스로 썼다(되돌리기 — 한 일에 적지 않는다)
 
 
@@ -130,6 +133,20 @@ def get(name: str) -> FileAction:
 # ---------------------------------------------------------------------------
 # 실행
 # ---------------------------------------------------------------------------
+def file_word(path: str) -> str:
+    """명령에 적을 파일 이름 — 빈칸이나 셸이 달리 읽는 글자가 있으면 큰따옴표로 싼다($ · ` 는 큰따옴표 안에서도 풀리므로 작은따옴표).
+
+    예
+        >>> from equion.workfile.actions import file_word
+        >>> file_word("나라.equion"), file_word("거시 자료.equion")
+        ('나라.equion', '"거시 자료.equion"')
+    """
+    path = str(path)
+    if path and re.fullmatch(r"[\w.:/\\+=,~-]+", path) and not path.startswith(("-", "~")):
+        return path
+    return f"'{path}'" if re.search(r"[$`]", path) and "'" not in path else f'"{path}"'
+
+
 def command_text(name: str, args: dict, opts: dict) -> str:
     """한 일 기록에 남길 명령 — 명령줄에 그대로 다시 칠 수 있게(기본값과 같은 선택지는 뺀다)."""
     a = get(name)
@@ -204,6 +221,8 @@ def run_action(path: str, name: str, args: dict = None, opts: dict = None, who: 
             res.command = ctx.command                 # 동작이 줄여 적었을 수 있다(edit)
             if res.changed and not res.written:
                 done = {"at": eqfile.now_iso(), "who": who, "cmd": ctx.command, "summary": res.summary}
+                if res.wrote is not None:
+                    done["series"] = list(res.wrote)      # 가져온 시리즈 — 명령만으로는 무엇을 바꿨는지 알 수 없다(D79)
                 wf._log.append(done)
                 eqfile.write(wf, path)
                 res.data["revision"] = wf._source["revision"]
@@ -456,13 +475,17 @@ def _overview_md(wf, fname: str, limit: int = 40) -> str:
         secs.append(("객체", T.table(f"객체 {len(df)}개", df)))
     st = eqfile.stale(wf)
     if st:
-        secs.append(("낡은 결과", "추정·풀이 뒤에 식이나 자료가 바뀌었습니다 — 다시 추정하거나 풀면 맞습니다.\n\n"
-                     + "\n".join(f"- {x['detail']}" for x in st)))
+        secs.append(("낡은 결과", _stale_text(st)))
     if wf._log:
         df = pd.DataFrame([{"언제": str(x.get("at", ""))[:16].replace("T", " "), "누가": _WHO_KO.get(x.get("who"), x.get("who")),
                             "명령": f"`{x.get('cmd', '')}`", "결과": x.get("summary", "")} for x in wf._log[-5:]])
         secs.append(("최근에 한 일", T.table("최근에 한 일(끝 5개)", df)))
     return _doc(f"{fname} — {wf.title or wf.name}", lead, secs)
+
+
+def _stale_text(items: List[dict]) -> str:
+    """낡은 결과의 목록과 다시 계산하는 길."""
+    return "\n".join(f"- {x['detail']}" for x in items) + "\n\n`refresh` 를 치면 처음의 설정 그대로 한꺼번에 다시 계산합니다."
 
 
 _KIND_KO = {"equation": "식", "model": "모형", "system": "시스템", "var": "VAR", "vecm": "VECM", "graph": "그래프",
@@ -514,7 +537,7 @@ def _show(wf, ctx, target=None, limit=40):
         return _show_object(wf, wf._objects[low], fname)
     col = wf._col(target)
     if col is None:
-        raise ActionError(f"'{target}'은(는) 이 파일의 시리즈도 객체도 아닙니다 — equion {fname} show 로 목록을 봅니다")
+        raise ActionError(f"'{target}'은(는) 이 파일의 시리즈도 객체도 아닙니다 — equion {file_word(fname)} show 로 목록을 봅니다")
     return _show_series(wf, col, fname)
 
 
@@ -708,7 +731,7 @@ def _log(wf, ctx, last=20, script=False):
     fname = os.path.basename(ctx.path)
     items = list(wf._log)
     if script:
-        lines = [f"equion {shlex.quote(fname)} {x['cmd']}" if not str(x.get("cmd", "")).startswith("new ")
+        lines = [f"equion {file_word(fname)} {x['cmd']}" if not str(x.get("cmd", "")).startswith("new ")
                  else f"equion {x['cmd']}" for x in items if x.get("cmd")]
         body = "```powershell\n" + "\n".join(lines) + "\n```" if lines else "한 일이 없습니다."
         return Result("다시 돌릴 명령", _doc(f"{fname} — 다시 돌릴 명령", f"한 일 {len(lines)}개를 차례대로 — 그대로 치면 같은 파일이 됩니다.",
@@ -743,7 +766,7 @@ def _moved(ctx, back: bool) -> Result:
         lines.append(f"- 다시 하려면(`redo`): {_step_text(left['redo'])}")
     secs = [("한 것", "\n".join([lines[0], ""] + lines[1:]).rstrip())]
     if old:
-        secs.append(("낡은 결과", "\n".join(f"- {s['detail']}" for s in old)))
+        secs.append(("낡은 결과", _stale_text(old)))
     rev = wf._source["revision"]
     return Result(what, _doc(f"{fname} — {what}", f"파일은 {'그 일을 하기 전' if back else '그 일을 한 뒤'}의 내용이고, 고친 차례는 {rev} 입니다.", secs),
                   data={"undone" if back else "redone": x, "undo": left["undo"], "redo": left["redo"], "stale": old, "revision": rev},
@@ -772,7 +795,7 @@ def _check(wf, ctx):
     if rep["problems"]:
         secs.append(("형식 문제", "\n".join(f"- {p}" for p in rep["problems"])))
     if rep["stale"]:
-        secs.append(("낡은 결과", "\n".join(f"- {x['detail']}" for x in rep["stale"])))
+        secs.append(("낡은 결과", _stale_text(rep["stale"])))
     lead = ("문제 없음" if rep["ok"] and not rep["stale"] else
             "형식 문제가 있습니다" if not rep["ok"] else f"형식은 맞고 낡은 결과가 {len(rep['stale'])}개 있습니다") + "."
     return Result("검사", _doc(f"{fname} — 검사", lead, secs), data=rep)
@@ -792,7 +815,7 @@ def _import(wf, ctx, file, names=()):
     got = wf.read(file, list(names) or None)
     return Result("가져오기", _doc(f"가져오기 — {os.path.basename(ctx.path)}",
                                 f"{os.path.basename(file)}에서 시리즈 {len(got)}개: {', '.join(got)}. 지금 {_range_text(wf)}."),
-                  data={"series": got}, summary=f"{os.path.basename(file)} → 시리즈 {len(got)}개", changed=True)
+                  data={"series": got}, summary=f"{os.path.basename(file)} → 시리즈 {len(got)}개", changed=True, wrote=got)
 
 
 @action(FileAction("genr", "시리즈 만들기", "자료", True,
@@ -1056,8 +1079,6 @@ def _solve_md(wf, m, r, fname: str, kind: str) -> Result:
     """풀이·전망의 결과 — 표는 `solution`(풀이 결과 보기)과 같은 함수가 만든다."""
     c = r.counts()
     rec = m._solved.get(str(r.scenario).lower())
-    if rec is not None and kind == "전망":
-        rec["action"] = "forecast"                           # 다시 볼 때도 '전망' 으로
     why = r.why()
     if rec is not None and why:
         rec["why"] = why                                     # 다시 볼 때(solution)도 같은 까닭을 — 풀지 않고
@@ -1356,6 +1377,74 @@ def _graph(wf, ctx, name, series=None, **opts):
     return res
 
 
+@action(FileAction("refresh", "다시 계산", "파일", True,
+                   args=[Arg("names", "식 · 모형 · 모형:시나리오 — 비우면 낡은 것 모두", nargs="*", kind="name", metavar="이름")],
+                   options=[Opt("series", "bool", False, help="식(genr)으로 만든 시리즈 가운데 지금 재료와 맞지 않는 것도 만든 식으로 다시")],
+                   help="낡은 식을 다시 추정하고 그것을 쓰는 풀이까지 다시 푼다 — 추정법·표본·공분산·풀이 구간은 처음 계산할 때의 것 그대로",
+                   example="equion toy.equion refresh"))
+def _refresh(wf, ctx, names=(), series=False):
+    def _during(x):
+        return x["first"] if x["first"] == x["last"] else f"{x['first']}~{x['last']}"
+    try:
+        r = wf.refresh(*list(names or ()), series=bool(series))
+    except ValueError as e:
+        raise ActionError(str(e)) from None
+    T, fname = _Tables(), os.path.basename(ctx.path)
+    eqs, sols = ([x for x in r.done if x["kind"] == k] for k in ("equation", "solution"))
+    n = [f"{lab} {len(xs)}개를 다시 {did}" for lab, xs, did in (("시리즈", r.made, "만들고"), ("식", eqs, "추정하고"), ("시나리오", sols, "풀고")) if xs]
+    if n:
+        head, did = n[-1].rsplit(" ", 1)
+        n[-1] = f"{head} {({'만들고': '만들었습니다', '추정하고': '추정했습니다', '풀고': '풀었습니다'})[did]}"
+        lead = ", ".join(n) + "." + (" 표본 · 추정법 · 풀이 구간은 처음 계산할 때의 것 그대로입니다." if r.done else "")
+    else:
+        lead = "다시 계산한 것이 없습니다 — 낡은 결과가 없습니다." if not (r.failed or r.left) else "다시 계산한 것이 없습니다."
+    if r.failed:
+        lead += f" 못 한 것이 {len(r.failed)}개 있습니다. 앞의 결과를 그대로 두었습니다."
+    if r.fresh:
+        lead += f" 낡지 않아 그대로 둔 것: {', '.join(r.fresh)}."
+    secs = []
+    if r.made:
+        secs.append(("다시 만든 시리즈", T.table("다시 만든 시리즈", pd.DataFrame(
+            [{"시리즈": x["name"], "만든 식": x["expr"], "달라진 기간": _during(x), "기간 수": x["n"]} for x in r.made]))))
+    if eqs:
+        rows = []
+        for x in eqs:
+            g = x["largest"] or {}
+            se = g.get("se")
+            rows.append({"식": x["object"], "추정법": x["method"], "앞 관측 수": x["n_obs"][0], "관측 수": x["n_obs"][1], "앞 R²": x["r_squared"][0],
+                         "R²": x["r_squared"][1], "가장 달라진 계수": g.get("name") or "(그대로)", "앞 값": g.get("before"), "새 값": g.get("after"),
+                         "차이(표준오차의 배)": (g["after"] - g["before"]) / se if se else None})
+        secs.append(("다시 추정한 식", T.table("다시 추정한 식 — 앞과 뒤", pd.DataFrame(rows),
+                                         note="가장 달라진 계수는 앞의 표준오차에 견주어 고른 것입니다.")))
+    if sols:
+        rows = []
+        for x in sols:
+            g, c = x["largest"] or {}, x["counts"]
+            rows.append({"모형": x["object"], "시나리오": x["scenario"], "구간": f"{x['start']}~{x['end']}", "정상": c["ok"] + c["partial"],
+                         "실패": c["fallback"] + c["failed"], "가장 달라진 값": f"{g['name']} {g['period']}" if g else "(그대로)",
+                         "앞 값": g.get("before"), "새 값": g.get("after"), "변화(%)": g.get("pct")})
+        body = T.table("다시 푼 모형 — 앞과 뒤", pd.DataFrame(rows), note="가장 달라진 값은 그 변수의 평균 크기에 견주어 고른 것입니다.")
+        lost = [x for x in sols if x.get("why")]
+        if lost:
+            body += "\n\n풀리지 않은 기간이 있습니다. 까닭은 풀이 결과(solution)에 있습니다.\n\n" + "\n".join(
+                f"- {x['object']} · {x['scenario']} — {_why_short(x['why'][0])}" for x in lost)
+        secs.append(("다시 푼 모형", body))
+    if r.failed:
+        secs.append(("하지 못한 것", T.table("하지 못한 것", pd.DataFrame(
+            [{"이름": x["object"] + (f" · {x['scenario']}" if x.get("scenario") else ""), "까닭": x["why"]} for x in r.failed]))))
+    rest = [x for x in r.left if (x["object"], x.get("scenario")) not in {(f["object"], f.get("scenario")) for f in r.failed}]
+    if rest:
+        secs.append(("아직 낡은 결과", "\n".join(f"- {x['detail']}" for x in rest)))
+    if r.series:
+        secs.append(("재료와 맞지 않는 시리즈", "식으로 만든 시리즈의 재료가 뒤에 바뀌었습니다. 값은 만든 때 그대로 두었습니다. 다시 만들려면 `refresh --series` 를 치세요"
+                     " — 그것을 쓰는 식과 모형까지 이어서 다시 계산합니다.\n\n"
+                     + "\n".join(f"- {x['name']} — `{x['expr']}` ({_during(x)}{f' 가운데 {x["n"]}기' if x['n'] > 1 else ''})" for x in r.series)))
+    data = {"done": [{**{k: v for k, v in x.items() if k != "smpl"}} for x in r.done], "failed": r.failed, "left": r.left, "series": r.series,
+            "made": r.made}
+    return Result("다시 계산", _doc(f"다시 계산 — {fname}", lead, secs), data=data, summary=r.text() or "다시 계산한 것이 없음",
+                  changed=bool(r.done or r.made))
+
+
 @action(FileAction("title", "제목", "파일", True,
                    args=[Arg("text", "제목", kind="text", metavar="제목")],
                    options=[Opt("note", help="파일 메모(머리의 note — 한두 문장)", metavar="글")],
@@ -1621,7 +1710,7 @@ def _edit(wf, ctx, cells, extend=False, new=False):
     rows = pd.DataFrame([{"시리즈": c["name"], "기간": c["period"], "앞 값": c["old"], "새 값": c["new"]} for c in ch[:20]])
     secs = [("고친 칸", T.table("고친 칸" + (f"(앞 20개 / {len(ch)}개)" if len(ch) > 20 else ""), rows))] if ch else []
     if fresh:
-        secs.append(("이제 낡은 결과", "\n".join(f"- {x['detail']}" for x in fresh)))
+        secs.append(("이제 낡은 결과", _stale_text(fresh)))
     if len(ch) == 1:
         c = ch[0]
         summary = f"{c['name']} {c['period']}: " + " → ".join("NA" if v is None else C.value_text(v) for v in (c["old"], c["new"]))
@@ -1689,7 +1778,8 @@ _FREQ_RANK = {"A": 0, "Q": 1, "M": 2}
 
 
 @action(FileAction("disagg", "낮은 주기 자료 나누기", "자료", True,
-                   args=[Arg("file", "낮은 주기 자료가 든 파일(.equion·xlsx·csv — 이 프로젝트 안)", kind="path", metavar="파일"),
+                   args=[Arg("file", "낮은 주기 자료가 든 파일(.equion·xlsx·csv — 이 프로젝트 안)", kind="path", metavar="파일",
+                             accept=(".equion", ".csv", ".xlsx")),
                          Arg("series", "그 파일의 시리즈 이름", kind="str", metavar="시리즈")],
                    options=[Opt("name", help="이 파일에 쓸 이름(기본: 같은 이름 — 이 파일에 이미 있으면 이름_Q·이름_M, 있던 시리즈를 덮지 않는다)", metavar="이름"),
                             Opt("method", "choice", "denton", ("denton", "chow-lin", "linear", "constant", "split"),
@@ -2017,3 +2107,115 @@ def _fcsteval(wf, ctx, actual, forecasts, start=None, end=None, h=1):
 def _verbs(wf, ctx, names=()):
     from ..cli import objects as O
     return O.verbs_result(wf, ctx.path, list(names or ()))
+
+
+@action(FileAction("rename", "이름 바꾸기", "자료", True,
+                   args=[Arg("old", "지금 이름 — 시리즈 · 식 · 모형 · 그룹 · 그래프 …", kind="name", metavar="지금이름", label="지금 이름"),
+                         Arg("new", "새 이름(영문자 · 숫자 · 밑줄)", kind="str", metavar="새이름", label="새 이름")],
+                   help="시리즈나 객체의 이름을 바꾸고 그 이름을 쓰는 식·항등식·시나리오·그룹·그래프까지 함께 바꾼다(다시 계산하지 않는다)",
+                   example="equion toy.equion rename CN CONS"))
+def _rename(wf, ctx, old, new):
+    try:
+        r = wf.rename(old, new)
+    except ValueError as e:
+        raise ActionError(str(e)) from None
+    ko = {**_KIND_KO, "series": "시리즈"}
+    T = _Tables()
+    more = r["renamed"][1:]
+    lead = f"{ko.get(r['kind'], r['kind'])} {r['old']}을(를) {r['new']}(으)로 바꾸었습니다. 값과 추정 결과는 그대로입니다."
+    if more:
+        lead += f" 풀이 결과 시리즈도 함께: {', '.join(f'{a} → {b}' for a, b in more)}."
+    secs = []
+    if r["changed"]:
+        rows = [{"종류": ko.get(x["kind"], x["kind"]), "이름": x["name"], "바뀐 뒤": _object_text(wf._objects[x["name"].lower()])} for x in r["changed"]]
+        secs.append(("함께 바뀐 것", T.table("그 이름을 쓰던 객체", pd.DataFrame(rows))))
+    if r["texts"]:
+        secs.append(("그대로 둔 글", f"메모의 글은 바꾸지 않았습니다. 옛 이름이 나오는 메모: {', '.join(r['texts'])}."))
+    return Result("이름 바꾸기", _doc(f"이름 바꾸기 — {os.path.basename(ctx.path)}", lead, secs), data=r,
+                  summary=f"{r['old']} → {r['new']}" + (f" · 함께 바뀐 객체 {len(r['changed'])}" if r["changed"] else ""), changed=True,
+                  view=command_text("show", {"target": r["new"]}, {}) if r["kind"] in ("series", "equation", "model") else None)
+
+
+def _object_text(o) -> str:
+    """객체가 무엇을 쓰는지 한 줄로 — 식의 글, 모형의 식과 항등식, 그룹과 그래프의 구성원."""
+    if o.kind == "equation":
+        return " ".join(str(o.spec or "").split())
+    if o.kind == "model":
+        return " · ".join([*o._eq_names, *o._identities])
+    if o.kind == "system":
+        return " · ".join(str(x) for x in o._lines)
+    return _object_info(o)
+
+
+@action(FileAction("compare", "다른 파일과 견주기", "보기", False,
+                   args=[Arg("other", "견줄 작업 파일(.equion)", kind="workfile", metavar="다른파일", label="견줄 파일")],
+                   help="다른 작업 파일과 견준다 — 한쪽에만 있는 것, 값이 다른 시리즈, 다른 식(계수까지)과 모형. 어느 파일도 고치지 않는다",
+                   example="equion toy.equion compare toy-2.equion"))
+def _compare(wf, ctx, other):
+    if not os.path.isfile(other):
+        raise ActionError(f"견줄 파일이 없습니다: {other}")
+    if not str(other).lower().endswith(eqfile.EXT):
+        raise ActionError(f"작업 파일(.equion)끼리 견줍니다: {other} — 자료 파일이면 먼저 new 로 작업 파일을 만드세요")
+    if os.path.normcase(os.path.realpath(other)) == os.path.normcase(os.path.realpath(ctx.path)):
+        raise ActionError("같은 파일입니다 — 다른 작업 파일을 고르세요")
+    b = eqfile.read(other)
+    r = wf.compare(b)
+    na, nb = os.path.basename(ctx.path), os.path.basename(other)
+    if na.lower() == nb.lower():                           # 이름이 같으면 폴더까지
+        na, nb = "이 파일", str(other).replace(os.sep, "/")
+    ko = {**_KIND_KO, "series": "시리즈", "result": "풀이 결과"}
+    T, secs = _Tables(), []
+    s, z, o = r["series"], r["results"], r["objects"]
+    if r["equal"]:
+        lead = f"{na} 과(와) {nb} 은(는) 같습니다 — 시리즈 {s['same']}개, 풀이 결과 {z['same']}개, 객체 {o['same']}개를 견주었습니다."
+    else:
+        n = [f"{lab} {k}" for lab, k in (("값이 다른 시리즈", len(s["diff"])), ("다른 식", len(r["equations"])), ("다른 모형", len(r["models"])),
+                                         ("다른 풀이 결과", len(z["diff"])), ("그 밖의 다른 객체", len(r["others"]) + len(o["kinds"]))) if k]
+        only = [len(s[k]) + len(z[k]) + len(o[k]) for k in ("only_a", "only_b")]
+        lead = " · ".join(n) + ("." if n else "")
+        if any(only):
+            lead += f"{' ' if n else ''}{na} 에만 있는 것 {only[0]}, {nb} 에만 있는 것 {only[1]}."
+        lead += f"{' ' if lead else ''}같은 것은 시리즈 {s['same']}, 풀이 결과 {z['same']}, 객체 {o['same']}."
+        if not r["comparable"]:
+            lead += " 주기가 달라 시리즈의 값은 견주지 않았습니다."
+    if r["file"]:
+        rows = [{"무엇": x["what"], na: FREQ_KO.get(x["a"], x["a"]), nb: FREQ_KO.get(x["b"], x["b"])} for x in r["file"]]
+        secs.append(("파일", T.table("파일의 다른 점", pd.DataFrame(rows))))
+    lone = [{"종류": ko[k], "이름": n, "있는 파일": f} for k, q in (("series", s), ("result", z)) for f, side in ((na, "only_a"), (nb, "only_b"))
+            for n in q[side]] + [{"종류": ko.get(x["kind"], x["kind"]), "이름": x["name"], "있는 파일": f}
+                                 for f, side in ((na, "only_a"), (nb, "only_b")) for x in o[side]]
+    if lone:
+        secs.append(("한쪽에만 있는 것", _cut(T, "한쪽에만 있는 것", pd.DataFrame(lone))))
+    for q, title in ((s, "값이 다른 시리즈"), (z, "값이 다른 풀이 결과")):
+        if q["diff"]:
+            rows = []
+            for x in q["diff"]:
+                g = x["largest"] or {}
+                rows.append({"시리즈": x["name"], "처음 다른 기간": x["first"] or "(설명만 다름)", "다른 기간 수": x["n"], "한쪽만 값": x["one_side"],
+                             "가장 큰 차이": g.get("period"), na: g.get("a"), nb: g.get("b"), "차이(%)": g.get("pct")})
+            secs.append((title, _cut(T, title, pd.DataFrame(rows))))
+    if r["equations"]:
+        rows = [{"식": x["name"], "무엇": c["what"], na: _fact(c["a"]), nb: _fact(c["b"])} for x in r["equations"] for c in x["settings"]]
+        coef = [{"식": x["name"], "계수": c["name"], na: c["a"], nb: c["b"], "차이(표준오차의 배)": c["se"]} for x in r["equations"] for c in x["coefs"]]
+        body = [_cut(T, "식의 설정과 통계", pd.DataFrame(rows))] if rows else []
+        body += [_cut(T, "다른 계수", pd.DataFrame(coef))] if coef else []
+        secs.append(("다른 식", "\n\n".join(body)))
+    if r["models"]:
+        rows = [{"모형": x["name"], "무엇": c["what"], na: " · ".join(c["a"]) or "(없음)", nb: " · ".join(c["b"]) or "(없음)"}
+                for x in r["models"] for c in x["parts"]]
+        secs.append(("다른 모형", _cut(T, "모형의 다른 점 — 한쪽에만 있는 것", pd.DataFrame(rows))))
+    if r["others"] or o["kinds"]:
+        what = {"series": "시리즈", "members": "구성원", "md": "글", "title": "제목", "look": "모양", "kind": "모양", "lines": "식", "inst": "도구변수",
+                "options": "추정 설정", "lags": "시차", "start": "구간", "end": "구간", "frame": "표의 값"}
+        rows = [{"종류": ko.get(x["kind"], x["kind"]), "이름": x["name"], "다른 것": " · ".join(dict.fromkeys(what.get(k, k) for k in x["what"]))} for x in r["others"]]
+        rows += [{"종류": f"{ko.get(x['a'], x['a'])} · {ko.get(x['b'], x['b'])}", "이름": x["name"], "다른 것": "이름은 같고 종류가 다름"} for x in o["kinds"]]
+        secs.append(("그 밖의 객체", _cut(T, "그 밖의 다른 객체", pd.DataFrame(rows))))
+    return Result("견주기", _doc(f"견주기 — {na} · {nb}", lead, secs), data=dict(r, a=na, b=str(other).replace(os.sep, "/")))
+
+
+def _cut(T, title: str, df: pd.DataFrame, limit: int = 40) -> str:
+    return T.table(title, df.head(limit), note=f"앞의 {limit}개 — 전체 {len(df)}개는 `--json`." if len(df) > limit else None)
+
+
+def _fact(v) -> str:
+    return "(없음)" if v is None else f"{v:.4f}" if isinstance(v, float) else str(v)

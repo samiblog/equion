@@ -239,6 +239,34 @@ class EquationObject:
         self._ensure_fit(force=True)
         return self._adopt(eq, self.spec, loud=False)
 
+    def refresh(self):
+        """지금 자료로 다시 추정한다 — 식 · 추정법 · 표본 · 공분산 · 가중치 · 도구변수는 처음 추정할 때의 것 그대로.
+
+        워크파일의 지금 표본은 쓰지 않는다(지금 표본으로 하려면 ls 등을 다시 부른다). 고정 계수식은 잔차만 다시 셈한다.
+
+        예
+            >>> wf = eqn.datasets.load("toy_q")
+            >>> _ = wf.smpl("1980Q1", "2009Q4")
+            >>> eq = wf.equation("eq_i").ls("I c Y(-1) R", cov="hac")
+            >>> _ = wf.smpl("@all")
+            >>> wf["R"] = wf["R"] * 2
+            >>> eq.refresh().stats["n_obs"], eq.eq.cov_type
+            (120, 'hac')
+
+        관련: Workfile.refresh
+        """
+        old = self._require()
+
+        def build():
+            eq = Equation.restore(old.to_saved(), self._wf._data)
+            eq.wt = self._wf._wt
+            if eq.method == "fixed":
+                eq.set_coefficients(dict(old.regression_results["coefficients"]))
+            else:
+                eq.process()
+            return eq
+        return self._adopt(quiet(build), self.spec)
+
     def fixed(self, spec: str, coefs: Union[Dict[str, float], Sequence[float]]):
         """다른 곳(다른 프로그램·Python 추정 등)에서 얻은 계수를 고정해 넣는다 — 모델에서 추정식처럼 쓰인다.
 
@@ -1683,7 +1711,54 @@ class ModelObject:
                                  f"(예: wf['{v0}'] = wf['{v0}'].fillna(wf['{v0}_0']))")
         r = self.solve(start, end, mode=mode, scenario=scenario, **opts)
         r.fill_fallback = fallback
+        rec = self._solved[str(r.scenario).lower()]
+        rec["action"] = "forecast"                       # 다시 볼 때도 '전망' 으로, 다시 계산할 때(refresh)도 전망으로
+        if exog_fill:
+            rec["exog_fill"] = exog_fill
         return r
+
+    def refresh(self, scenario=None) -> SolveResult:
+        """푼 것을 지금 자료와 식으로 다시 푼다 — 구간 · 방식 · 풀이 설정은 처음 풀 때의 것 그대로.
+
+        전망이었으면 전망으로 푼다: 외생 경로는 지금 있는 값을 쓰고, 빈 곳만 처음의 규칙(exog_fill)으로 채운다.
+
+        매개변수
+            scenario: 시나리오 이름(기본: 활성)
+
+        오류
+            ValueError: 아직 풀지 않은 시나리오
+
+        예
+            >>> wf = eqn.datasets.load("toy_q")
+            >>> eq_i = wf.equation("eq_i").ls("I c Y(-1) R")
+            >>> eq_cn = wf.equation("eq_cn").tsls("CN c Y CN(-1) @inst G R CN(-1) Y(-1)")
+            >>> m = wf.model("toy").merge(eq_i, eq_cn).append("Y = CN + I + G")
+            >>> _ = m.solve("2010Q1", "2019Q4", mode="static")
+            >>> r = m.refresh()
+            >>> r.start, r.end, m.refresh().counts()["ok"]
+            ('2010Q1', '2019Q4', 40)
+
+        관련: Workfile.refresh
+        """
+        sc = self._sc(scenario)
+        rec = self._solved.get(sc.name.lower())
+        if rec is None:
+            raise ValueError(f"{self.name}·{sc.name}은(는) 아직 풀지 않았습니다 — 먼저 solve 나 forecast 로 푸세요")
+        opts = dict(rec.get("options") or {})
+        start, end = opts.pop("start", None), opts.pop("end", None)
+        if rec.get("action") != "forecast":
+            return self.solve(start, end, scenario=sc.name, **opts)
+        wf = self._wf
+        keep = {c: wf.data[c].to_numpy(dtype=float).copy() for c in wf.data.columns}
+        marks = dict(wf._data.indicators)
+        try:
+            return self.forecast(start, end, exog_fill=rec.get("exog_fill"), scenario=sc.name, **opts)
+        except Exception:                                # 채우다 만 외생이 남지 않게
+            if len(wf.data) == len(next(iter(keep.values()), ())):
+                wf._data.set_user_columns({c: a for c, a in keep.items() if c in wf.data.columns
+                                           and not np.array_equal(a, wf.data[c].to_numpy(dtype=float), equal_nan=True)})
+                wf._data._indicators = marks
+            raise
 
     def stochastic(self, start=None, end=None, reps: int = 100, seed: int = None, scenario=None, **kw):
         """확률적 모의 — 추정 잔차를 기간마다 다시 뽑아(식 사이 상관 보존) reps번 풀어 평균·표준편차·분위수 띠를 낸다.
