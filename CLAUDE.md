@@ -209,7 +209,7 @@ uv run pytest                                 # 위 묶음을 한 번에(파일�
   Lectern의 화면 시험은 그 저장소의 `tools/edges/equion.py`·`scen_131.py`(실제 equion을 `EQUION_EXE` → PATH → 옆 저장소 `.venv` 차례로 찾는다).
   **객체 중심(D76, 2026-12-22 — equion 0.12.0)**: 고른 것으로 할 일을 `equion/cli/objects.py`의 표 하나(`VERBS`)가 정하고, 메뉴·Lectern의 오른쪽 메뉴·객체 화면·
   `verbs` 명령(Claude)이 같은 표를 본다. 요청 `objects`·`verbs`·`line`(빠른 실행 줄 — `cli/quick.py`)·`complete`(제안·흐린 글자·설명 줄)·`history`·화면 `object`. Lectern 쪽(객체 목록·여럿 고르기·오른쪽 메뉴·
-  객체 화면·메인 화면 맨 아래의 긴 명령 줄, 낱말 다섯)은 넘길 글 `docs/LECTERN_OBJECTS.md`로 Lectern 세션이 한다 — 그 뒤 새 할 일은 표에 한 줄.
+  객체 화면·메인 화면 맨 아래의 긴 명령 줄, 낱말 다섯)은 넘긴 글 `docs/LECTERN_OBJECTS.md`로 Lectern 세션이 만들었다(Lectern 0.137.0 · Lectern D255) — 이제 새 할 일은 표에 한 줄.
   CI는 2026-11-12부터 꺼 두었다(사용자 지시 — 로컬 시험으로 확인).
 - **그만둔 것**: 데스크톱 앱 Equion Desk(D28~D67의 화면 부분) — `0.2.0rc3`(사전 릴리스)에서 멈춤, 코드는 태그 `desk-v0.2.0rc3`.
   Desk에서 옮겨 쓸 것: 작업 프로세스·등록부 폼·md 렌더러·'Claude에게 맡기기' 요청 글·설치본 만들기(런타임 묶기 — D39).
