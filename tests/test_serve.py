@@ -620,6 +620,7 @@ def _main(tmp) -> int:
     _progress_section(tmp)
     _why_section(tmp)
     _refresh_section(tmp)
+    _facts_section(tmp)
     _undo_section(tmp)
 
     print("[J] Lectern에 등록 — equion lectern install · status · uninstall (F5)")
@@ -1610,6 +1611,83 @@ def _refresh_section(tmp):
         check("R16 이름에 빈칸이 있는 파일 — 명령에 큰따옴표로(터미널에 그대로 붙여 돈다)", c["command"] == 'equion "거시 자료.equion" show Y' and '"거시 자료.equion"' in c["tip"]
               and verbs("Y")["series.show"]["command"] == "equion 나라.equion show Y", f"{c}")
         w.close()
+
+
+def _facts_section(tmp):
+    print("[F] 앞글을 이름-값 짝으로 — facts (D80)")
+    import re
+
+    from equion.cli import ui as U
+    root = os.path.join(tmp, "짝")
+    os.makedirs(root)
+    full = {k: list(v) for k, v in U.VOCAB.items()}
+    old = {**full, "features": [x for x in full["features"] if x != "facts"]}
+    w = Worker(root)
+    w.ok("hello", protocol=3, client="Lectern Studio", client_version="0.142.0", ui=full)
+    w.ok("run", action="new", values={"source": "example", "example": "macro_q"})
+    F = w.ok("list")["files"][0]["path"]
+
+    def run(action, args=None, opts=None, **more):
+        return w.ok("run", path=F, action=action, args=args or {}, opts=opts or {}, **more)
+
+    def pairs(r):
+        return {x["label"]: x["value"] for x in r["facts"]}
+
+    spec = "dlog(CP) c dlog(Y) dlog(CP(-1))"
+    e = run("est", {"name": "eq_c", "spec": spec}, {"cov": "hac"})
+    check("F1 식 — 목표변수 · 방법 · 표본 · 표준오차 · 식의 차례, 식과 이름은 code · md 의 앞글은 그대로",
+          [x["label"] for x in e["facts"]] == ["목표변수", "방법", "표본", "표준오차", "식"] and pairs(e)["식"] == spec and pairs(e)["방법"] == "OLS" and pairs(e)["표준오차"].startswith("HAC")
+          and [x["label"] for x in e["facts"] if x.get("code")] == ["목표변수", "식"] and "OLS 추정 · 목표변수 dlog(CP)" in e["md"].split("## ")[0], f"{e['facts']}")
+    run("est", {"name": "eq_i", "spec": "dlog(I) c dlog(Y)"})
+    run("est", {"name": "eq_m", "spec": "dlog(M) c dlog(Y)"})
+    run("group", {"name": "grp", "members": ["Y", "CP", "I"]})
+    run("model", {"name": "nara"}, {"add": ["eq_c", "eq_i", "eq_m"], "identity": ["Y = CP + I + G + X - M + SD"]})
+    run("scenario", {"model": "nara", "name": "g5"}, {"shock": ["G=+5%@2015Q1:2019Q4"]})
+    run("solve", {"model": "nara"}, {"start": "2010Q1", "end": "2019Q4"})
+    s = run("solve", {"model": "nara"}, {"scenario": "g5", "start": "2010Q1", "end": "2019Q4"})
+    check("F2 풀이 — 시나리오 · 구간 · 풀이(실패의 수까지) · 결과 시리즈", pairs(s)["시나리오"] == "g5(_1)" and pairs(s)["구간"] == "2010Q1~2019Q4" and "정상 40" in pairs(s)["풀이"]
+          and "실패 0" in pairs(s)["풀이"] and "CP_1" in pairs(s)["결과 시리즈"] and "상태" not in pairs(s), f"{s['facts']}")
+
+    # 앞글이 말하는 것은 짝에도 모두 있다 — 앞글 대신 보이므로 빠지면 알림(낡음 · 실패)을 놓친다
+    run("edit", {"cells": ["CP=700@2015Q1"]})
+    seen, lost, marks = 0, [], []
+    for action, args, opts in [("show", {"target": n}, {}) for n in ("Y", "CP_1", "grp", "eq_c", "eq_i", "nara")] + [
+            ("series", {"names": ["Y", "CP"]}, {"last": 8}), ("solution", {"model": "nara"}, {}), ("solution", {"model": "nara"}, {"scenario": "g5"}),
+            ("wald", {"equation": "eq_c", "restrictions": "c(2)=1"}, {}), ("omitted", {"equation": "eq_i", "terms": ["dlog(G)"]}, {}), ("eqview", {"equation": "eq_c"}, {}),
+            ("an", {"analysis": "unitroot", "target": ["Y"]}, {}), ("an", {"analysis": "granger", "target": ["dlog(CP)", "dlog(Y)"]}, {}),
+            ("system", {"name": "sys1"}, {"add": ["eq_i", "eq_m"]}), ("forecast", {"model": "nara", "start": "2025Q1", "end": "2025Q4"}, {"exog_fill": "growth"})]:
+        r = run(action, args, opts)
+        lead = r["md"].split("\n## ")[0].split("\n", 1)[1]
+        said = " ".join(f"{x['label']} {x['value']}" for x in r["facts"])
+        miss = [x for x in re.findall(r"[A-Za-z0-9_.~%]+|낡음|실패|대체|귀무가설|마지막 값", lead) if x.strip(".~") and x.strip(".~") not in said]
+        seen += 1
+        lost += [(action, args, miss)] if miss else []
+        marks += [x["value"] for x in r["facts"] if "**" in x["value"] or "`" in x["value"] or not x["value"]]
+    check("F3 앞글의 이름 · 수 · 알림은 짝에 모두 있다(결과 열여섯 가지)", seen == 16 and not lost, f"{lost}"[:900])
+    check("F4 값은 보일 글 그대로 — Markdown 표시도 빈 값도 없다", not marks, f"{marks}"[:300])
+    st = run("show", {"target": "eq_c"})
+    so = run("solution", {"model": "nara"}, {"scenario": "g5"})
+    check("F5 낡은 결과는 '상태' 로 알린다 — 식과 풀이", pairs(st)["상태"].startswith("낡음") and pairs(so).get("상태", "").startswith("낡음"), f"{st['facts']} {so['facts']}"[:600])
+
+    def view(*names):
+        return next(b for b in w.ok("screen", name="object", context={"path": F, "names": list(names)})["blocks"] if b.get("id") == "view")
+
+    v = {n: view(n) for n in ("Y", "CP_1", "grp", "eq_c", "nara")}
+    check("F6 객체 창 — 머리가 이미 말한 것은 뺀다: 시리즈의 개요는 [], 그룹은 표본만, 식은 그대로", v["Y"]["facts"] == [] == v["CP_1"]["facts"] and [x["label"] for x in v["grp"]["facts"]] == ["표본"]
+          and v["eq_c"]["facts"] == st["facts"] and v["nara"]["facts"], f"{[(k, x.get('facts')) for k, x in v.items()]}"[:600])
+    a, b = run("show", {"target": "Y"}, context={"names": ["Y"]}), run("show", {"target": "Y"})
+    c = run("show", {"target": "CP"}, context={"names": ["Y"]})
+    check("F7 run 에 창의 이름(context.names)을 주면 창과 같은 규칙, 주지 않으면 모두", a["facts"] == [] and [x["label"] for x in b["facts"]][:2] == ["설명", "값이 있는 기간"] and c["facts"], f"{a['facts']} {b['facts']}")
+    ln = w.ok("line", path=F, text="show eq_i")
+    sm = run("smpl", {"start": "1985Q1", "end": "2019Q4"})
+    check("F8 명령 줄의 답에도 · 짝이 없는 결과에는 칸이 없다", pairs(ln)["식"] == "dlog(I) c dlog(Y)" and "facts" not in sm and "facts" not in w.ok("line", path=F, text="?"))
+    md = w.ok("run", path=F, action="show", args={"target": "eq_i"})["md"]
+    w.close()
+    w = Worker(root)
+    w.ok("hello", protocol=3, client="Lectern Studio", client_version="0.141.0", ui=old)
+    r = w.ok("run", path=F, action="show", args={"target": "eq_i"})
+    check("F9 facts 를 알리지 않은 화면에는 보내지 않는다 — md 는 글자까지 같다", "facts" not in r and "facts" not in view("Y") and r["md"] == md)
+    w.close()
 
 
 def test_suite():

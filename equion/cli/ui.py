@@ -24,7 +24,8 @@ VOCAB: Dict[str, Tuple[str, ...]] = {
     "commands": ("open", "form", "run", "view", "docs", "ask", "object", "grid"),      # grid: 0.13.0 — 값 격자(D77)
     "features": ("suggest", "suffix", "more", "sections", "preview", "live", "notice",
                  "objects", "multi", "verbs", "object-screen", "quickline",       # 0.12.0 — 객체 중심(D76)
-                 "preview-chart", "row-fields"),      # 0.13.0 — 미리보기의 차트 · 한 줄에 놓는 칸(D77)
+                 "preview-chart", "row-fields",       # 0.13.0 — 미리보기의 차트 · 한 줄에 놓는 칸(D77)
+                 "facts"),                            # 앞글을 이름-값 짝으로 보인다(D80)
     "icons": ("equation", "model", "note", "chart", "table", "other", "series", "group", "scenario"),
 }
 BASE: Dict[str, Tuple[str, ...]] = {

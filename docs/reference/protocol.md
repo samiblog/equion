@@ -71,7 +71,7 @@ equion serve --stdio 폴더 [--who lectern]
 | blocks | md · form · list · buttons |
 | fields | text · textarea · number · check · select · cards · buttons · project-file · project-folder · period |
 | commands | open · form · run · view · docs · ask · object · grid |
-| features | suggest · suffix · more · sections · preview · live · notice · objects · multi · verbs · object-screen · quickline · preview-chart · row-fields |
+| features | suggest · suffix · more · sections · preview · live · notice · objects · multi · verbs · object-screen · quickline · preview-chart · row-fields · facts |
 | icons | equation · model · note · chart · table · other · series · group · scenario |
 
 - **블록**: `md` 는 Lectern 문서 조각, `form` 은 그 자리에 동작의 폼(form 요청으로 받는다), `list` 는 누르면 명령을 하는 줄들(비었을 때의 글 `empty`), `buttons` 는 단추들(`primary` 하나를 두드러지게, 아래 `note`).
@@ -133,6 +133,17 @@ equion serve --stdio 폴더 [--who lectern]
  "failed": [{"object": "eq_v", "kind": "equation", "why": "…"}], "left": [], "series": [{"name": "YD", "expr": "YD = Y - G", "n": 1, "first": "2001Q2", "last": "2001Q2"}], "made": []}
 ```
 
+- **앞글을 이름-값 짝으로**(facts — 0.14.0 다음 판): 화면이 features 에 `facts` 를 알리면, 앞글(제목과 첫 h2 사이의 문단)을 짝으로 나눈 것이 md 옆에 온다. run · line 의 답과 객체 화면의 보기 블록(id `view`)에 있다. 화면은 앞글 대신 이 짝들을 보인다. md 는 그대로이므로 보고서에는 앞글이 나간다.
+
+```json
+"facts": [{"label": "목표변수", "value": "dlog(CP)", "code": true}, {"label": "방법", "value": "OLS"}, {"label": "표본", "value": "1980Q3~2024Q4"},
+          {"label": "표준오차", "value": "HAC"}, {"label": "식", "value": "dlog(CP) c dlog(Y) dlog(CP(-1))", "code": true},
+          {"label": "상태", "value": "낡음 — 추정 뒤 식이나 자료가 바뀌었습니다(다시 추정하면 맞습니다)"}]
+```
+
+  - `value` 는 보일 글 그대로다(Markdown 이 아니다). `code` 가 참이면 식이나 이름이라 고정폭으로 보인다. 이름표와 차례는 결과마다 다르고 화면은 그 말을 읽지 않는다.
+  - 앞글이 말하는 것은 짝에 모두 있다. 낡음과 풀지 못한 기간의 수도 짝으로 온다. 칸이 없으면 짝이 없는 결과이니 앞글을 보인다. 빈 목록이면 창의 머리가 이미 다 말한 것이라 앞글도 보이지 않는다.
+  - 객체 화면의 보기 블록에서는 머리가 말한 것을 뺀다(시리즈의 개요는 빈 목록, 그룹은 표본만). 그 창의 보기 단추를 run 으로 부를 때 `context` 에 `{"names": [창의 이름]}` 을 주면 같은 규칙으로 온다. 주지 않으면 짝이 모두 온다.
 - **이름 바꾸기**(`rename`)의 `data.renamed` 는 `[[옛 이름, 새 이름], …]` 이다 — 풀이 결과 시리즈까지. 화면은 이것으로 열린 창과 고른 것을 옮긴다. 그 일을 되돌리거나 다시 할 때도 같은 칸이 온다(되돌리면 거꾸로).
 - **견주기**(`compare`)의 폼은 칸 하나(select)이고 고를 것은 이 파일을 뺀 폴더 안의 작업 파일이다. 폴더 밖의 경로는 `denied`.
 

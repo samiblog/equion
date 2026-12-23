@@ -96,6 +96,7 @@ class Result:
     view: Optional[str] = None        # 고친 결과의 표를 다시 볼 보기 명령(같은 표가 나오는 것이 있을 때만 — D77)
     wrote: Optional[List[str]] = None # 이 동작이 쓴 시리즈 — 한 일에 함께 적는다(명령에 이름이 없는 import)
     written: bool = False             # 동작이 파일을 스스로 썼다(되돌리기 — 한 일에 적지 않는다)
+    facts: Optional[List[dict]] = None    # 앞글(첫 절 앞의 문단)을 이름-값 짝으로(D80) — 앞글이 말하는 것을 모두 담는다. None 이면 짝이 없다
 
 
 @dataclass
@@ -349,6 +350,11 @@ def _doc(title: str, lead: str, sections: Sequence[Tuple[str, str]] = ()) -> str
     return "\n".join(out).rstrip() + "\n"
 
 
+def _facts(*items) -> List[dict]:
+    """앞글의 이름-값 짝 — (이름, 값) 또는 (이름, 값, "code"). 값은 그대로 보일 글이고(Markdown 이 아니다) 빈 것은 싣지 않는다."""
+    return [{"label": x[0], "value": str(x[1]), **({"code": True} if len(x) > 2 else {})} for x in items if x[1] not in (None, "")]
+
+
 _CHARTS = [True]                      # 이번 동작이 차트 블록을 넣나(run_action이 정한다)
 
 
@@ -564,7 +570,9 @@ def _show_series(wf, col: str, fname: str) -> Result:
     frame = wf.data[[col]].iloc[s0:e0 + 1]
     secs = [("요약", T.table("요약 통계", st)), ("마지막 값", T.table("끝 8기", tl)),
             ("흐름", T.chart(f"{col}(표본 {wf._label(frame.index[0])}~{wf._label(frame.index[-1])})", _line_spec(frame, wf)))]
-    return Result(col, _doc(f"{col} — {fname}", lead, secs), data={"name": col, "meta": meta, **stats})
+    return Result(col, _doc(f"{col} — {fname}", lead, secs), data={"name": col, "meta": meta, **stats},
+                  facts=_facts(("설명", meta.get("desc")), ("값이 있는 기간", f"{stats['first']}~{stats['last']} ({stats['n']}기)"), ("단위", unit),
+                               ("풀이 결과", wf._results.get(col.lower()))))
 
 
 def _show_object(wf, o, fname: str) -> Result:
@@ -606,12 +614,15 @@ def _show_group(wf, o, title, T) -> Result:
     secs = [("끝 8기", T.table(f"그룹 {o.name} 값(끝 8기)", df))]
     if len(frame):
         secs.append(("흐름", T.chart(f"그룹 {o.name}", _line_spec(frame, wf))))
-    return Result(o.name, _doc(title, lead, secs), data={"name": o.name, "kind": "group", "members": list(o.members)})
+    return Result(o.name, _doc(title, lead, secs), data={"name": o.name, "kind": "group", "members": list(o.members)},
+                  facts=_facts(("구성원", f"{len(o.members)}개: {', '.join(o.members)}"),
+                               ("표본", f"{wf._label(frame.index[0])}~{wf._label(frame.index[-1])}" if len(frame) else None)))
 
 
 def _show_equation(wf, o, title, T) -> Result:
     if o.eq is None:
-        return Result(o.name, _doc(title, f"추정 전입니다 — 식: `{o.spec}`"), data={"name": o.name, "kind": "equation", "spec": o.spec})
+        return Result(o.name, _doc(title, f"추정 전입니다 — 식: `{o.spec}`"), data={"name": o.name, "kind": "equation", "spec": o.spec},
+                      facts=_facts(("상태", "추정 전"), ("식", o.spec, "code")))
     eq = o.eq
     rr = eq.regression_results or {}
     st = eq.statistics or {}
@@ -639,7 +650,10 @@ def _show_equation(wf, o, title, T) -> Result:
             "std_errors": {k: _num((rr.get("std_errors") or {}).get(k)) for k in names},
             "p_values": {k: _num((rr.get("p_values") or {}).get(k)) for k in names},
             "statistics": {k: _num(st.get(k)) for k, _ in keys if k in st}, "stale": stale}
-    return Result(o.name, _doc(title, lead, secs), data=data)
+    facts = _facts(("목표변수", eq.dependent_var, "code"), ("방법", (st.get("method") or eq.method).upper()), ("표본", smpl),
+                   ("표준오차", covtxt.replace(" · 표준오차 ", "")), ("식", o.spec, "code"),
+                   ("상태", "낡음 — 추정 뒤 식이나 자료가 바뀌었습니다(다시 추정하면 맞습니다)" if stale else None))
+    return Result(o.name, _doc(title, lead, secs), data=data, facts=facts)
 
 
 def _show_model(wf, o, title, T) -> Result:
@@ -667,7 +681,9 @@ def _show_model(wf, o, title, T) -> Result:
     data = {"name": o.name, "kind": "model", "equations": list(o._eq_names), "identities": list(o._identities),
             "scenarios": [s["시나리오"] for s in scs], "active": o._active,
             "solved": [dict(r, stale=r["scenario"] in stale) for r in o._solved.values()]}
-    return Result(o.name, _doc(title, lead, secs), data=data)
+    return Result(o.name, _doc(title, lead, secs), data=data,
+                  facts=_facts(("추정식", f"{len(o._eq_names)}개"), ("항등식", f"{len(o._identities)}개"),
+                               ("시나리오", f"{len(o._scenarios)}개(지금 {o._active})")))
 
 
 @action(FileAction("series", "값 보기", "보기", False,
@@ -691,7 +707,8 @@ def _series(wf, ctx, names, start=None, end=None, last=None):
     secs = [("값", T.table(f"{', '.join(cols)} 값", df))]
     if 1 < len(cols) <= 8 and len(frame) > 1:              # 여럿을 함께 볼 때는 흐름도(그룹·여러 시리즈를 고른 객체 화면)
         secs.append(("흐름", T.chart(f"{', '.join(cols)}", _line_spec(frame, wf))))
-    return Result("값", _doc(f"{', '.join(cols)} — {os.path.basename(ctx.path)}", f"{rng} · {len(labels)}기.", secs), data=data)
+    return Result("값", _doc(f"{', '.join(cols)} — {os.path.basename(ctx.path)}", f"{rng} · {len(labels)}기.", secs), data=data,
+                  facts=_facts(("기간", f"{rng} ({len(labels)}기)")))
 
 
 def _series_frame_cols(wf, names) -> List[str]:
@@ -1149,7 +1166,10 @@ def _solution_doc(wf, m, fname: str, kind: str, scenario: str, alias: str, start
         secs.append(("흐름", T.chart(f"{main} 실측과 {kind}", _line_spec(frame, wf))))
     data = {"model": m.name, "scenario": scenario, "alias": alias, "start": start, "end": end, "counts": c,
             "series": [v + alias for v in endo], **({"why": list(why)} if why else {})}
-    return Result(kind, _doc(f"{m.name} {kind} — {fname}", lead, secs), data=data)
+    facts = _facts(("모형", m.name), ("시나리오", f"{scenario}({alias})"), ("구간", f"{start}~{end}"), ("풀이", state[2:]),
+                   ("결과 시리즈", ", ".join(v + alias for v in endo[:6]) + (" …" if len(endo) > 6 else ""), "code"),
+                   ("상태", note.replace("**", "").strip().replace("낡음: ", "낡음 — ").rstrip(".")))
+    return Result(kind, _doc(f"{m.name} {kind} — {fname}", lead, secs), data=data, facts=facts)
 
 
 def _model_obj(wf, name):
@@ -1224,6 +1244,7 @@ def _forecast(wf, ctx, model, start, end, scenario=None, exog_fill=None):
         note = f"증가율로 늘릴 수 없는 외생변수(최근 값에 0·음수가 있음)는 마지막 값으로 채웠습니다: {', '.join(fb)}."
         head, sep, rest = res.md.partition("\n\n## ")
         res.md = f"{head}\n\n{note}{sep}{rest}" if sep else f"{res.md}\n\n{note}"
+        res.facts += _facts(("외생변수", note.rstrip(".")))
         res.data["fill_fallback"] = fb
         res.summary += f" · 마지막 값으로 채움 {', '.join(fb)}"
     return res
@@ -1624,7 +1645,8 @@ def _an(wf, ctx, analysis, target, smpl=None, keep=None, options=None):
             "sample": list(out.sample) if out.sample else None, "lines": out.lines, "implicit": out.implicit,
             "result": out.payload,
             "tables": [{"title": t, "frame": json.loads(df.to_json(orient="split", force_ascii=False))} for t, df in out.tables]}
-    res = Result(a.label, body, data=data, summary="")
+    res = Result(a.label, body, data=data, summary="",
+                 facts=_facts(("대상", out.target, "code"), ("표본", f"{out.sample[0]}~{out.sample[1]}" if out.sample else None)))
     if keep:
         from .objects import TextObject
         o = wf._objects.get(keep.lower())
@@ -1906,7 +1928,8 @@ def _test_md(wf, ctx, o, r, what: str) -> Result:
         secs.append(("설명", "\n".join(f"- {x}" for x in notes)))
     data = {"equation": o.name, "test": r.name, "statistic": _num(r.statistic), "pvalue": _num(r.pvalue), "null": r.null,
             "reject": rej, "rows": {k: _num(v) for k, v in r.rows.items()}}
-    return Result(what, _doc(f"{o.name} {what} — {os.path.basename(ctx.path)}", lead, secs), data=data)
+    return Result(what, _doc(f"{o.name} {what} — {os.path.basename(ctx.path)}", lead, secs), data=data,
+                  facts=_facts(("검정", r.name), ("귀무가설", r.null), ("통계량", _fmt(r.statistic)), ("p값", _fmt(r.pvalue)), ("판정", verdict[3:])))
 
 
 @action(FileAction("wald", "Wald 계수 제약", "추정", False,
@@ -1977,7 +2000,10 @@ def _eqview(wf, ctx, equation, what="resid"):
                 ("실측과 적합", T.chart(f"{o.eq.dependent_var} 실측과 적합", _line_spec(frame[["실측", "적합"]], wf))),
                 ("잔차", T.chart("잔차", _line_spec(frame[["잔차"]], wf)))]
         return Result("잔차", _doc(f"{o.name} 실측·적합·잔차 — {fname}", lead, secs),
-                      data={"equation": o.name, "sd": _num(sd), "outliers": [wf._label(t) for t in out]})
+                      data={"equation": o.name, "sd": _num(sd), "outliers": [wf._label(t) for t in out]},
+                      facts=_facts(("목표변수", o.eq.dependent_var, "code"), ("기간", f"{wf._label(frame.index[0])}~{wf._label(frame.index[-1])}"),
+                                   ("잔차 표준편차", _fmt(sd)),
+                                   ("2 표준편차 밖", f"{len(out)}기({', '.join(wf._label(t) for t in out[:6])}{' …' if len(out) > 6 else ''})" if len(out) else None)))
     if what == "recursive":
         try:
             rc = o.recursive()
@@ -2069,6 +2095,7 @@ def _system(wf, ctx, name, add=(), method="sur", inst=None, shared=False):
     lead = f"{method.upper()}{' · 비선형' if s.nonlinear else ''} · 식 {len(names)}개: {', '.join(names)}."
     return Result("시스템 추정", _doc(f"시스템 {name} — {os.path.basename(ctx.path)}", lead, secs),
                   data={"name": name, "method": method, "equations": names, "inst": inst, "nonlinear": bool(s.nonlinear)},
+                  facts=_facts(("방법", method.upper() + (" · 비선형" if s.nonlinear else "")), ("식", f"{len(names)}개: {', '.join(names)}")),
                   summary=f"시스템 {name} {method.upper()} — 식 {', '.join(names)}", changed=True)
 
 

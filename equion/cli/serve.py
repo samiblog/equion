@@ -341,9 +341,21 @@ class Server:
                "revision": res.data.get("revision") if isinstance(res.data, dict) else None, "command": res.command}
         if res.view:                                       # 0.13.0 — 같은 표를 다시 볼 보기 명령(보고서에 이을 때)
             out["view"] = res.view
+        if self.ui.has("features", "facts"):               # 앞글을 이름-값 짝으로(D80) — 객체 창 안이면(context 의 names) 머리와 같은 말은 뺀다
+            facts = self._window_facts(full, res.facts, action, args.get("target"), context)
+            if facts is not None:
+                out["facts"] = facts
         if res.changed:
             out["outline"] = self.outline(path)
         return out
+
+    def _window_facts(self, full: str, facts, action: str, target, context):
+        from . import objects as O
+        names = context.get("names") if isinstance(context, dict) else None
+        if facts is None or not isinstance(names, list) or len(names) != 1:
+            return facts
+        kind = O.kind_of(self._wf(full), str(names[0]))
+        return facts if kind is None else O.window_facts(facts, action, target, [str(names[0])], [kind])
 
     def new(self, path: str, data: str = None, example: str = None, freq: str = None, start: str = None, end: str = None,
             title: str = None) -> dict:

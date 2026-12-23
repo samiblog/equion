@@ -16,7 +16,7 @@ Simulation(HS)·전망·시나리오를 수행한다. **방정식(회귀 체계)
 - **이름(D16)**: 패키지·import·명령 `equion`(별칭 `import equion as eqn`), 파일 `.equion`(D69). 데스크톱 앱 Equion Desk는
   그만뒀다(D68 — 코드는 태그 `desk-v0.2.0rc3`). 0.5.0에서 `macromodel` → `equion`으로 바꿨다 —
   옛 `.mmw` 워크파일·`macromodel-run` 보고서·레거시 pickle(`macromodel.*` 경로)·`MACROMODEL_PARAMS`는 계속 읽는다.
-- Equion **0.14.0** (2026-12-23, 공개 버전 하나 — 엔진 형식 표시 `ENGINE_VERSION`은 내부 값). 결정 D1~D79(`docs/DECISIONS.md`),
+- Equion **0.14.0** (2026-12-23, 공개 버전 하나 — 엔진 형식 표시 `ENGINE_VERSION`은 내부 값). 결정 D1~D80(`docs/DECISIONS.md`),
   진행 `docs/ROADMAP.md`, 바뀐 점 `CHANGELOG.md`. 사용자 문서 첫 페이지 `docs/README.md`(D27), 문서 검사 `docs/build_docs.py`.
 - **방향(D68, 2026-12-20 — 제안서 `docs/LECTERN.md`)**: 인터페이스는 둘 — ① **명령줄**: 사람도 쓰지만 주로 AI(Claude Code)가 안내
   문서(`equion guide`·스킬)를 받고 사람과 대화하며 친다 ② **Lectern Studio 의 분석 공간**(0.138부터 — equion 을 함께 담은 Lectern. 그 앞 0.131~0.137은 사이드바의 'Equion' 탭, D70 —
@@ -62,7 +62,7 @@ uv run python tests/test_error_equations.py   # 에러 검증 시각화
 uv run python tests/test_journeys.py          # 사용자 관점 시나리오 65/65 (docs/TEST_SCENARIOS.md — 한 해 운영·협업·실패와 회복·적대적 입력·이식성·명령줄·규모·2차판 J8·여러 달 운영·끊김과 동시 실행·낯선 받은 파일·풀리지 않는 모형 J9~J12)
 uv run python tests/test_guide.py             # Claude용 안내·스킬 37/37 (자동 표가 코드와 같음·예시 명령이 모두 읽힘·방정식 예·guide 명령·예제 CLAUDE.md·파일로 일하기·함께 설치하는 문서와 묶음·짧은 스킬과 표시)
 uv run python tests/test_filecmds.py          # 파일 명령 138/138 (등록·새 파일(이름 없이도)·보기·고치기·다시 돌리기·오류·분석·차트 색·함께 쓰기·대화 장면·snapshot·0.12.0의 새 동작 L·값 고치기 M·차트 N·자료 줄 O·되돌리기 P·풀리지 않은 까닭 Q·`--out` R·다시 계산과 이름 바꾸기와 견주기 S)
-uv run python tests/test_serve.py            # 작업 프로세스 규약·Lectern 등록 235/235 (뜨기·목록·개요·폼·설명서·고치기·거절(폴더 밖·숨김·모르는 요청)·함께 쓰기(conflict)·견고함·탭과 터미널의 하루·판 2 화면 자료 V·객체 중심 W·명령 줄의 제안·설명서·기록 X·값 격자와 지문 Y·차트 고치기 Z·되돌리기 N·진행과 멈춤 P)
+uv run python tests/test_serve.py            # 작업 프로세스 규약·Lectern 등록 244/244 (뜨기·목록·개요·폼·설명서·고치기·거절(폴더 밖·숨김·모르는 요청)·함께 쓰기(conflict)·견고함·탭과 터미널의 하루·판 2 화면 자료 V·객체 중심 W·명령 줄의 제안·설명서·기록 X·값 격자와 지문 Y·차트 고치기 Z·되돌리기 N·진행과 멈춤 P·앞글의 짝 F)
 uv run python tests/test_file_journeys.py     # 파일 시나리오 60/60 (FJ1~FJ16 — 가상 나라 자료: 주기 실수·계절성·위기·넘겨받기·git 차이·손으로 고친 파일·엇갈린 저장·장기 전망·AI의 실수·규모·한글 경로·읽기 전용·낡음·객체를 골라 일하기·다른 프로그램 습관으로 친 줄·분기마다 손으로 적는 값)
 uv run python tests/test_script.py            # 스크립트·재연 87/87 (문법·값 바꿔 넣기·허용 목록·받은 원자료·실행 기록·expect·Python 단계·미리보기·검사·재연·초안·Python으로·명령줄·완료 기준)
 uv run python tests/test_analysis.py          # 분석·노트·보고서 139/139 (등록부·보는 분석 = 엔진·남기기(정의·후보)·노트(블록 더하기)·보고서·명령줄·분석 시나리오 A1~A5·기초 통계 분석·요인 나누기)

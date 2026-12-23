@@ -521,6 +521,15 @@ def _head_md(wf, names: List[str], kinds: List[str]) -> str:
     return f"**{len(names)}개** — " + ", ".join(f"{KIND_KO.get(k, k)} {n}" for n, k in zip(names, kinds)) + "."
 
 
+def window_facts(facts: Optional[List[dict]], action: str, target: Any, names: Sequence[str], kinds: Sequence[str]) -> Optional[List[dict]]:
+    """객체 창 안에서 보일 짝(D80) — 창의 머리(`_head_md`)가 이미 말한 것은 뺀다. 시리즈의 개요는 머리와 같은 말이라 하나도 남지 않는다."""
+    if facts is None or action != "show" or len(names) != 1 or str(target or "").lower() != str(names[0]).lower():
+        return facts
+    if kinds[0] in SERIESLIKE and kinds[0] != "group":
+        return []
+    return [x for x in facts if not (kinds[0] == "group" and x["label"] == "구성원")]
+
+
 def object_screen(wf, rel: str, full: str, names: Sequence[str], ui=None, who: str = "lectern", charts: bool = True) -> dict:
     """객체 화면 — 머리(무엇을 골랐나) · 보기 단추 · 할 일 단추 · 첫 보기(id 'view' 의 md — 보기 단추의 결과가 이 자리에 온다)."""
     from ..workfile import actions as A
@@ -545,14 +554,16 @@ def object_screen(wf, rel: str, full: str, names: Sequence[str], ui=None, who: s
         blocks.append({"type": "buttons", "title": "할 일", "items": act,
                        "note": "할 일은 폼에서 확인하고 실행합니다 — 파일을 고치면 '한 일'에 명령으로 남습니다."})
     first = next((x for x in v["items"] if x["default"]), None)
-    view = ""
+    view, facts = "", None
     if first is not None and not first["form"]:
         args, opts = U.request(first["action"], first["do"]["values"])
         try:
-            view = A.view_action(wf, full, first["action"], args, opts, who=who, charts=charts).md
+            res = A.view_action(wf, full, first["action"], args, opts, who=who, charts=charts)
+            view, facts = res.md, window_facts(res.facts, first["action"], args.get("target"), names, kinds)
         except (A.ActionError, ValueError, KeyError) as e:
             view = f"보지 못했습니다: {e}"
-    blocks.append({"type": "md", "id": "view", "md": view})
+    blocks.append({"type": "md", "id": "view", "md": view,
+                   **({"facts": facts} if facts is not None and ui.has("features", "facts") else {})})
     title = names[0] if len(names) == 1 else (f"{len(names)}개" if names else (wf.title or wf.name))
     data = A._overview_data(wf, full)
     data["path"] = rel
@@ -561,4 +572,4 @@ def object_screen(wf, rel: str, full: str, names: Sequence[str], ui=None, who: s
             "blocks": [b for b in (U._block(x, ui) for x in blocks) if b]}
 
 
-__all__ = ["SECTIONS", "VERBS", "Verb", "kind_of", "verbs_for", "verbs_result", "object_list", "object_screen"]
+__all__ = ["SECTIONS", "VERBS", "Verb", "kind_of", "verbs_for", "verbs_result", "object_list", "object_screen", "window_facts"]
