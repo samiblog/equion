@@ -112,7 +112,7 @@ print(p.note_check("notes/core.md").text())
 | 자료 | data:d2026-12a |
 | 표본 | 1970Q1~2019Q4 |
 | 누가 · 언제 | Python · 2026-12-22T06:23:19 |
-| equion | 0.14.0 |
+| equion | 0.14.1 |
 
 **단위근 검정**
 

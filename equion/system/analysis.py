@@ -85,6 +85,23 @@ def _getter(model, values: pd.DataFrame = None):
     return get, T
 
 
+class NoValues(ValueError):
+    """그 시점에 값이 없는 변수가 있어 선형화할 수 없다."""
+
+
+def last_complete(model, t: int, values: pd.DataFrame = None):
+    """t 와 그 앞에서, 식들이 쓰는 값(시차까지)이 모두 있는 끝 시점 — 없으면 None."""
+    get, _ = _getter(model, values)
+    ok = np.ones(t + 1, dtype=bool)
+    for e in model.system.eqs:
+        for name, lag in e.leaves:
+            have = np.isfinite(get(name)[:t + 1])
+            k = -lag
+            ok &= np.concatenate([np.zeros(min(k, t + 1), dtype=bool), have[:max(t + 1 - k, 0)]]) if k > 0 else have
+    at = np.flatnonzero(ok)
+    return int(at[-1]) if len(at) else None
+
+
 def stability(model, t: int, values: pd.DataFrame = None, measure: str = "relative") -> StabilityResult:
     if measure not in ("relative", "level"):
         raise ValueError("measure는 'relative' 또는 'level'")
@@ -118,7 +135,7 @@ def stability(model, t: int, values: pd.DataFrame = None, measure: str = "relati
     At = A * scale[:, None, :]
     if not np.all(np.isfinite(At)):
         bad = sorted({endo[j] for j in np.argwhere(~np.isfinite(At))[:, 2]})
-        raise ValueError(f"{t}기 선형화에 값이 없는 변수가 있습니다: {bad[:8]}")
+        raise NoValues(f"{model._period_label(model.data.data.index[t])} 에 값이 없어 선형화할 수 없는 변수가 있습니다: {', '.join(bad[:8])}")
     try:
         B = -np.linalg.solve(At[0], np.concatenate(list(At[1:]), axis=1))
     except np.linalg.LinAlgError:

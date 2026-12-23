@@ -24,7 +24,7 @@ $ equion --version
 <!-- out -->
 ```text
 $ equion --version
-equion 0.14.0
+equion 0.14.1
 ```
 
 명령마다 도움말이 있습니다. 파일의 동작은 파일 이름 뒤에 도움말 선택지를 붙여 봅니다.

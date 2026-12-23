@@ -23,7 +23,7 @@ equion serve --stdio 폴더 [--who lectern]
 ← {"id": 2, "ok": false, "error": "폴더 밖을 가리키는 경로입니다: ../x.equion", "kind": "denied", "seconds": 0.0, "said": ""}
 ```
 
-- **뜰 때 한 줄**: 요청을 받기 전에 `{"ready": true, "protocol": 3, "equion": "0.14.0", "root": …, "pid": …, "seconds": …}` 을 먼저 쓴다. 폴더가 없으면 `{"ready": false, "error": …}` 을 쓰고 종료 코드 3 으로 끝난다.
+- **뜰 때 한 줄**: 요청을 받기 전에 `{"ready": true, "protocol": 3, "equion": "0.14.1", "root": …, "pid": …, "seconds": …}` 을 먼저 쓴다. 폴더가 없으면 `{"ready": false, "error": …}` 을 쓰고 종료 코드 3 으로 끝난다.
 - **said**: 그 요청을 하는 동안 엔진이 화면에 찍은 글. 응답 줄과 섞이지 않게 따로 모은다. 표준 출력에는 JSON 줄만 나간다.
 - **끝내기**: 표준 입력을 닫거나 `{"op": "bye"}` 를 보내면 받아 둔 일을 마치고 종료 코드 0 으로 끝난다.
 - **취소**: 요청 `cancel` 로 하던 일을 멈춘다(0.13.0 — [5절](#5-판-3--진행과-멈춤)). 그 요청이 없는 옛 equion 이면 프로세스를 끝낸다. 파일은 임시 파일에 쓴 뒤 바꿔 끼우므로 어느 쪽이든 반쯤 쓴 채 남지 않는다.
@@ -133,7 +133,7 @@ equion serve --stdio 폴더 [--who lectern]
  "failed": [{"object": "eq_v", "kind": "equation", "why": "…"}], "left": [], "series": [{"name": "YD", "expr": "YD = Y - G", "n": 1, "first": "2001Q2", "last": "2001Q2"}], "made": []}
 ```
 
-- **앞글을 이름-값 짝으로**(facts — 0.14.0 다음 판): 화면이 features 에 `facts` 를 알리면, 앞글(제목과 첫 h2 사이의 문단)을 짝으로 나눈 것이 md 옆에 온다. run · line 의 답과 객체 화면의 보기 블록(id `view`)에 있다. 화면은 앞글 대신 이 짝들을 보인다. md 는 그대로이므로 보고서에는 앞글이 나간다.
+- **앞글을 이름-값 짝으로**(facts — 0.14.1): 화면이 features 에 `facts` 를 알리면, 앞글(제목과 첫 h2 사이의 문단)을 짝으로 나눈 것이 md 옆에 온다. run · line 의 답과 객체 화면의 보기 블록(id `view`)에 있다. 화면은 앞글 대신 이 짝들을 보인다. md 는 그대로이므로 보고서에는 앞글이 나간다.
 
 ```json
 "facts": [{"label": "목표변수", "value": "dlog(CP)", "code": true}, {"label": "방법", "value": "OLS"}, {"label": "표본", "value": "1980Q3~2024Q4"},

@@ -1,6 +1,6 @@
 # Equion API 참조
 
-Equion 0.14.0의 공개 API — `docs/make_api.py`가 코드의 서명과 docstring에서 만든다(손으로 고치지 말 것). 배우는 순서는 [시작하기](../start/first-model.md)와 [튜토리얼](../tutorial/README.md), 방정식 문법은 [방정식 문법](../explain/equations.md). 예제의 `eqn`·`np`·`pd`는 `import equion as eqn`·`numpy`·`pandas`다.
+Equion 0.14.1의 공개 API — `docs/make_api.py`가 코드의 서명과 docstring에서 만든다(손으로 고치지 말 것). 배우는 순서는 [시작하기](../start/first-model.md)와 [튜토리얼](../tutorial/README.md), 방정식 문법은 [방정식 문법](../explain/equations.md). 예제의 `eqn`·`np`·`pd`는 `import equion as eqn`·`numpy`·`pandas`다.
 
 *English: generated reference of the public API (signatures and docstrings, in Korean). See [README.en.md](../../README.en.md) and [docs/en](../en/README.md).*
 
@@ -1993,7 +1993,7 @@ f.name, int(f.notna().sum())
 | [`stochastic`](#modelobjectstochastic) | `(start=None, end=None, reps=100, seed=None, scenario=None, **kw)` | 확률적 모의 — 추정 잔차를 기간마다 다시 뽑아(식 사이 상관 보존) reps번 풀어 평균·표준편차·분위수 띠를 낸다. |
 | [`control`](#modelobjectcontrol) | `(target, instrument, path, start=None, end=None, name=None, scenario=None, **kw)` | 목표 추적 — target(내생)이 path를 따르도록 instrument(외생)를 거꾸로 풀어 시리즈(기본 이름 instrument + '_C')로 쓴다. |
 | [`multipliers`](#modelobjectmultipliers) | `(var, shock, start=None, end=None, scenario=None, **kw)` | 충격 승수 — var(외생)를 shock만큼 바꿨을 때 내생변수의 기간별 반응(충격 − 기준선). |
-| [`stability`](#modelobjectstability) | `(period=None, scenario=None, measure='relative')` | 동태 안정성 — period(기본: 표본 끝)의 값에서 선형화한 모델의 동반행렬 고윳값. |
+| [`stability`](#modelobjectstability) | `(period=None, scenario=None, measure='relative')` | 동태 안정성 — period(기본: 표본 끝, 거기 값이 없으면 값이 모두 있는 끝 기간)의 값에서 선형화한 모델의 동반행렬 고윳값. |
 | [`stability_path`](#modelobjectstability_path) | `(start=None, end=None, scenario=None, measure='relative')` | 기간마다 가장 큰 근의 모듈러스·1 이상인 근의 수·판정(행 = 기간 라벨). |
 | [`decompose`](#modelobjectdecompose) | `(variables, scenario, base='baseline', start=None, end=None, method='shapley', mode='dynamic', **opts)` | 시나리오 기여도 분해 — scenario와 base(기준선)의 차이를 시나리오 항목(외생 경로·충격·조정항·exclude·목표 추적)별로 나눈다. |
 | [`compare`](#modelobjectcompare) | `(var, aliases=None)` | 실측과 시나리오 결과 시리즈를 나란히(표본 구간). aliases로 별칭을 고른다. |
@@ -2341,7 +2341,7 @@ round(float(mu.level["Y"].iloc[0]), 2)
 
 `stability(period=None, scenario=None, measure='relative')`
 
-동태 안정성 — period(기본: 표본 끝)의 값에서 선형화한 모델의 동반행렬 고윳값.
+동태 안정성 — period(기본: 표본 끝, 거기 값이 없으면 값이 모두 있는 끝 기간)의 값에서 선형화한 모델의 동반행렬 고윳값.
 
 모든 근이 1보다 작으면 그 근처의 편차가 줄어든다(안정). 1인 근만 있으면 '단위근'(차분식처럼 수준이 적분된 변수),  
 1보다 큰 근이 있으면 '불안정'. scenario를 주면 그 풀이 값에서 선형화한다. 선행변수가 있는 모델은 쓸 수 없다.  

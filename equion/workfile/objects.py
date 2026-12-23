@@ -1845,7 +1845,7 @@ class ModelObject:
         return pd.DataFrame({v: wf[c] for v, c in have.items()}, index=wf.data.index)
 
     def stability(self, period=None, scenario=None, measure: str = "relative"):
-        """동태 안정성 — period(기본: 표본 끝)의 값에서 선형화한 모델의 동반행렬 고윳값.
+        """동태 안정성 — period(기본: 표본 끝, 거기 값이 없으면 값이 모두 있는 끝 기간)의 값에서 선형화한 모델의 동반행렬 고윳값.
 
         모든 근이 1보다 작으면 그 근처의 편차가 줄어든다(안정). 1인 근만 있으면 '단위근'(차분식처럼 수준이 적분된 변수),
         1보다 큰 근이 있으면 '불안정'. scenario를 주면 그 풀이 값에서 선형화한다. 선행변수가 있는 모델은 쓸 수 없다.
@@ -1865,10 +1865,17 @@ class ModelObject:
             >>> st.verdict, round(st.max_modulus, 2)
             ('안정', 0.76)
         """
-        from ..system.analysis import stability as _stab
+        from ..system.analysis import NoValues, last_complete, stability as _stab
         wf = self._wf
         t = wf._bounds(None, None)[1] if period is None else wf._index_of(period)
-        r = _stab(self._build(), t, self._solved_values(scenario), measure)
+        model, vals = self._build(), self._solved_values(scenario)
+        try:
+            r = _stab(model, t, vals, measure)
+        except NoValues:                                   # 전망으로 기간이 늘면 표본 끝에는 실측이 없다
+            at = last_complete(model, t, vals) if period is None else None
+            if at is None:
+                raise
+            r = _stab(model, at, vals, measure)
         return StabilityView(self.name, r)
 
     def stability_path(self, start=None, end=None, scenario=None, measure: str = "relative") -> pd.DataFrame:

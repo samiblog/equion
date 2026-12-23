@@ -913,7 +913,7 @@ register(Analysis("split", "요인 나누기", "예측", ("records",),
                   "두 전망 기록(sim:)의 연간 성장률 바뀜을 자료 → 가정 → 식 차례로 하나씩 바꿔 다시 풀어 나눈다",
                   "equion an split \"sim:2026-10_base sim:2026-11_base\"", _split, count="two", smpl=False))
 register(Analysis("stability", "동태 안정성", "모형", ("model",),
-                  [Opt("period", "str", None, help="선형화 시점(기본: 자료 끝)", metavar="기간")], None,
+                  [Opt("period", "str", None, help="선형화 시점(기본: 표본 끝 — 거기 값이 없으면 값이 모두 있는 끝 기간)", metavar="기간")], None,
                   "고윳값 표·판정", "선형화 동반행렬의 고윳값 — 안정·단위근·불안정", "equion an stability main", _stability))
 register(Analysis("multipliers", "충격 승수", "모형", ("model",),
                   [Opt("var", "str", None, help="충격 줄 외생변수(필수)", metavar="변수"),

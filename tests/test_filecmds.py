@@ -852,6 +852,21 @@ def _why_section(tmp):
     run([f, "est", "eq_i", "dlog(I) c dlog(Y(-1)) d(RL(-1))"])
     c, o, e = run([f, "forecast", "mdl", "2025Q1", "2025Q4", "--exog-fill", "last"])
     check("Q5 권한 대로 고쳐 다시 풀면 까닭이 없어진다 — 파일에서도", c == 0 and "정상 4" in o and "풀리지 않은" not in o and '"why"' not in open(f, encoding="utf-8").read(), o[:400])
+    c, o, e = run([f, "an", "stability", "mdl"])
+    g = os.path.join(tmp, "안정성.equion")
+    run(["new", g, "--example", "macro_q"])
+    run([g, "smpl", "1990Q1", "2019Q4"])
+    run([g, "est", "eq_c", "dlog(CP) c dlog(Y) dlog(CP(-1))"])
+    run([g, "est", "eq_i", "dlog(I) c dlog(Y(-1)) d(RL(-1))"])
+    run([g, "model", "mdl", "--add", "eq_c", "--add", "eq_i", "--identity", "Y = CP + I + G + X - M + SD"])
+    run([g, "smpl", "all"])
+    a = run([g, "an", "stability", "mdl"])[1]
+    run([g, "forecast", "mdl", "2025Q1", "2025Q4", "--exog-fill", "last"])
+    b = run([g, "an", "stability", "mdl"])[1]
+    x = run([g, "an", "stability", "mdl", "--period", "2025Q4"])
+    y = run([g, "an", "stability", "mdl", "--period", "2015Q4"])[1]
+    check("Q6 전망으로 기간이 늘어도 안정성을 본다 — 값이 모두 있는 끝 기간(2024Q4)에서, 전망 앞과 같은 결과. 기간을 정했는데 값이 없으면 그 기간을 말한다",
+          "선형화 시점: 2024Q4" in a and a.split("같은 일을")[0] == b.split("같은 일을")[0] and x[0] != 0 and "2025Q4 에 값이 없어" in x[1] + x[2] and "선형화 시점: 2015Q4" in y, f"{b} {x} {y}"[:900])
 
 
 def _out_section(tmp):
