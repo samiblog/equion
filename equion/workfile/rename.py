@@ -66,6 +66,8 @@ def _object(o: dict, names: Mapping[str, str]) -> dict:
                 st[k] = _each(st[k], names)
         sv["statistics"] = st
         d["saved"] = sv if o.get("saved") else o.get("saved")
+        if o.get("origin"):
+            d["origin"] = _origin(o["origin"], names)
     elif t == "model":
         d["identities"] = _each(o.get("identities"), names)
         d["scenarios"] = [_scenario(s, names) for s in o.get("scenarios") or []]
@@ -78,6 +80,8 @@ def _object(o: dict, names: Mapping[str, str]) -> dict:
         if opts.get("inst"):
             opts["inst"] = swap(opts["inst"], names) if isinstance(opts["inst"], str) else _each(opts["inst"], names)
         d["options"] = opts if o.get("options") else o.get("options")
+        if (o.get("fit") or {}).get("stats"):              # 식마다의 통계 — 식과 목표변수의 이름이 든다
+            d["fit"] = dict(o["fit"], stats=[{k: swap(v, names) if isinstance(v, str) else v for k, v in r.items()} for r in o["fit"]["stats"]])
     elif t in ("var", "vecm"):
         d["series"] = _each(o.get("series"), names)
     elif t == "group":
@@ -86,6 +90,16 @@ def _object(o: dict, names: Mapping[str, str]) -> dict:
         d["series"] = [n if any(ch in n for ch in "*?[") else swap(n, names) for n in o.get("series") or []]
         if (o.get("look") or {}).get("set"):
             d["look"] = dict(o["look"], set=_keys(o["look"]["set"], names))
+    return d
+
+
+def _origin(og: dict, names: Mapping[str, str]) -> dict:
+    """어디서 나온 식인가(joint.py) — 그 변수와 오차수정모형의 변수들."""
+    d = dict(og)
+    if d.get("series"):
+        d["series"] = swap(d["series"], names)
+    if d.get("ecm"):
+        d["ecm"] = dict(d["ecm"], y=swap(d["ecm"]["y"], names), xs=_each(d["ecm"].get("xs"), names))
     return d
 
 
@@ -185,6 +199,8 @@ def _apply(wf, old: str, new: str, names: Dict[str, str], series: bool) -> dict:
             if o["type"] == "model" and kind == "equation":
                 d["equations"] = [_same_name(n, old, new) for n in o.get("equations") or []]
                 d["solved"] = [_why_names(r, old, new) for r in o.get("solved") or []]
+            if (o.get("origin") or {}).get("object"):      # 나온 곳(VAR … · 장기식)의 이름
+                d["origin"] = dict(o["origin"], object=_same_name(o["origin"]["object"], old, new))
             if o["name"].lower() == old.lower():
                 d["name"] = new
         if eqfile._plain(d) != eqfile._plain(o) and o["name"].lower() != old.lower():
@@ -244,7 +260,10 @@ def _restore(wf, objs: List[dict], resid) -> None:
 
 def _reprint(wf, stale: set) -> None:
     """낡지 않았던 결과의 지문을 새 이름으로 다시 만든다. 낡았던 것은 앞의 지문을 두어 낡은 채로 남긴다."""
+    from . import joint
     for low, o in wf._objects.items():
+        if o.kind in joint.JOINT and o.fit is not None and o.inputs and (low, "") not in stale:
+            o.inputs = joint.fingerprint(wf, o)
         if o.kind == "equation" and o.eq is not None and o.inputs and (low, "") not in stale:
             o.inputs = eqfile.equation_inputs(wf, o.eq, o.spec)
     for low, o in wf._objects.items():

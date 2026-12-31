@@ -67,10 +67,10 @@
 | `import` | 자료 파일의 시리즈를 이 파일로 — 같은 이름은 바꾸고, 파일 끝이 더 뒤면 기간을 늘린다 | 고친다 | `equion toy.equion import 새자료.xlsx --names CPI` |
 | `genr` | 식으로 시리즈를 만들거나 바꾼다(표본 구간만 — 밖은 그대로) | 고친다 | `equion toy.equion genr "YD = Y - G"` |
 | `smpl` | 추정·풀이·genr의 기본 구간을 정한다(all이면 전체) | 고친다 | `equion toy.equion smpl 1990Q1 2019Q4` |
-| `meta` | 시리즈의 설명·단위·출처 | 고친다 | `equion toy.equion meta CN --unit 조원 --desc 민간소비` |
+| `meta` | 시리즈의 이름 · 설명 · 단위 · 출처 · 집계 방식 · 메모를 정한다. 빈 글(--unit=)은 지운다. 선택지가 없으면 지금 속성을 보인다 | 고친다 | `equion toy.equion meta CN --unit 조원 --desc 민간소비` |
 | `delete` | 시리즈나 객체를 지운다 | 고친다 | `equion toy.equion delete TMP eq_old` |
 | `est` | 식을 추정해 이 파일에 둔다(같은 이름이면 다시 추정) — 결과표와 함께 | 고친다 | `equion toy.equion est eq_cn "CN c Y CN(-1)"` |
-| `model` | 모형을 만들거나 고친다 — 추정한 식을 더하고 항등식을 붙인다 | 고친다 | `equion toy.equion model m --add eq_cn --add eq_i --identity "Y = CN + I + G"` |
+| `model` | 모형을 만들거나 고친다 — 추정한 식과 VAR · VECM 을 더하고 항등식을 붙인다 | 고친다 | `equion toy.equion model m --add eq_cn --add eq_i --identity "Y = CN + I + G"` |
 | `scenario` | 시나리오를 만들거나 고친다 — 충격·고정·외생 경로·조정항·목표 맞추기 | 고친다 | `equion toy.equion scenario m high_g --shock G=+10%@2015Q1:2019Q4` |
 | `solve` | 모형을 풀어 결과를 별칭 시리즈(Y_0 …)로 둔다 — 과거 재현·시나리오 | 고친다 | `equion toy.equion solve m --start 2010Q1 --end 2019Q4` |
 | `solution` | 이미 푼 결과를 다시 본다 — solve·forecast 가 낸 것과 같은 표·흐름(다시 풀지 않는다) | 보기 | `equion toy.equion solution m --scenario high_g` |
@@ -93,16 +93,22 @@
 | `verbs` | 고른 것으로 할 수 있는 일과 그 명령 — 화면의 오른쪽 메뉴·객체 창과 같은 표 | 보기 | `equion 나라.equion verbs Y CP I` |
 | `rename` | 시리즈나 객체의 이름을 바꾸고 그 이름을 쓰는 식·항등식·시나리오·그룹·그래프까지 함께 바꾼다(다시 계산하지 않는다) | 고친다 | `equion toy.equion rename CN CONS` |
 | `compare` | 다른 작업 파일과 견준다 — 한쪽에만 있는 것, 값이 다른 시리즈, 다른 식(계수까지)과 모형. 어느 파일도 고치지 않는다 | 보기 | `equion toy.equion compare toy-2.equion` |
+| `var` | VAR 를 추정해 이 파일에 둔다(같은 이름이면 다시 추정) — 모형에 넣을 수 있고 충격반응 · 분산분해 · 전망은 varview 로 | 고친다 | `equion toy.equion var v1 "dlog(Y)" R --lags 2` |
+| `vecm` | VECM(Johansen)을 추정해 이 파일에 둔다(같은 이름이면 다시 추정) — 모형에 넣을 수 있고 충격반응 · 분산분해 · 전망은 varview 로 | 고친다 | `equion toy.equion vecm k1 RL R --rank 1` |
+| `ecm` | 오차수정모형을 추정해 장기식과 단기식을 식으로 둔다 — 단기식을 모형에 넣는다. 장기식이 바뀌면 단기식의 균형 오차도 다시 만든다(refresh) | 고친다 | `equion toy.equion ecm ecm_cn "log(CN)" "log(Y)" --lags 1` |
+| `varview` | 저장해 둔 VAR · VECM 의 충격반응 · 예측오차 분산분해 · 전망 · 시차 고르기 · Granger · 안정성(파일을 고치지 않는다) | 보기 | `equion toy.equion varview v1 --what irf --periods 12` |
 <!-- /equion:auto -->
 
 ```bash
 equion new 소비.equion --data toy_q.csv --title "소비함수"     # 새 파일(자료 파일에서) · 빈 파일은 --freq Q --start 2000Q1 --end 2030Q4
 equion new 연습.equion --example macro_q                      # 예제 자료로(가상 나라 — macro_q·macro_m·macro_a, 실제 통계 아님) · 이름을 빼면 자료에서(나라.equion · 겹치면 -2)
 equion 소비.equion show                                        # 개요 — 시리즈·객체·낡은 결과·최근에 한 일 · show 이름 — 시리즈·객체 하나
-equion 소비.equion an unitroot CN Y --trend ct                 # 분석 — 파일은 그대로 · --keep 메모이름이면 결과(차트까지)를 메모로
+equion 소비.equion an unitroot CN Y --trend ct                 # 분석 — 파일은 그대로 · --keep 이름이면 결과(차트까지)를 메모로(VAR·VECM·오차수정모형은 객체로)
 equion 소비.equion est eq_cn "dlog(CN) c dlog(Y) @inst dlog(G) dlog(CN(-1))"   # 추정(같은 이름이면 다시) — --json으로 계수·통계
 equion 소비.equion an diag eq_cn --chow 2008Q3                 # 식 진단 — 계열상관·이분산·정규성·RESET·Chow·CUSUM
-equion 소비.equion model m --add eq_cn --add eq_i --identity "Y = CN + I + G"   # 모형 — --drop으로 빼기
+equion 소비.equion ecm ecm_cn "log(CN)" "log(Y)" --lags 1       # 오차수정모형 — 장기식 ecm_cn_lr · 단기식 ecm_cn(모형에는 단기식을)
+equion 소비.equion var v1 "dlog(Y)" R --lags 2                  # VAR 객체 — varview v1 --what irf|fevd|forecast|lags|granger|stability
+equion 소비.equion model m --add eq_cn --add eq_i --identity "Y = CN + I + G"   # 모형 — --drop으로 빼기 · --add v1(VAR·VECM·시스템)도
 equion 소비.equion solve m --start 2015Q1 --end 2019Q4          # 풀기 → 시리즈 Y_0 …(과거 재현) · forecast m 2020Q1 2021Q4 --exog-fill last
 equion 소비.equion scenario m g10 --shock G=+10%@2015Q1:2019Q4  # 시나리오 → solve m --scenario g10 → 시리즈 Y_1 …
 equion 소비.equion memo judgement "# 판단\n\n2019Q4에 소득이 늘었다."   # 판단을 메모로(Markdown — \n은 줄바꿈)
@@ -116,6 +122,9 @@ equion snapshot 운영.equion -p 프로젝트폴더                        # 프
   저절로 다시 계산하지 않는다 — 사람에게 알리고, 시키면 `equion 파일.equion refresh`(이름을 주면 그것만). 추정법·표본·공분산·풀이 구간은 처음 계산할 때의 것 그대로다.
   `est`를 다시 치면 파일의 지금 표본으로 추정하므로 앞의 결과와 견줄 때는 쓰지 않는다. 못 한 것은 `--json`의 `failed`(까닭과 함께)에 있고 종료 코드는 0이다.
   `series`에 이름이 있으면 식으로 만든 시리즈의 재료가 바뀐 것이다 — 사람에게 말하고, 다시 만들라고 하면 `refresh --series`.
+- **VAR·VECM·시스템**: 추정한 것은 객체로 남는다. 모형에 넣으면 변수마다의 식(`v1_eq1` …)이 생기고 계수는 그 객체의 것이다 — 그 식을 `est`로 다시 추정하지 않는다(다시 추정하면
+  VAR와의 이어짐이 끊긴다). 설정은 같은 이름으로 `var`를 다시 쳐서 바꾼다. 충격반응은 변수의 차례에 따라 달라지니 그 차례를 말하고, 신뢰구간은 없다고 말한다.
+- **속성**: 시리즈의 설명·단위·출처·집계 방식·메모는 `meta 이름 --desc … --unit …`. 선택지 없이 치면 지금 속성과 그 시리즈를 쓰는 식·모형을 본다 — 지우거나 바꾸기 전에 본다.
 - **이름 바꾸기**: 새로 만들고 지우지 말고 `rename 옛이름 새이름` — 식·모형·시나리오·그래프까지 함께 바뀌고 다시 계산하지 않는다. 보고서에 옮긴 표는 옛 이름을 가리키니 다시 옮긴다.
 - **견주기**: 두 작업 파일이 무엇이 다른지는 `compare 다른파일.equion` — 숫자를 하나씩 읽어 견주지 않는다.
 - **풀리지 않으면**: `solve`·`forecast`의 결과에 '풀리지 않은 까닭' 절이 있으면(`--json`의 `why`) 그 까닭과 짚은 식을 먼저 말한다. 종료 코드는 0이라 결과를 읽어야 안다.
@@ -123,14 +132,14 @@ equion snapshot 운영.equion -p 프로젝트폴더                        # 프
 - **파일로 받기**: 결과를 파일로 쓸 때는 `>` 대신 `--out 결과.md`(PowerShell 의 `>` 는 한글을 깨뜨린다). 있는 파일은 `--force` 로만 바꾼다 — 사람이 쓰던 문서에는 쓰지 않는다.
 - **한 일**: 고친 동작마다 `log`에 누가(Claude·Lectern·터미널)·명령·결과 한 줄. "무엇을 했나"는 `log`로 답하고 다시 계산하지 않는다.
   사람이 화면에서 한 일도 같은 `log`에 남는다 — 대화를 이어받으면 `show`·`log`부터 읽는다.
-- **보는 동작**(`show`·`series`·`log`·`check`·`compare`·`an`·`verbs`·`wald`·`omitted`·`redundant`·`eqview`·`fcsteval`)은 파일을 바꾸지 않는다. 파일에서 도는 분석은
+- **보는 동작**(`show`·`series`·`log`·`check`·`compare`·`an`·`verbs`·`wald`·`omitted`·`redundant`·`eqview`·`varview`·`fcsteval`)은 파일을 바꾸지 않는다. 파일에서 도는 분석은
   시리즈·식·모형·식 객체가 대상인 것이다. 계절조정·시스템 추정·예측 평가는 분석이 아니라 파일 동작(`seas`·`system`·`fcsteval`)이고,
   정의로 남기는 파생과 기록이 대상인 분석(`split`)은 프로젝트에서.
 - **사람이 고른 것**: 사람이 작업 파일 창에서 시리즈·식을 골라 "이걸로 …" 하면 `equion 파일 verbs 이름…` 으로 사람이 본 오른쪽 메뉴를
   명령과 함께 본다 — 거기 있는 일을 그 명령으로 한다. 그룹(`group`)은 구성원 목록에 붙인 이름이라 분석·값 보기의 대상에 쓰면 구성원으로 펴진다.
 - **명령 줄**: 사람이 분석 공간 맨 아래 명령 줄에 친 줄(`YD = Y - T` · `ls CP c Y`)도 `log` 에 읽은 명령(`genr …` · `est eq_cp …`)으로 남는다.
 - **차트·표를 사람에게**: md를 그대로 붙이지 말고 요점을 말한 뒤 "분석 공간에서 파일을 열면 표와 차트가 보인다"고 안내한다.
-  파일에 남길 분석 결과는 `an … --keep 이름`으로 메모에 남긴다.
+  파일에 남길 분석 결과는 `an … --keep 이름`으로 메모에 남긴다(`an var`·`vecm`·`ecm`은 객체로 남는다).
 - **보고서(md)에 표·차트를 옮길 때**: 보고서가 든 프로젝트의 맨 위 폴더에서 `--cite` 를 붙여 돌리고(`equion 나라.equion show eq_c --cite`), 표·차트를 그 아래
   `자료: … <!-- equion … -->` 줄까지 그대로 옮긴다. 그 줄이 있어야 분석이 바뀌었을 때 Lectern Studio 가 표에 '낡음' 을 붙인다. 여럿 가운데 하나만 옮겨도
   되고 캡션의 번호와 자료 글은 고쳐도 된다. 표 안의 숫자를 반올림하거나 행을 지우면 '낡음' 으로 보이니, 줄여 말할 것은 본문에 쓴다. 숫자를 손으로 옮겨 적지 않는다.

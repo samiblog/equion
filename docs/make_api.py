@@ -88,7 +88,11 @@ def _groups():
 
     def members(cls):
         out = []
-        for name, val in cls.__dict__.items():
+        found = dict(cls.__dict__)
+        for base in cls.__mro__[1:]:                    # 이름이 _ 로 시작하는 바탕 클래스는 문서에 따로 나오지 않는다 — 그 멤버를 여기에
+            if base.__name__.startswith("_"):
+                found.update({k: v for k, v in base.__dict__.items() if k not in found})
+        for name, val in found.items():
             if name.startswith("_"):
                 continue
             if isinstance(val, (classmethod, staticmethod)):

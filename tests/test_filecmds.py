@@ -575,6 +575,7 @@ def _new_actions(tmp):
     _why_section(tmp)
     _out_section(tmp)
     _refresh_section(tmp)
+    _joint_section(tmp)
 
 
 def _edit_cells(tmp):
@@ -670,7 +671,7 @@ def _edit_cells(tmp):
     g = eqfile.read(q)._objects["g_y"]
     check("N5 시리즈를 적으면 새로 정한다(예전과 같다)", c == 0 and not g.styled and g.title is None and g.series == ["Y", "CP"], f"{g.look}")
     before = doc(q)["revision"]
-    bad = {("graph", "g_none", "--kind", "bar"): "없습니다", ("graph", "g_y"): "고칠 것", ("graph", "m1", "Y"): "모형 객체", ("graph", "Y", "CP"): "겹치지 않게",
+    bad = {("graph", "g_none", "--kind", "bar"): "없습니다", ("graph", "g_y"): "고칠 것", ("graph", "m1", "Y"): "Model 객체", ("graph", "Y", "CP"): "겹치지 않게",
            ("graph", "g_y", "--yscale", "log", "--kind", "area"): "로그 눈금", ("graph", "g_y", "--set", "Y"): "시리즈=낱말",
            ("graph", "g_y", "--set", "Y=파랑"): "모르는 모양", ("graph", "g_y", "--yrange", "9:1"): "작아야", ("graph", "g_y", "--line", "2300Q1"): "기준선"}
     got = {k: run([q, *k]) for k in bad}
@@ -971,7 +972,7 @@ def _refresh_section(tmp):
     c, o, e = run(["셋째.equion", "rename", "cp", "CONS"], home)
     text = open(h, encoding="utf-8").read().split('"log"')[0]
     check("S9 rename — 식 · 모형 · 그래프 · 풀이 결과까지 함께, 옛 이름이 파일에 남지 않는다(한 일 말고)", c == 0 and md_shape(o) and "CP_0 → CONS_0" in o
-          and re.search(r"\bCP(_0)?\b", text) is None and "| 그래프 | g1 | CONS CONS_0 |" in o and run(["check", h])[0] == 0, f"{o}{e}")
+          and re.search(r"\bCP(_0)?\b", text) is None and "| Graph | g1 | CONS CONS_0 |" in o and run(["check", h])[0] == 0, f"{o}{e}")
     c, o, _ = run(["셋째.equion", "refresh"], home)
     c2, o2, _ = run(["셋째.equion", "show", "eq_c"], home)
     check("S10 바꾼 뒤에도 낡지 않고, 보기도 새 이름으로", "낡은 결과가 없습니다" in o and "dlog(CONS)" in o2 and "낡음" not in o2, o + o2[:300])
@@ -993,7 +994,7 @@ def _refresh_section(tmp):
     j = json.loads(o2)
     check("S14 compare — 값이 다른 시리즈 · 다른 식(글 · 관측 수 · 계수) · 한쪽에만 있는 것 · 표본", c == 0 and md_shape(o)
           and [x["name"] for x in j["series"]["diff"]] == ["G"] and j["series"]["diff"][0]["first"] == "2001Q1" and j["equations"][0]["name"] == "eq_c"
-          and j["objects"]["only_b"] == [{"name": "n1", "kind": "text"}] and j["file"][0]["what"] == "표본" and "| 메모 | n1 | 넷째.equion |" in o
+          and j["objects"]["only_b"] == [{"name": "n1", "kind": "text"}] and j["file"][0]["what"] == "표본" and "| Text | n1 | 넷째.equion |" in o
           and "## 다른 식" in o and "(없음)" not in o.split("## 다른 식")[0], f"{o}{e}"[:2500])
     shutil.copy(h, os.path.join(home, "다섯째.equion"))
     c, o, e = run(["다섯째.equion", "genr", "U = U + 0*@trend"], home)
@@ -1004,6 +1005,121 @@ def _refresh_section(tmp):
     bad = [run(["셋째.equion", "compare", x], home) for x in ("셋째.equion", "없다.equion", "새.csv")]
     check("S15 compare — 같은 파일 · 없는 파일 · 자료 파일은 3 과 까닭", all(b[0] == 3 for b in bad) and "같은 파일" in bad[0][2] and "없습니다" in bad[1][2] and "작업 파일" in bad[2][2],
           str([b[2] for b in bad]))
+
+
+def _joint_section(root):
+    """T — VAR · VECM · 오차수정모형을 객체와 모형의 부품으로, 시리즈의 속성 (0.15.0, D81)"""
+    home = os.path.join(root, "joint")
+    os.makedirs(home, exist_ok=True)
+    f = os.path.join(home, "벡터.equion")
+
+    def go(*a, js=False):
+        c, o, e = run(["벡터.equion", *a, *(["--json"] if js else [])], home)
+        return (c, json.loads(o) if js and c == 0 else o, e)
+
+    run(["new", "벡터.equion", "--example", "toy_q"], home)
+    go("smpl", "1980Q1", "2015Q4")
+    c, o, e = go("var", "v1", "dlog(Y)", "R", "--lags", "2")
+    d = doc(f)
+    check("T1 var — VAR 객체로 남는다: 계수 · t값 · 통계 표, 한 일의 한 줄, 형식 판 4", c == 0 and md_shape(o) and "VAR(2) · 변수 dlog(Y), R" in o and "t값" in o
+          and [x["type"] for x in d["objects"]] == ["var"] and d["format_version"] == 4 and "n=142" in d["log"][-1]["summary"], o + e)
+    kinds = ("irf", "fevd", "forecast", "lags", "granger", "stability")
+    got = {k: go("varview", "v1", "--what", k) for k in kinds}
+    check("T2 varview — 여섯 가지 보기, 파일은 그대로", all(x[0] == 0 and md_shape(x[1]) for x in got.values()) and doc(f)["revision"] == d["revision"],
+          str({k: x[2] for k, x in got.items() if x[0]}))
+    r = go("varview", "v1", "--periods", "4", js=True)[1]
+    fe = go("varview", "v1", "--what", "fevd", "--periods", "4", js=True)[1]["fevd"]
+    u = go("varview", "v1", "--shock", "unit", "--periods", "3", js=True)[1]["irf"]
+    check("T3 충격반응 — 앞의 변수는 뒤의 충격에 그 기에는 반응하지 않는다 · 단위 충격은 자기 변수에 1 · 분산의 몫은 더해서 1", len(r["irf"]["R"]["R"]) == 5
+          and r["irf"]["dlog(Y)"]["R"][0] == 0 and u["R"]["R"][0] == 1 and all(abs(sum(fe[s][k][h] for k in fe[s]) - 1) < 1e-9 for s in fe for h in range(4)), f"{r}")
+    chart = go("varview", "v1", "--charts")[1]
+    specs = [json.loads(x.split("\n```")[0]) for x in chart.split("```vega-lite\n")[1:]]
+    check("T4 충격반응 차트는 반응 변수마다 하나 — 색은 적지 않는다", len(specs) == 2 and "range" not in json.dumps(specs) and "신뢰구간은 셈하지 않습니다" in chart, f"{len(specs)}")
+    c, o, e = go("vecm", "k1", "RL", "R", "--rank", "1")
+    c2, o2, e2 = go("varview", "k1", "--what", "granger")
+    check("T5 vecm — 장기 관계 · 조정 속도 · 단기 계수, VAR 에만 있는 보기는 까닭과 함께 3", c == 0 and md_shape(o) and "공적분 벡터 β" in o and "조정 속도 α" in o
+          and c2 == 3 and "VAR 에서만" in e2, o + e + e2)
+    c, o, e = go("ecm", "ecm_cn", "log(CN)", "log(Y)", "--lags", "1")
+    names = [x["name"] for x in doc(f)["objects"]]
+    c2, o2, e2 = go("ecm", "ecm_n", "log(CN)", "log(Y)", "--method", "nls")
+    check("T6 ecm — 장기식과 단기식이 식으로, 보기에 조정 속도 · 반감기 · 장기 관계 · 한 번에(nls) 하면 식 하나만", c == 0 and md_shape(o) and "반감기" in o and "장기식 ecm_cn_lr" in o
+          and names == ["v1", "k1", "ecm_cn_lr", "ecm_cn"] and c2 == 0 and [x["name"] for x in doc(f)["objects"]] == names + ["ecm_n"]
+          and doc(f)["objects"][-1]["origin"] == {"ecm": {"method": "nls", "y": "log(CN)", "xs": ["log(Y)"], "lags": 0, "const": True}}, f"{names} {o}{e}{e2}")
+    bad = {("var", "Y", "Y", "R"): "겹치지 않게", ("var", "k1", "Y", "R"): "VECM 객체", ("var", "v9", "Y"): "둘 이상", ("vecm", "k9", "RL", "R", "--rank", "2"): "순위",
+           ("var", "v9", "Y", "NOPE"): "NOPE", ("varview", "ecm_cn"): "VAR · VECM 이 아닙니다", ("ecm", "v1", "log(CN)", "log(Y)"): "VAR 객체", ("varview", "v1", "--periods", "0"): "1 에서 200",
+           ("model", "m9", "--add", "nope"): "nope", ("ecm", "e9", "log(CN)", "log(NOPE)"): "NOPE"}
+    rev = doc(f)["revision"]
+    res = {k: go(*k) for k in bad}
+    check("T7 틀린 것은 까닭과 함께 3 — 파일은 그대로", all(res[k][0] == 3 and bad[k] in res[k][2] for k in bad) and doc(f)["revision"] == rev,
+          str({k: v[2][:120] for k, v in res.items() if v[0] != 3 or bad[k] not in v[2]}))
+
+    c, o, e = go("model", "mod_a", "--add", "v1", "--add", "ecm_cn", "--identity", "I = Y - CN - G")
+    c2, o2, e2 = go("solve", "mod_a", "--start", "2000Q1", "--end", "2005Q4")
+    check("T8 모형에 VAR 와 단기식을 함께 — 변수마다 식 하나, '추정법' 은 어디서 나왔는지, 풀린다", c == 0 and "VAR v1" in o and "v1_eq2" in o and "FIXED" not in o and c2 == 0
+          and "24" in o2, o + e + o2[:400] + e2)
+    one = go("show", "v1_eq1")[1]
+    before = go("show", "v1_eq2", js=True)[1]["coefficients"]
+    go("edit", "R=9@2001Q1", "Y=420@2001Q2")
+    st = go("check")[1]
+    check("T9 자료가 바뀌면 VAR · VECM · 오차수정모형 · 그것을 쓰는 풀이가 모두 낡은 것으로", "VAR v1 에서 나온 식" in one and "R²" not in one
+          and all(f"- {n}" in st for n in ("v1:", "k1:", "v1_eq1:", "ecm_cn_lr:", "ecm_cn:", "ecm_n:", "mod_a·baseline")), st)
+    c, o, e = go("refresh")
+    after = go("show", "v1_eq2", js=True)[1]["coefficients"]
+    own = go("show", "v1", js=True)[1]["coefficients"]["R"]
+    lr = go("show", "ecm_cn_lr", js=True)[1]["coefficients"]
+    spec = go("show", "ecm_cn", js=True)[1]["spec"]
+    check("T10 refresh — VAR 를 다시 추정하고 모형 속의 식에 새 계수를, 장기식 다음에 단기식을 새 장기 계수로, 그 다음 풀이", c == 0 and md_shape(o) and "v1_eq1, v1_eq2" in o
+          and before != after and abs(after["(R).t(-1)"] - own["R(-1)"]) < 1e-12 and repr(lr["log(Y)"]) in spec and "낡은 결과" not in go("check")[1].split("\n")[2].replace("낡은 결과가 없습니다", ""), o + e)
+    c, o, e = go("refresh")
+    check("T11 한 번 더 하면 할 것이 없다", c == 0 and "다시 계산한 것이 없습니다" in o, o)
+    c, o, e = go("var", "v1", "dlog(Y)", "R", "--lags", "3")
+    check("T12 같은 이름으로 다시 추정하면 모형 속의 식도 함께", c == 0 and "v1_eq1, v1_eq2 의 계수도 새로" in doc(f)["log"][-1]["summary"]
+          and "(R).t(-3)" in go("show", "v1_eq2", js=True)[1]["coefficients"], o + e)
+    go("refresh")
+    c, o, e = go("rename", "v1", "money")
+    c2, o2, _ = go("rename", "R", "RATE")
+    check("T13 이름을 바꾸면 나온 곳과 변수도 함께, 낡지 않는다", c == 0 and c2 == 0 and "VAR money" in go("show", "mod_a")[1] and "낡은 결과가 없습니다" in go("refresh")[1]
+          and go("show", "money", js=True)[1]["series"] == ["dlog(Y)", "RATE"], o + e + o2)
+    c, o, e = go("delete", "money")
+    c2, o2, _ = go("delete", "k1")
+    check("T14 VAR 를 지우면 모형이 쓰는 식은 계수를 정해 둔 식으로 남고 그렇다고 말한다", c == 0 and "v1_eq1, v1_eq2" in o and "남겼습니다" in o and "정해 둔 계수" in go("show", "mod_a")[1]
+          and c2 == 0 and "남겼습니다" not in o2, o + e + o2)
+
+    c, o, e = go("an", "var", "dlog(Y)", "RATE", "--lags", "2", "--smpl", "1990Q1:2010Q4", "--keep", "v2")
+    d = next(x for x in doc(f)["objects"] if x["name"] == "v2")
+    c2, o2, _ = go("an", "vecm", "RL", "RATE", "--keep", "k2")
+    c3, o3, _ = go("an", "ecm", "log(CN)", "log(Y)", "--keep", "ecm_k")
+    c4, o4, _ = go("an", "stats", "Y", "--keep", "note1")
+    ty = {x["name"]: x["type"] for x in doc(f)["objects"]}
+    check("T15 an var · vecm · ecm --keep 은 메모가 아니라 객체로(분석의 표본 그대로) · 다른 분석은 메모로", c == 0 and d["type"] == "var" and d["smpl"] == ["1990Q1", "2010Q4"] and d["lags"] == 2
+          and "남긴 것" in o and c2 == c3 == c4 == 0 and (ty["k2"], ty["ecm_k"], ty["ecm_k_lr"], ty["note1"]) == ("vecm", "equation", "equation", "text")
+          and not any(n.startswith("an_") for n in ty), f"{ty} {o[-300:]}{e}")
+
+    # 시리즈의 속성
+    c, o, e = go("meta", "CN", "--desc", "민간소비", "--source", "가상 통계", "--agg", "sum", "--notes", "계절조정")
+    m = doc(f)["series"] if isinstance(doc(f).get("series"), list) else []
+    c2, o2, _ = go("meta", "CN")
+    rev = doc(f)["revision"]
+    check("T16 meta — 설명 · 단위 · 출처 · 집계 방식 · 메모, 선택지가 없으면 지금 속성과 쓰는 곳을 보인다(파일은 그대로)", c == 0 and md_shape(o) and "합계" in o2 and "가상 통계" in o2
+          and "쓰는 Equation" in o2 and "mod_a" in o2 and go("meta", "CN")[0] == 0 and doc(f)["revision"] == rev, o + e + o2 + str(len(m)))
+    a, b = go("an", "convert", "CN", "RL"), go("an", "convert", "CN", "--how", "mean")
+    check("T16b 주기 변환은 시리즈에 정해 둔 집계 방식으로(없으면 평균) — 방법을 주면 그것으로", a[0] == b[0] == 0 and "CN sum · RL mean" in a[1] and "정해 둔 집계 방식" in a[1]
+          and "연 · mean" in b[1] and "정해 둔 집계 방식" not in b[1], a[1][:500] + a[2] + b[1][:300])
+    c, o, e = go("meta", "Y", "G", "--unit", "조원", "--source", "국민계정")
+    c2, o2, e2 = go("meta", "Y", "G", "--rename", "Z")
+    c3, o3, e3 = go("meta", "Y", "--agg", "합")
+    check("T17 여럿이면 단위와 출처를 한 번에 — 이름은 하나일 때만, 모르는 집계 방식은 까닭", c == 0 and md_shape(o) and o.count("국민계정") >= 3 and c2 == 3 and "하나를 골라" in e2 and c3 == 3 and "합계" in e3, o + e2 + e3)
+    c, o, e = go("meta", "Y", "--unit=")
+    cmd = doc(f)["log"][-1]["cmd"]
+    rev = doc(f)["revision"]
+    c2, o2, _ = go("meta", "Y", "--source", "국민계정")
+    check("T18 빈 글은 지운다 — 한 일의 명령도 그대로 다시 칠 수 있게 · 이미 그 값이면 파일을 고치지 않는다", c == 0 and "지움" in o and cmd == "meta Y --unit=" and "바뀐 것이 없습니다" in o2
+          and doc(f)["revision"] == rev, o + cmd + o2)
+    go("genr", "YD = Y - G")
+    c, o, e = go("meta", "Y", "--rename", "GDP", "--desc", "국내총생산")
+    c2, o2, _ = go("meta", "YD")
+    check("T19 속성에서 이름을 바꾸면 식 · 모형까지 함께 — 만든 식도 새 이름으로 말한다", c == 0 and "Y → GDP" in o and "I = GDP - CN - G" in go("show", "mod_a")[1] and "`YD = GDP - G`" in o2
+          and doc(f)["log"][-1]["cmd"].startswith("meta Y ") and "--rename GDP" in doc(f)["log"][-1]["cmd"] and run(["check", f])[0] == 0, o + e + o2)
 
 
 def test_suite():

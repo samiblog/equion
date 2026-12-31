@@ -62,8 +62,8 @@
 | 시스템 추정 | `s = wf.system("s"); s.append("…", "…", "@inst …"); s.sur()` · `.three_sls()` · `.fiml()` — `c(n)` 꼴의 비선형 식도 |
 | 식 사이 제약 | 같은 `c(n)`을 두 식에 · `s.sur(restrict=["c(2) = c(5)"])` |
 | VAR | `v = wf.var("v", ["dlog(Y)", "R"], lags=2)` → `.lag_order()` · `.granger(…)` · `.irf(8)` · `.fevd(8)` · `.forecast(4)` |
-| VECM | `k = wf.vecm("k", ["RL", "R"], rank=1)` → `.alpha` · `.beta` · `.forecast(4)` |
-| 모델에 넣기 | `wf.model("mv").merge(v)` (계수를 고정한 식으로) |
+| VECM | `k = wf.vecm("k", ["RL", "R"], rank=1)` → `.alpha` · `.beta` · `.irf(8)` · `.fevd(8)` · `.forecast(4)` |
+| 모델에 넣기 | `wf.model("mv").merge(v)` 또는 `.merge("v")` (계수는 VAR의 것 — `wf.refresh()`가 함께 바꾼다) |
 
 ## 명령줄
 

@@ -1,6 +1,6 @@
 # Equion API 참조
 
-Equion 0.14.1의 공개 API — `docs/make_api.py`가 코드의 서명과 docstring에서 만든다(손으로 고치지 말 것). 배우는 순서는 [시작하기](../start/first-model.md)와 [튜토리얼](../tutorial/README.md), 방정식 문법은 [방정식 문법](../explain/equations.md). 예제의 `eqn`·`np`·`pd`는 `import equion as eqn`·`numpy`·`pandas`다.
+Equion 0.15.0의 공개 API — `docs/make_api.py`가 코드의 서명과 docstring에서 만든다(손으로 고치지 말 것). 배우는 순서는 [시작하기](../start/first-model.md)와 [튜토리얼](../tutorial/README.md), 방정식 문법은 [방정식 문법](../explain/equations.md). 예제의 `eqn`·`np`·`pd`는 `import equion as eqn`·`numpy`·`pandas`다.
 
 *English: generated reference of the public API (signatures and docstrings, in Korean). See [README.en.md](../../README.en.md) and [docs/en](../en/README.md).*
 
@@ -479,6 +479,8 @@ len(wf.series())
 **오류**
 
 - `KeyError`: 그런 시리즈나 객체가 없음
+
+시스템·VAR·VECM 을 지우면 그것에서 나온 식도 함께 지운다. 다만 모형이 쓰는 식은 지금 계수를 정해 둔 식으로 남긴다.  
 
 **예**
 
@@ -1093,7 +1095,8 @@ VAR(p)을 추정한 객체를 만든다(같은 이름이 있으면 바꾼다 —
 
 **돌려주는 것**
 
-VARObject — .coefs · .lag_order() · .granger() · .irf() · .fevd() · .forecast() · .stability(), model.merge(var)  
+VARObject — .coefs · .lag_order() · .granger() · .irf() · .fevd() · .forecast() · .stability() · .refresh(), model.merge(var).  
+같은 이름으로 다시 추정하면 모형에 든 식의 계수도 함께 바뀐다  
 
 **예**
 
@@ -1120,7 +1123,7 @@ VECM(Johansen 최우)을 추정한 객체를 만든다(추정이 실패하면 �
 
 **돌려주는 것**
 
-VECMObject — .alpha · .beta · .gamma · .forecast(), model.merge(vecm)  
+VECMObject — .alpha · .beta · .gamma · .irf() · .fevd() · .forecast() · .stability() · .refresh(), model.merge(vecm)  
 
 **예**
 
@@ -1647,6 +1650,8 @@ eq.stderrs.round(4).tolist() != before
 지금 자료로 다시 추정한다 — 식 · 추정법 · 표본 · 공분산 · 가중치 · 도구변수는 처음 추정할 때의 것 그대로.
 
 워크파일의 지금 표본은 쓰지 않는다(지금 표본으로 하려면 ls 등을 다시 부른다). 고정 계수식은 잔차만 다시 셈한다.  
+시스템·VAR·VECM 에서 나온 식은 그 객체를 다시 추정해 새 계수를 받고, 두 단계 오차수정모형의 단기식은 장기식의 지금 계수로 균형 오차를  
+다시 만들어 추정한다(장기식이 낡았으면 그것부터).  
 
 **예**
 
@@ -1974,7 +1979,7 @@ f.name, int(f.notna().sum())
 |---|---|---|
 | [`merge`](#modelobjectmerge) | `(*items)` | 추정식을 모델에 더한다. |
 | [`append`](#modelobjectappend) | `(*lines)` | 항등식을 더한다(계수 없이 늘 성립하는 식 — 좌변의 첫 변수가 목표변수). 여러 줄 글자도 되고 `#` 뒤는 주석. 이미 있는 항등식(공백·대소문자 무시)은 다시 넣지 않는다. |
-| [`drop`](#modelobjectdrop) | `(*names)` | 식을 뺀다 — 방정식 객체 이름 또는 항등식의 목표변수. 뺀 식의 목표변수는 외생(실측)이 된다. |
+| [`drop`](#modelobjectdrop) | `(*names)` | 식을 뺀다 — 방정식 객체 이름 또는 항등식의 목표변수(시스템·VAR·VECM 의 이름이면 그것에서 나온 식 모두). 뺀 식의 목표변수는 외생(실측)이 된다. |
 | `equations` | `속성` | 모델의 추정식(방정식 객체 목록). |
 | `identities` | `속성` | 모델의 항등식(글자 목록). |
 | `engine` | `속성` | 엔진 Model 객체 — 고급 사용(직접 simulate 등). |
@@ -2057,7 +2062,7 @@ m.identities
 
 `drop(*names)`
 
-식을 뺀다 — 방정식 객체 이름 또는 항등식의 목표변수. 뺀 식의 목표변수는 외생(실측)이 된다.
+식을 뺀다 — 방정식 객체 이름 또는 항등식의 목표변수(시스템·VAR·VECM 의 이름이면 그것에서 나온 식 모두). 뺀 식의 목표변수는 외생(실측)이 된다.
 
 **오류**
 
@@ -2688,6 +2693,7 @@ w[0]["kind"], w[0]["variables"], w[0]["n"]
 | [`append`](#systemobjectappend) | `(*lines)` | 식을 더한다(여러 줄 글자도 됨). 추정식 꼴(`Y c X` — 계수 번호는 이어서 자동)이나 `c(n)` 꼴(`Y = c(1) + c(2)*X`)로 쓴다. |
 | `equations` | `속성` | 시스템의 식(글자 목록, @inst 줄 제외). |
 | `nonlinear` | `속성` | 계수에 비선형인 식이 있나(그러면 비선형 추정 — D64). |
+| [`refresh`](#systemobjectrefresh) | `()` | 지금 자료로 다시 추정한다 — 추정법 · 제약 · 도구 · 표본은 처음 추정할 때의 것 그대로. 모형에 든 식의 계수도 함께 바뀐다. |
 | [`ols`](#systemobjectols) | `(restrict=None, start=None)` | 식마다 최소제곱 — 공유 계수·restrict 제약은 함께 반영하고, 공분산은 식 사이 상관을 반영한 샌드위치. |
 | [`sur`](#systemobjectsur) | `(iterate=False, restrict=None, start=None)` | SUR(Zellner, 실행 가능한 GLS) — OLS 잔차의 Σ̂로 GLS. iterate=True면 Σ̂·계수를 수렴할 때까지(= 정규 최우). 계수에 비선형인 식이 있으면 NL-SUR(εᵀ(Σ̂⁻¹⊗I)ε 최소 — Σ̂는 NL-OLS 잔차에서), start는 시작값(사전·목록 — 식의 @start보다 앞). |
 | [`tsls`](#systemobjecttsls) | `(inst=None, restrict=None, start=None)` | 시스템 2단계 최소제곱 — 식마다 도구변수로 투영해 추정. inst를 주면 모든 식에 그 도구. 계수에 비선형인 식이 있으면 NL-2SLS(Σᵢ εᵢᵀP_Zᵢεᵢ 최소), start는 시작값. |
@@ -2705,7 +2711,8 @@ w[0]["kind"], w[0]["variables"], w[0]["n"]
 | `show` | `()` | 결과 표를 보인다. |
 | [`wald`](#systemobjectwald) | `(*restrictions)` | 시스템 계수(c(n))의 선형 제약 Wald 검정(χ²). 이미 추정에 넣은 제약을 다시 검정하면 오류로 알려 준다. |
 | [`make_equations`](#systemobjectmake_equations) | `()` | 추정한 계수를 고정한 방정식 객체들(이름 시스템_목표변수, 소문자)을 워크파일에 만든다 — 모델 merge가 쓴다. |
-| `to_json` | `()` | 저장용 정의(dict — 식·도구·추정 설정). 열 때 같은 설정으로 다시 추정한다. |
+| `derived` | `속성` | 모형에 넣으려고 만든 식들(방정식 객체) — 아직 만들지 않았으면 빈 목록. |
+| `to_json` | `()` | 저장용 정의와 추정 결과(dict). 결과를 그대로 적으므로 자료나 파일의 표본이 바뀐 뒤에 열어도 다시 추정하지 않는다. |
 | `from_json` | `(wf, d)` | 저장한 정의로 시스템 객체를 되살린다(워크파일 열기가 쓴다). |
 
 ### SystemObject.append
@@ -2729,6 +2736,28 @@ _ = s.append("CONS c PR PR(-1) WP+WG", "I c PR PR(-1) K(-1)", "WP c X X(-1) A",
 len(s.equations)
 # 3
 ```
+
+### SystemObject.refresh
+
+`refresh()`
+
+지금 자료로 다시 추정한다 — 추정법 · 제약 · 도구 · 표본은 처음 추정할 때의 것 그대로. 모형에 든 식의 계수도 함께 바뀐다.
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+_ = wf.smpl("1980Q1", "2009Q4")
+s = wf.system("s2")
+_ = s.append("I c Y(-1) R", "RL c R").sur()
+_ = wf.smpl("@all")
+wf["R"] = wf["R"] * 2
+s.refresh().method, int(s.equation_stats()["관측치"].iloc[0])
+# ('sur', 120)
+```
+
+**관련** — Workfile.refresh
 
 ### SystemObject.ols
 
@@ -2869,24 +2898,28 @@ _ = s.three_sls()
 
 | 이름 | 서명 | 설명 |
 |---|---|---|
-| `to_json` | `()` | 저장용 정의(dict — 변수·시차·결정항). |
-| `from_json` | `(wf, d)` | 저장한 정의로 다시 추정해 되살린다(워크파일 열기가 쓴다). |
 | [`estimate`](#varobjectestimate) | `(series, lags=1, trend='c')` | 같은 객체를 다른 변수·시차로 다시 추정한다(보통은 wf.var가 부른다). |
 | `coefs` | `속성` | 계수(행 = 회귀변수, 열 = 식). |
 | `stderrs` | `속성` | 계수 표준오차(행 = 회귀변수, 열 = 식). |
 | `sigma` | `속성` | 잔차 공분산 Σ̂(DataFrame). |
 | `resid` | `속성` | 잔차(DataFrame, 행 = 기간, 열 = 식). |
 | `ic` | `()` | 정보기준 {aic, bic, hqic, fpe}. |
-| [`lag_order`](#varobjectlag_order) | `(maxlags=8)` | 시차 고르기 — 같은 표본(처음 maxlags기 제외)에서 시차 0…maxlags의 AIC·BIC·HQ·FPE(*: 각 기준이 고른 시차). |
+| [`lag_order`](#varobjectlag_order) | `(maxlags=8)` | 시차 고르기 — 추정에 쓴 표본에서(처음 maxlags기 제외) 시차 0…maxlags의 AIC·BIC·HQ·FPE(*: 각 기준이 고른 시차). |
 | [`granger`](#varobjectgranger) | `(caused, causing)` | Granger 인과 — causing(변수 하나 또는 목록)의 모든 시차가 caused 식에서 0인가(Wald F). |
 | [`granger_table`](#varobjectgranger_table) | `()` | 모든 변수 쌍의 Granger F p값 표(행 = 원인, 열 = 결과). |
-| [`irf`](#varobjectirf) | `(periods=10, orth=True)` | 충격반응 — 행 = 0…periods, 열 = (반응, 충격). orth=True면 촐레스키(변수 순서대로) 1 표준편차 충격, False면 단위 충격. |
-| `irf_graph` | `(impulse, periods=10, orth=True)` | 한 충격에 대한 모든 변수의 반응 그림(GraphOutput). |
-| [`fevd`](#varobjectfevd) | `(periods=10)` | 예측오차 분산분해 — {반응 변수: DataFrame(행 = 1…periods, 열 = 충격 변수, 행 합 = 1)}. |
 | [`forecast`](#varobjectforecast) | `(steps=8)` | 추정 표본 끝 다음부터 steps기 점 예측(행 = 기간 라벨). |
 | [`stability`](#varobjectstability) | `()` | 동반행렬 고윳값 표(모듈러스가 모두 1보다 작으면 안정). |
 | `output` | `()` | 식별 계수·표준오차·t값 표와 정보기준. |
-| [`make_equations`](#varobjectmake_equations) | `()` | 식마다 `Y c Y(-1) … @trend`를 추정 계수로 고정한 방정식 객체(이름 VAR이름_변수) — 모델 merge가 쓴다. |
+| [`sample`](#varobjectsample) | `속성` | 추정에 쓴 기간 [처음, 끝] — 시차로 준 앞부분까지. |
+| `equations` | `속성` | 모형에 넣으려고 만든 식들(방정식 객체) — 아직 만들지 않았으면 빈 목록. |
+| [`refresh`](#varobjectrefresh) | `()` | 지금 자료로 다시 추정한다 — 시차 · 결정항 · 표본은 처음 추정할 때의 것 그대로. 모형에 든 식의 계수도 함께 바뀐다. |
+| [`make_equations`](#varobjectmake_equations) | `()` | 추정 계수를 고정한 방정식 객체들(이름 객체이름_eq1 …) — 모델 merge가 쓴다. 이미 만들었으면 그 식의 계수만 새로 넣는다. |
+| [`irf`](#varobjectirf) | `(periods=10, orth=True)` | 충격반응 — 행 = 0…periods, 열 = (반응, 충격). orth=True면 촐레스키(변수 순서대로) 1 표준편차 충격, False면 단위 충격. VECM 은 수준의 반응이다 — 단위근이 있어 0 으로 돌아가지 않을 수 있다. 신뢰구간은 셈하지 않는다. |
+| `irf_graph` | `(impulse, periods=10, orth=True)` | 한 충격에 대한 모든 변수의 반응 그림(GraphOutput). |
+| [`fevd`](#varobjectfevd) | `(periods=10)` | 예측오차 분산분해 — {반응 변수: DataFrame(행 = 1…periods, 열 = 충격 변수, 행 합 = 1)}. |
+| `to_json` | `()` | 저장용 정의와 추정에 쓴 자료(dict) — 열 때 그 자료로 다시 추정하므로 자료나 파일의 표본이 바뀌었어도 결과가 같다. |
+| `from_json` | `(wf, d)` | 저장한 것으로 되살린다(워크파일 열기가 쓴다). 자료를 함께 적지 않은 옛 파일은 지금 자료와 표본으로 다시 추정한다. |
+| `show` | `()` | 계수 표를 보인다(`output()` 을 스풀에). |
 
 ### VARObject.estimate
 
@@ -2908,7 +2941,7 @@ v.estimate(["dlog(Y)", "R"], lags=1).coefs.shape
 
 `lag_order(maxlags=8)`
 
-시차 고르기 — 같은 표본(처음 maxlags기 제외)에서 시차 0…maxlags의 AIC·BIC·HQ·FPE(*: 각 기준이 고른 시차).
+시차 고르기 — 추정에 쓴 표본에서(처음 maxlags기 제외) 시차 0…maxlags의 AIC·BIC·HQ·FPE(*: 각 기준이 고른 시차).
 
 **예**
 
@@ -2957,40 +2990,6 @@ v.granger_table().data.shape
 # (2, 2)
 ```
 
-### VARObject.irf
-
-`irf(periods=10, orth=True)`
-
-충격반응 — 행 = 0…periods, 열 = (반응, 충격). orth=True면 촐레스키(변수 순서대로) 1 표준편차 충격, False면 단위 충격.
-
-**예**
-
-<!-- skip -->
-```python
-wf = eqn.datasets.load("toy_q")
-v = wf.var("v1", ["dlog(Y)", "R"], lags=2)
-irf = v.irf(4)
-irf.shape, float(irf[("dlog(Y)", "R")].iloc[0])
-# ((5, 4), 0.0)
-```
-
-### VARObject.fevd
-
-`fevd(periods=10)`
-
-예측오차 분산분해 — {반응 변수: DataFrame(행 = 1…periods, 열 = 충격 변수, 행 합 = 1)}.
-
-**예**
-
-<!-- skip -->
-```python
-wf = eqn.datasets.load("toy_q")
-v = wf.var("v1", ["dlog(Y)", "R"], lags=2)
-d = v.fevd(4)
-float(d["dlog(Y)"].sum(axis=1).round(10).iloc[-1])
-# 1.0
-```
-
 ### VARObject.forecast
 
 `forecast(steps=8)`
@@ -3023,13 +3022,49 @@ v = wf.var("v1", ["dlog(Y)", "R"], lags=2)
 # True
 ```
 
+### VARObject.sample
+
+`sample` (속성)
+
+추정에 쓴 기간 [처음, 끝] — 시차로 준 앞부분까지.
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+wf.var("v1", ["dlog(Y)", "R"], lags=2).sample
+# ['1970Q2', '2019Q4']
+```
+
+### VARObject.refresh
+
+`refresh()`
+
+지금 자료로 다시 추정한다 — 시차 · 결정항 · 표본은 처음 추정할 때의 것 그대로. 모형에 든 식의 계수도 함께 바뀐다.
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+v = wf.var("v1", ["dlog(Y)", "R"], lags=2)
+_ = wf.model("m").merge(v)
+wf["R"] = wf["R"] * 2
+before = wf.obj("v1_eq1").coefs["(R).t(-1)"]
+bool(abs(v.refresh().equations[0].coefs["(R).t(-1)"] * 2 - before) < 1e-12)
+# True
+```
+
+**관련** — Workfile.refresh
+
 ### VARObject.make_equations
 
 `make_equations()`
 
-식마다 `Y c Y(-1) … @trend`를 추정 계수로 고정한 방정식 객체(이름 VAR이름_변수) — 모델 merge가 쓴다.
+추정 계수를 고정한 방정식 객체들(이름 객체이름_eq1 …) — 모델 merge가 쓴다. 이미 만들었으면 그 식의 계수만 새로 넣는다.
 
-식(dlog(Y) 등)으로 만든 VAR도 그 식을 종속변수로 쓴다.  
+식(dlog(Y) 등)으로 만든 VAR·VECM도 그 식을 종속변수로 쓴다. 이 객체를 다시 추정하면 식의 계수도 함께 바뀐다.  
 
 **예**
 
@@ -3039,14 +3074,50 @@ wf = eqn.datasets.load("toy_q")
 v = wf.var("v1", ["dlog(Y)", "R"], lags=2)
 [o.eq.dependent_var for o in v.make_equations()]
 # ['dlog(Y)', 'R']
+_ = wf.smpl("1980Q1", "2019Q4")
+k = wf.vecm("k1", ["RL", "R"], rank=1)
+[o.eq.target for o in k.make_equations()]
+# ['RL', 'R']
+```
+
+### VARObject.irf
+
+`irf(periods=10, orth=True)`
+
+충격반응 — 행 = 0…periods, 열 = (반응, 충격). orth=True면 촐레스키(변수 순서대로) 1 표준편차 충격, False면 단위 충격. VECM 은 수준의 반응이다 — 단위근이 있어 0 으로 돌아가지 않을 수 있다. 신뢰구간은 셈하지 않는다.
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+v = wf.var("v1", ["dlog(Y)", "R"], lags=2)
+irf = v.irf(4)
+irf.shape, float(irf[("dlog(Y)", "R")].iloc[0])
+# ((5, 4), 0.0)
+```
+
+### VARObject.fevd
+
+`fevd(periods=10)`
+
+예측오차 분산분해 — {반응 변수: DataFrame(행 = 1…periods, 열 = 충격 변수, 행 합 = 1)}.
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+v = wf.var("v1", ["dlog(Y)", "R"], lags=2)
+d = v.fevd(4)
+float(d["dlog(Y)"].sum(axis=1).round(10).iloc[-1])
+# 1.0
 ```
 
 ## 10. VECM 객체 `wf.vecm(…)`
 
 | 이름 | 서명 | 설명 |
 |---|---|---|
-| `to_json` | `()` | 저장용 정의(dict — 변수·차분 시차·순위·결정항). |
-| `from_json` | `(wf, d)` | 저장한 정의로 다시 추정해 되살린다. |
 | [`estimate`](#vecmobjectestimate) | `(series, lags_diff=1, rank=1, deterministic='ci')` | 같은 객체를 다른 설정으로 다시 추정한다(보통은 wf.vecm이 부른다). |
 | `alpha` | `속성` | 조정 속도 α(행 = 변수, 열 = 공적분 관계) — 균형 오차에 각 변수가 반응하는 크기. |
 | `beta` | `속성` | 공적분 벡터 β(행 = 변수(+관계 안 결정항), 열 = 관계, 위 r×r은 단위행렬로 정규화). |
@@ -3054,7 +3125,17 @@ v = wf.var("v1", ["dlog(Y)", "R"], lags=2)
 | `sigma` | `속성` | 잔차 공분산 Σ̂. |
 | [`forecast`](#vecmobjectforecast) | `(steps=8)` | 추정 표본 끝 다음부터 steps기 점 예측(수준, 행 = 기간 라벨). |
 | `output` | `()` | α·Γ 표와 공적분 벡터. |
-| [`make_equations`](#vecmobjectmake_equations) | `()` | 식마다 d(Y) = Σα·EC(-1) + ΣΓ·d(·)(-i) + 결정항 — 추정 계수를 고정한 방정식 객체(모델 merge가 쓴다). |
+| [`stability`](#vecmobjectstability) | `()` | 수준 VAR 로 바꾼 동반행렬의 고윳값 표 — 공적분 순위가 r 이면 단위근이 (변수 수 − r)개이고 나머지는 1 보다 작아야 한다. |
+| [`sample`](#vecmobjectsample) | `속성` | 추정에 쓴 기간 [처음, 끝] — 시차로 준 앞부분까지. |
+| `equations` | `속성` | 모형에 넣으려고 만든 식들(방정식 객체) — 아직 만들지 않았으면 빈 목록. |
+| [`refresh`](#vecmobjectrefresh) | `()` | 지금 자료로 다시 추정한다 — 시차 · 결정항 · 표본은 처음 추정할 때의 것 그대로. 모형에 든 식의 계수도 함께 바뀐다. |
+| [`make_equations`](#vecmobjectmake_equations) | `()` | 추정 계수를 고정한 방정식 객체들(이름 객체이름_eq1 …) — 모델 merge가 쓴다. 이미 만들었으면 그 식의 계수만 새로 넣는다. |
+| [`irf`](#vecmobjectirf) | `(periods=10, orth=True)` | 충격반응 — 행 = 0…periods, 열 = (반응, 충격). orth=True면 촐레스키(변수 순서대로) 1 표준편차 충격, False면 단위 충격. VECM 은 수준의 반응이다 — 단위근이 있어 0 으로 돌아가지 않을 수 있다. 신뢰구간은 셈하지 않는다. |
+| `irf_graph` | `(impulse, periods=10, orth=True)` | 한 충격에 대한 모든 변수의 반응 그림(GraphOutput). |
+| [`fevd`](#vecmobjectfevd) | `(periods=10)` | 예측오차 분산분해 — {반응 변수: DataFrame(행 = 1…periods, 열 = 충격 변수, 행 합 = 1)}. |
+| `to_json` | `()` | 저장용 정의와 추정에 쓴 자료(dict) — 열 때 그 자료로 다시 추정하므로 자료나 파일의 표본이 바뀌었어도 결과가 같다. |
+| `from_json` | `(wf, d)` | 저장한 것으로 되살린다(워크파일 열기가 쓴다). 자료를 함께 적지 않은 옛 파일은 지금 자료와 표본으로 다시 추정한다. |
+| `show` | `()` | 계수 표를 보인다(`output()` 을 스풀에). |
 
 ### VECMObject.estimate
 
@@ -3090,11 +3171,11 @@ list(k.forecast(2).columns)
 # ['RL', 'R']
 ```
 
-### VECMObject.make_equations
+### VECMObject.stability
 
-`make_equations()`
+`stability()`
 
-식마다 d(Y) = Σα·EC(-1) + ΣΓ·d(·)(-i) + 결정항 — 추정 계수를 고정한 방정식 객체(모델 merge가 쓴다).
+수준 VAR 로 바꾼 동반행렬의 고윳값 표 — 공적분 순위가 r 이면 단위근이 (변수 수 − r)개이고 나머지는 1 보다 작아야 한다.
 
 **예**
 
@@ -3102,9 +3183,101 @@ list(k.forecast(2).columns)
 ```python
 wf = eqn.datasets.load("toy_q")
 _ = wf.smpl("1980Q1", "2019Q4")
+t = wf.vecm("k1", ["RL", "R"], rank=1).stability()
+float(t.data["모듈러스"].iloc[0].round(8)), bool(t.data["모듈러스"].iloc[1] < 1)
+# (1.0, True)
+```
+
+### VECMObject.sample
+
+`sample` (속성)
+
+추정에 쓴 기간 [처음, 끝] — 시차로 준 앞부분까지.
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+wf.var("v1", ["dlog(Y)", "R"], lags=2).sample
+# ['1970Q2', '2019Q4']
+```
+
+### VECMObject.refresh
+
+`refresh()`
+
+지금 자료로 다시 추정한다 — 시차 · 결정항 · 표본은 처음 추정할 때의 것 그대로. 모형에 든 식의 계수도 함께 바뀐다.
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+v = wf.var("v1", ["dlog(Y)", "R"], lags=2)
+_ = wf.model("m").merge(v)
+wf["R"] = wf["R"] * 2
+before = wf.obj("v1_eq1").coefs["(R).t(-1)"]
+bool(abs(v.refresh().equations[0].coefs["(R).t(-1)"] * 2 - before) < 1e-12)
+# True
+```
+
+**관련** — Workfile.refresh
+
+### VECMObject.make_equations
+
+`make_equations()`
+
+추정 계수를 고정한 방정식 객체들(이름 객체이름_eq1 …) — 모델 merge가 쓴다. 이미 만들었으면 그 식의 계수만 새로 넣는다.
+
+식(dlog(Y) 등)으로 만든 VAR·VECM도 그 식을 종속변수로 쓴다. 이 객체를 다시 추정하면 식의 계수도 함께 바뀐다.  
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+v = wf.var("v1", ["dlog(Y)", "R"], lags=2)
+[o.eq.dependent_var for o in v.make_equations()]
+# ['dlog(Y)', 'R']
+_ = wf.smpl("1980Q1", "2019Q4")
 k = wf.vecm("k1", ["RL", "R"], rank=1)
 [o.eq.target for o in k.make_equations()]
 # ['RL', 'R']
+```
+
+### VECMObject.irf
+
+`irf(periods=10, orth=True)`
+
+충격반응 — 행 = 0…periods, 열 = (반응, 충격). orth=True면 촐레스키(변수 순서대로) 1 표준편차 충격, False면 단위 충격. VECM 은 수준의 반응이다 — 단위근이 있어 0 으로 돌아가지 않을 수 있다. 신뢰구간은 셈하지 않는다.
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+v = wf.var("v1", ["dlog(Y)", "R"], lags=2)
+irf = v.irf(4)
+irf.shape, float(irf[("dlog(Y)", "R")].iloc[0])
+# ((5, 4), 0.0)
+```
+
+### VECMObject.fevd
+
+`fevd(periods=10)`
+
+예측오차 분산분해 — {반응 변수: DataFrame(행 = 1…periods, 열 = 충격 변수, 행 합 = 1)}.
+
+**예**
+
+<!-- skip -->
+```python
+wf = eqn.datasets.load("toy_q")
+v = wf.var("v1", ["dlog(Y)", "R"], lags=2)
+d = v.fevd(4)
+float(d["dlog(Y)"].sum(axis=1).round(10).iloc[-1])
+# 1.0
 ```
 
 ## 11. 오차수정모형 결과 `wf.ecm(…)`

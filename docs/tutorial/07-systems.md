@@ -275,7 +275,8 @@ R   0.099
 
 ## 7.6 VAR·VECM을 모델에 넣기
 
-VAR·VECM도 계수를 고정한 식으로 모델에 들어갑니다 — 시나리오·충격을 다른 식과 똑같이 쓸 수 있습니다.
+VAR·VECM도 계수를 고정한 식으로 모델에 들어갑니다 — 시나리오·충격을 다른 식과 똑같이 쓸 수 있습니다. 객체 대신 이름으로(`merge("vecm_rl")`) 넣어도 됩니다.
+이 식들은 어디서 나왔는지 기억하므로, VAR·VECM을 다시 추정하거나 `wf.refresh()`로 다시 계산하면 모델 속의 계수도 함께 바뀝니다.
 
 ```python
 mv = wf.model("m_vecm").merge(k)
@@ -298,7 +299,7 @@ print(r.counts())
 | 제약·검정 | 같은 `c(n)` · `restrict=["c(3) = c(7)"]` · `s.wald("…")` |
 | 결과 | `s.coefs` · `s.stderrs` · `s.equation_stats()` · `s.sigma` · `s.resid` |
 | VAR | `wf.var(이름, 변수들, lags)` → `.lag_order(p)` `.granger(a, b)` `.irf(h)` `.fevd(h)` `.forecast(h)` `.stability()` |
-| VECM | `wf.vecm(이름, 변수들, lags_diff, rank, deterministic)` → `.alpha` `.beta` `.gamma` `.forecast(h)` |
-| 모델로 | `wf.model("m").merge(s)` · `.merge(v)` · `.merge(k)` |
+| VECM | `wf.vecm(이름, 변수들, lags_diff, rank, deterministic)` → `.alpha` `.beta` `.gamma` `.irf(h)` `.fevd(h)` `.forecast(h)` `.stability()` |
+| 모델로 | `wf.model("m").merge(s)` · `.merge(v)` · `.merge(k)` · 이름으로 `.merge("v1")` · 빼기 `.drop("v1")` |
 
 다음: [8. 명령줄](08-cli.md). 레시피: [시스템·VAR 레시피](../howto/system-var.md).

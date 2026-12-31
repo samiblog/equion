@@ -246,7 +246,7 @@ class Server:
         stale_objects = {x["object"] for x in stale}
         objs = []
         for o, row in zip(wf._objects.values(), data["objects"]):
-            row = {**row, "label": A._KIND_KO.get(o.kind, o.kind), "stale": o.name in stale_objects}
+            row = {**row, "label": A._KIND.get(o.kind, o.kind), "stale": o.name in stale_objects}
             if o.kind == "model":
                 bad = {str(x.get("scenario") or "").lower() for x in stale if x["object"] == o.name}
                 row["scenarios"] = [{"name": s.name, "alias": s.alias, "solved": k in o._solved, "stale": k in bad}

@@ -114,3 +114,33 @@ NL-TSLS 1.112
 (기록의 추정법 이름 `NL-TSLS`).
 
 관련: [해설 — 추정](../explain/estimation.md#시스템-추정--wfsystem) · [R39](#r39-시스템-추정-결과를-모델로)
+
+## R67. VAR 를 모형에 넣고 자료가 바뀌면 함께 다시 계산하기
+
+모형 밖에서 주던 변수의 앞날을 VAR 로 만듭니다. 이름으로 넣으면 변수마다의 식이 생기고, 그 식은 어느 VAR 에서 나왔는지 기억합니다.
+
+```python
+wf.var("v_ext", ["dlog(G)", "R"], lags=1)
+eq = wf.equation("eq_cn2").ls("CN c Y CN(-1)")
+mv = wf.model("m_ext").merge("v_ext", eq).append("Y = CN + I + G")
+print(mv.equations[0].name, mv.equations[0].origin)
+wf["R"] = wf["R"] + 0.1                                    # 자료가 바뀌었다
+print([d["object"] for d in wf.stale()])
+wf.refresh()
+print(wf.stale())
+```
+<!-- out -->
+```text
+[v_ext] VAR(1) 추정 — 변수 2 · 관측치 159 · AIC -10.3820
+[eq_cn2] OLS CN — n=160, R²=0.9999
+v_ext_eq1 {'object': 'v_ext', 'series': 'dlog(G)'}
+['v1', 'vecm1', 'ns', 'one', 'v_ext', 'v_ext_eq1', 'v_ext_eq2']
+[v1] VAR(2) 추정 — 변수 2 · 관측치 197 · AIC -12.5242
+[vecm1] VECM — 변수 2 · 공적분 순위 1 · 차분 시차 1 · 결정항 ci · 관측치 158
+[ns] 3단계 최소제곱(3SLS) — 비선형 · 식 2 · 계수 7 · 표본 160기
+[v_ext] VAR(1) 추정 — 변수 2 · 관측치 159 · AIC -10.3820
+[one] NL-TSLS CN — n=160, R²=0.9999
+[]
+```
+
+`wf.delete("v_ext")` 로 VAR 를 지우면 모형이 쓰는 식은 그때의 계수를 정해 둔 식으로 남습니다.

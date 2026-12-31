@@ -827,7 +827,7 @@ def _fevd(p, target, lags=1, periods=10, trend="c"):
                  payload={"lags": lags, "periods": periods})
 
 
-def _convert(p, target, to="A", how="mean"):
+def _convert(p, target, to="A", how=None):
     from ..data import transform
     from ..data.periods import format_period, to_period
     wf = p.workfile
@@ -840,18 +840,22 @@ def _convert(p, target, to="A", how="mean"):
     except ValueError as e:
         raise ProjectError(f"{F} → {to}: {e}") from None
     df = _window(wf, items)
-    cols = {}
-    for it in items:
-        cols[it] = transform.aggregate(pd.Series(df[it].to_numpy(), index=df.index, name=it), F, to, how)
+    cols, used = {}, {}
+    for it in items:                                          # 방법을 주지 않으면 시리즈에 정해 둔 집계 방식(속성), 없으면 평균
+        used[it] = how or (wf._meta.get(wf._col(str(it))) or {}).get("agg") or "mean"
+        cols[it] = transform.aggregate(pd.Series(df[it].to_numpy(), index=df.index, name=it), F, to, used[it])
     out = pd.DataFrame(cols)
     out.index = pd.Index([format_period(to_period(t, to), to) for t in out.index], name="period")
     out = out.dropna(how="all")
     name = {"A": "연", "Q": "분기", "M": "월"}
-    lines = [f"{name.get(F, F)} → {name.get(to, to)} · {how} · {len(out)}기"] + \
+    hows = sorted(set(used.values()))
+    lines = [f"{name.get(F, F)} → {name.get(to, to)} · {hows[0] if len(hows) == 1 else ' · '.join(f'{k} {v}' for k, v in used.items())} · {len(out)}기"] + \
             [f"{it:<10} 끝 {out[it].last_valid_index()} {short(out[it].dropna().iloc[-1])}" for it in items[:6] if out[it].notna().any()]
-    implicit = ["하위 기간이 하나라도 비면 그 기간은 결측", "보기만 — 시리즈로 쓰려면 자료 정의의 convert로"]
+    own = [f"{k} {v}" for k, v in used.items() if not how and (wf._meta.get(wf._col(str(k))) or {}).get("agg")]
+    implicit = (["모으는 방법은 시리즈에 정해 둔 집계 방식으로 — " + " · ".join(own)] if own else []) + \
+        ["하위 기간이 하나라도 비면 그 기간은 결측", "보기만 — 시리즈로 쓰려면 자료 정의의 convert로"]
     return AnOut("주기 변환", label, (out.index[0], out.index[-1]) if len(out) else None, [("주기 변환", out)],
-                 [("주기 변환", out, list(out.columns)[:6])], lines, implicit, payload={"to": to, "how": how})
+                 [("주기 변환", out, list(out.columns)[:6])], lines, implicit, payload={"to": to, "how": how or (hows[0] if len(hows) == 1 else used)})
 
 
 def _stochastic(p, target, var=None, reps=100, range=None, seed=1):
@@ -983,7 +987,7 @@ register(Analysis("fevd", "분산분해", "인과·동학", ("group", "expr"),
                   "equion an fevd \"dlog(Y) R\" --lags 2", _fevd, count="many"))
 register(Analysis("convert", "주기 변환", "자료 살펴보기", ("series", "group", "expr"),
                   [Opt("to", "choice", "A", ("A", "Q"), "낮은 주기 — A 연 · Q 분기"),
-                   Opt("how", "choice", "mean", ("mean", "sum", "first", "last", "max", "min"), "모으는 방법")], None,
+                   Opt("how", "choice", None, ("mean", "sum", "first", "last", "max", "min"), "모으는 방법 — 비우면 시리즈에 정해 둔 집계 방식, 없으면 평균")], None,
                   "변환한 값 표·차트", "보기만 — 시리즈로 쓰려면 자료 정의(series.toml)의 convert로",
                   "equion an convert core --to A --how sum", _convert, count="any"))
 register(Analysis("stochastic", "확률적 모의", "모형", ("model",),

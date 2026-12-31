@@ -23,7 +23,7 @@ equion serve --stdio 폴더 [--who lectern]
 ← {"id": 2, "ok": false, "error": "폴더 밖을 가리키는 경로입니다: ../x.equion", "kind": "denied", "seconds": 0.0, "said": ""}
 ```
 
-- **뜰 때 한 줄**: 요청을 받기 전에 `{"ready": true, "protocol": 3, "equion": "0.14.1", "root": …, "pid": …, "seconds": …}` 을 먼저 쓴다. 폴더가 없으면 `{"ready": false, "error": …}` 을 쓰고 종료 코드 3 으로 끝난다.
+- **뜰 때 한 줄**: 요청을 받기 전에 `{"ready": true, "protocol": 3, "equion": "0.15.0", "root": …, "pid": …, "seconds": …}` 을 먼저 쓴다. 폴더가 없으면 `{"ready": false, "error": …}` 을 쓰고 종료 코드 3 으로 끝난다.
 - **said**: 그 요청을 하는 동안 엔진이 화면에 찍은 글. 응답 줄과 섞이지 않게 따로 모은다. 표준 출력에는 JSON 줄만 나간다.
 - **끝내기**: 표준 입력을 닫거나 `{"op": "bye"}` 를 보내면 받아 둔 일을 마치고 종료 코드 0 으로 끝난다.
 - **취소**: 요청 `cancel` 로 하던 일을 멈춘다(0.13.0 — [5절](#5-판-3--진행과-멈춤)). 그 요청이 없는 옛 equion 이면 프로세스를 끝낸다. 파일은 임시 파일에 쓴 뒤 바꿔 끼우므로 어느 쪽이든 반쯤 쓴 채 남지 않는다.
@@ -113,7 +113,7 @@ equion serve --stdio 폴더 [--who lectern]
 | object-screen | 고른 것을 누르면 메인에 객체 화면 | screen(name object) |
 | quickline | 파일을 연 Equion 메인 화면 맨 아래에 화면 너비의 명령 줄 — 대상은 그 화면의 파일, 위에 미리보기 · 설명 줄, 흐린 글자와 제안 목록, ↑·↓ 와 기록 창 | line · complete · history |
 
-- **objects 의 응답**: `{"path", "title", "revision", "head", "select", "sections": [{"kind", "label", "count", "folded", "items": [{"name", "label"?, "kind", "icon", "info", "stale"?}]}]}`. 묶음은 시리즈 · 풀이 결과 · 그룹 · 식 · 시스템 · VAR · VECM · 모형 · 시나리오 · 그래프 · 표 · 메모 차례다. 풀이 결과와 30개가 넘는 시리즈는 접어 둔다(`folded`). 시나리오의 이름은 `모형:시나리오` 꼴이고, 보일 글은 `label` 이다.
+- **objects 의 응답**: `{"path", "title", "revision", "head", "select", "sections": [{"kind", "label", "tip", "count", "folded", "items": [{"name", "label"?, "kind", "icon", "info", "stale"?}]}]}`. 묶음은 시리즈 · 풀이 결과 · 그룹 · 식 · 시스템 · VAR · VECM · 모형 · 시나리오 · 그래프 · 표 · 메모 차례다. 이름표 `label` 은 영어(Series · Results · Group · Equation · System · VAR · VECM · Model · Scenario · Graph · Table · Text)이고 `tip` 은 그 뜻을 적은 우리말 한 줄이다(0.15.0 — 그 전에는 우리말 이름표이고 `tip` 이 없었다). 무엇인지 가를 때는 `label` 이 아니라 `kind` 를 본다. 풀이 결과와 30개가 넘는 시리즈는 접어 둔다(`folded`). 시나리오의 이름은 `모형:시나리오` 꼴이고, 보일 글은 `label` 이다.
 - **verbs 의 응답**: `{"names", "kinds", "items": [{"id", "label", "group", "tip", "command", "changes", "form", "default", "do"}], "message"}`. `do` 는 판 2 의 명령(`{"form": 동작, "values": …}` 이나 `{"run": 동작, "values": …}`)이다. `form` 이 참이면 폼을 열어 선택지를 고르게 하고, 거짓이면 바로 한다. 같은 종류끼리 고르지 않아 할 일이 없으면 `items` 는 비고 `message` 에 까닭이 있다. 시리즈와 그룹은 함께 고를 수 있다(그룹은 구성원으로 센다).
 - **객체 화면**: `screen` 에 `{"name": "object", "context": {"path": …, "names": […]}}`. 블록은 머리(md) · '보기' 단추 · '할 일' 단추 · 첫 보기(`id` 가 `view` 인 md) 차례다. 단추에 `"into": "view"` 가 있으면 run 의 결과 md 를 그 자리에 바꿔 넣는다. 없으면(폼을 여는 것·파일을 고치는 것) 보통의 run·form 처럼 한다. names 가 비면 파일 전체의 화면이다.
 - **line**: 친 글은 `equion 파일.equion` 뒤에 칠 명령 그대로다. 줄이기는 셋뿐이다 — `이름 = 식`(genr), `ls·tsls·nls·gmm·liml·wls 이름 식`(est — 이름을 빼면 `eq_목표변수`), 따옴표 없이 친 마지막 식·글. 응답은 run 과 같고 `line` 에 친 글이 붙는다. `dry` 면 `{"action", "command", "changes", "label"}` 만, `?` 면 `{"help": true, "md"}` 다. 틀린 줄은 `input` 으로 까닭과 꼴을 알린다. hello 의 `quick.placeholder` 를 입력 칸의 안내 글로 쓴다. `? est` · `est ?` · `help granger` 는 동작 · 분석 하나의 설명서(`{"help": true, "topic", "md"}` — 꼴 · 자리 · 선택지 표 · 예)다.
@@ -121,7 +121,7 @@ equion serve --stdio 폴더 [--who lectern]
 - **history 의 응답**: `{"path", "items": [{"cmd", "who", "at", "summary"}]}` — 보기만 한 명령(show · an)은 파일에 남지 않으므로 화면이 따로 기억한다(complete 의 `history`).
 - **요청 글 objects**: 고른 것을 'Claude 에게 맡기기' 할 때 — `{path}` · `{names}`(띄어 쓴 이름들). Claude 는 `equion 파일 verbs 이름…` 으로 같은 메뉴를 명령과 함께 본다.
 
-- **objects 의 stale · parts**(0.14.0): `stale` 은 낡은 결과의 목록 `[{"object", "kind": "equation" 또는 "solution", "scenario"?, "detail"}]` 이고 없으면 빈 목록이다. `parts` 는 `head` 를 나눈 조각 `[{"text", "tip"?, "do"?}]` 이다 — 이으면(` · `) `head` 이고, `do` 가 있는 조각은 누르면 그 폼을 연다(지금은 표본). 화면은 조각의 말을 읽지 않는다.
+- **objects 의 stale · parts**(0.14.0): `stale` 은 낡은 결과의 목록 `[{"object", "kind": "equation" · "system" · "var" · "vecm" · "solution" 가운데 하나, "scenario"?, "detail"}]` 이고 없으면 빈 목록이다(시스템 · VAR · VECM 은 0.15.0). `parts` 는 `head` 를 나눈 조각 `[{"text", "tip"?, "do"?}]` 이다 — 이으면(` · `) `head` 이고, `do` 가 있는 조각은 누르면 그 폼을 연다(지금은 표본). 화면은 조각의 말을 읽지 않는다.
 - **다시 계산**(0.14.0)은 요청이 아니라 파일 동작 `refresh` 다. 낡은 것이 있을 때만 `verbs` 에 나온다 — 파일 전체는 `file.refresh`(이름표에 수), 고른 것은 낡은 이름만 `names` 에 담긴다. 답의 `data` 는 아래와 같고, 다시 한 것이 없으면 `changed` 가 거짓이다. 진행 줄은 `다시 계산 — 이름`.
 
 ```json
@@ -133,6 +133,8 @@ equion serve --stdio 폴더 [--who lectern]
  "failed": [{"object": "eq_v", "kind": "equation", "why": "…"}], "left": [], "series": [{"name": "YD", "expr": "YD = Y - G", "n": 1, "first": "2001Q2", "last": "2001Q2"}], "made": []}
 ```
 
+- `done` 의 시스템 · VAR · VECM(0.15.0): `kind` 가 그 종류이고 `n_obs` · `largest` 는 식과 같으며, `equations` 에 새 계수를 받은 모형 속의 식 이름이 온다.
+- **속성 폼**(0.15.0): 동작 `meta` 의 폼은 지금 값이 채워져 온다(시리즈 하나면 이름 `o:rename` · `o:desc` · `o:unit` · `o:source` · `o:agg` · `o:notes`, 여럿이면 단위 · 출처 · 집계 방식). 칸이 없는 값 `h:who` · `h:was` 는 폼을 채운 때의 것이다. 화면은 받은 대로 돌려보낸다 — 이것과 달라진 칸만 명령이 되므로, 폼을 연 사이에 다른 쪽이 고친 칸을 덮지 않는다. 이름을 바꾸면 답의 `data.renamed` 에 짝이 온다. 새 낱말은 쓰지 않는다.
 - **앞글을 이름-값 짝으로**(facts — 0.14.1): 화면이 features 에 `facts` 를 알리면, 앞글(제목과 첫 h2 사이의 문단)을 짝으로 나눈 것이 md 옆에 온다. run · line 의 답과 객체 화면의 보기 블록(id `view`)에 있다. 화면은 앞글 대신 이 짝들을 보인다. md 는 그대로이므로 보고서에는 앞글이 나간다.
 
 ```json

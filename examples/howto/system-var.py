@@ -44,3 +44,13 @@ print(ns.coefs.round(3).to_dict())
 print(ns.wald("c(4) = 0").pvalue < 0.01)
 one = wf.equation("one").tsls("CN = c(1) + c(2)*Y^c(3) + c(4)*CN(-1) @start 10 0.5 1 0.2 @inst G R CN(-1) Y(-1) POIL")
 print(one.stats["method"], round(float(one.coefs["c(3)"]), 3))
+
+# %% R67. VAR 를 모형에 넣고 자료가 바뀌면 함께 다시 계산하기
+wf.var("v_ext", ["dlog(G)", "R"], lags=1)
+eq = wf.equation("eq_cn2").ls("CN c Y CN(-1)")
+mv = wf.model("m_ext").merge("v_ext", eq).append("Y = CN + I + G")
+print(mv.equations[0].name, mv.equations[0].origin)
+wf["R"] = wf["R"] + 0.1                                    # 자료가 바뀌었다
+print([d["object"] for d in wf.stale()])
+wf.refresh()
+print(wf.stale())

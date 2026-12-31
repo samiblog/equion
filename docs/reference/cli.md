@@ -215,10 +215,11 @@ helptext("toy.equion", "an", "--help")
     import     자료 가져오기 — 자료 파일의 시리즈를 이 파일로 — 같은 이름은 바꾸고, 파일 끝이 더 뒤면 기간을 늘린다 (파일을 고친다)
     genr       시리즈 만들기 — 식으로 시리즈를 만들거나 바꾼다(표본 구간만 — 밖은 그대로) (파일을 고친다)
     smpl       표본 — 추정·풀이·genr의 기본 구간을 정한다(all이면 전체) (파일을 고친다)
-    meta       설명·단위 — 시리즈의 설명·단위·출처 (파일을 고친다)
+    meta       속성 — 시리즈의 이름 · 설명 · 단위 · 출처 · 집계 방식 · 메모를 정한다. 빈 글(--unit=)은 지운다. 선택지가 없으면 지금 속성을 보인다 (파일을
+               고친다)
     delete     지우기 — 시리즈나 객체를 지운다 (파일을 고친다)
     est        식 추정 — 식을 추정해 이 파일에 둔다(같은 이름이면 다시 추정) — 결과표와 함께 (파일을 고친다)
-    model      모형 만들기 — 모형을 만들거나 고친다 — 추정한 식을 더하고 항등식을 붙인다 (파일을 고친다)
+    model      모형 만들기 — 모형을 만들거나 고친다 — 추정한 식과 VAR · VECM 을 더하고 항등식을 붙인다 (파일을 고친다)
     scenario   시나리오 — 시나리오를 만들거나 고친다 — 충격·고정·외생 경로·조정항·목표 맞추기 (파일을 고친다)
     solve      풀기 — 모형을 풀어 결과를 별칭 시리즈(Y_0 …)로 둔다 — 과거 재현·시나리오 (파일을 고친다)
     solution   풀이 결과 — 이미 푼 결과를 다시 본다 — solve·forecast 가 낸 것과 같은 표·흐름(다시 풀지 않는다)
@@ -241,6 +242,14 @@ helptext("toy.equion", "an", "--help")
     verbs      할 수 있는 일 — 고른 것으로 할 수 있는 일과 그 명령 — 화면의 오른쪽 메뉴·객체 창과 같은 표
     rename     이름 바꾸기 — 시리즈나 객체의 이름을 바꾸고 그 이름을 쓰는 식·항등식·시나리오·그룹·그래프까지 함께 바꾼다(다시 계산하지 않는다) (파일을 고친다)
     compare    다른 파일과 견주기 — 다른 작업 파일과 견준다 — 한쪽에만 있는 것, 값이 다른 시리즈, 다른 식(계수까지)과 모형. 어느 파일도 고치지 않는다
+    var        VAR 추정 — VAR 를 추정해 이 파일에 둔다(같은 이름이면 다시 추정) — 모형에 넣을 수 있고 충격반응 · 분산분해 · 전망은 varview 로 (파일을
+               고친다)
+    vecm       VECM 추정 — VECM(Johansen)을 추정해 이 파일에 둔다(같은 이름이면 다시 추정) — 모형에 넣을 수 있고 충격반응 · 분산분해 · 전망은 varview
+               로 (파일을 고친다)
+    ecm        오차수정모형 — 오차수정모형을 추정해 장기식과 단기식을 식으로 둔다 — 단기식을 모형에 넣는다. 장기식이 바뀌면 단기식의 균형 오차도 다시 만든다(refresh)
+               (파일을 고친다)
+    varview    VAR · VECM 의 다른 보기 — 저장해 둔 VAR · VECM 의 충격반응 · 예측오차 분산분해 · 전망 · 시차 고르기 · Granger · 안정성(파일을
+               고치지 않는다)
 
 옵션:
   -h, --help   도움말을 보이고 끝낸다
@@ -281,6 +290,10 @@ helptext("toy.equion", "an", "--help")
   equion 나라.equion verbs Y CP I
   equion toy.equion rename CN CONS
   equion toy.equion compare toy-2.equion
+  equion toy.equion var v1 "dlog(Y)" R --lags 2
+  equion toy.equion vecm k1 RL R --rank 1
+  equion toy.equion ecm ecm_cn "log(CN)" "log(Y)" --lags 1
+  equion toy.equion varview v1 --what irf --periods 12
 사용법: equion toy.equion an [-h] 분석 ...
 
 등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 …

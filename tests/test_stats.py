@@ -38,6 +38,7 @@ import equion as eqn  # noqa: E402
 from equion.stats import diagnostics as D  # noqa: E402
 from equion.stats import regression as R  # noqa: E402
 from equion.stats import unitroot as U  # noqa: E402
+from equion.stats import var as stats_var  # noqa: E402
 
 PASS, FAIL = [], []
 with open(os.path.join(ROOT, "tests", "fixtures", "stats_reference.json"), encoding="utf-8") as _f:
@@ -683,6 +684,25 @@ def main():
                         pd.Series(kk.fit.resid[:, j], index=wf._test_frame(ve["series"]).index[3:]).loc["2010-01-01":"2012-10-01"],
                         1e-8, 1e-12) for j, o in enumerate(mk.equations))
     check("VECM → 모델 merge: 고정 계수 식의 잔차 = VECM 잔차, 풀림", resid_k and rk.counts()["ok"] == 12)
+    # 충격반응 — 예측을 따로 셈하는 길(vecm_forecast 는 VECM 꼴로 앞으로 나아간다)로 확인: 끝 관측에 충격을 더한 예측과 더하지 않은 예측의 차이
+    import copy
+    ok_irf, ok_fevd = True, True
+    for det in ("ci", "co", "n", "li", "lo"):
+        k_ = wf.obj(f"k_{det}")
+        resp = k_.irf(8, orth=False)
+        base = k_.forecast(8).to_numpy()
+        for j, name in enumerate(k_.series):
+            g = copy.copy(k_.fit)
+            Y = np.array(g.y_hist, dtype=float)
+            Y[-1, j] += 1.0
+            g.y_hist = Y
+            moved = stats_var.vecm_forecast(g, 8)
+            ok_irf &= close(moved - base, resp.xs(name, axis=1, level="충격").to_numpy()[1:], 1e-8, 1e-8)
+        ok_fevd &= all(close(t.sum(axis=1).to_numpy(), np.ones(6), 1e-12) for t in k_.fevd(6).values())
+    check("VECM 충격반응 = 끝 관측에 충격을 더한 예측의 차이(결정항 5종) · 분산의 몫은 더해서 1", ok_irf and ok_fevd)
+    root = np.sort(np.abs(stats_var.vecm_to_var(kk.fit).eigenvalues()))[::-1]
+    unit = len(kk.series) - kk.fit.rank
+    check("VECM → 수준 VAR: 단위근이 (변수 수 − 순위)개, 나머지는 1 보다 작다", close(root[:unit], np.ones(unit), 1e-6) and root[unit] < 1 - 1e-6, str(root[:3]))
     with tempfile.TemporaryDirectory() as tmp:
         pth = os.path.join(tmp, "var.eqw")
         quiet(wf.save, pth)

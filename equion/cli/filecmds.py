@@ -77,7 +77,7 @@ def _an_parser(sub, a, parser_class):
             _add_option(ap, o)
         if x.smpl:
             ap.add_argument("--smpl", metavar="S:E", help="표본(상대 기간 가능 — 1990Q1:last)")
-        ap.add_argument("--keep", metavar="메모", help="결과를 이 이름의 메모로 이 파일에 남긴다(파일을 고친다)")
+        ap.add_argument("--keep", metavar="이름", help="결과를 이 이름으로 이 파일에 남긴다(파일을 고친다) — " + ("그 객체와 식으로" if name in ("var", "vecm", "ecm") else "메모로"))
         ap.add_argument("--json", action="store_true", help="결과를 JSON으로")
         ap.add_argument("--charts", action="store_true", help="md에 차트(vega-lite) 블록을 넣는다")
         _cite_out(ap)

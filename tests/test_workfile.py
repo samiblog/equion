@@ -556,8 +556,8 @@ def main():
         quiet(sq_.append, "Y1 = c(1) + c(2)*X1^c(3) + c(4)*X2 @start 1 1 1 0", "log(YP) = c(5) + c(6)*X2")
         quiet(sq_.sur)
         check("비선형 시스템: 식이 수가 아닌 기간(log(음수))은 표본에서 뺀다 — 참값 가까이, 표준오차가 있다(QA)",
-              len(sq_._sample) == n_ - 20 and abs(float(sq_.coefs["c(3)"]) - 0.5) < 0.1 and np.isfinite(sq_.stderrs.to_numpy()).all(),
-              f"{len(sq_._sample)} {sq_.coefs.round(3).tolist()}")
+              len(sq_._index) == n_ - 20 and abs(float(sq_.coefs["c(3)"]) - 0.5) < 0.1 and np.isfinite(sq_.stderrs.to_numpy()).all(),
+              f"{len(sq_._index)} {sq_.coefs.round(3).tolist()}")
         su_ = wq.system("unid")
         quiet(su_.append, "Y1 = c(1) + c(2)*c(3)*X1 + c(4)*X2 @start 1 1 1 0", "log(YP) = c(5) + c(6)*X2")
         quiet(su_.ols)
@@ -864,6 +864,42 @@ def main():
           and {p_["what"] for p_ in df_["models"][0]["parts"]} == {"항등식", "시나리오 hi의 내용"}, str(df_["models"]))
     check("견주기: 주기가 다르면 값은 견주지 않는다", not wc_.compare(eqn.datasets.load("toy_a"))["comparable"]
           and wc_.compare(eqn.datasets.load("toy_a"))["file"][0] == {"what": "주기", "a": "Q", "b": "A"})
+
+    print("\n[G] 함께 추정한 것을 모형의 부품으로 (0.15.0, D81)")
+    ga = eqn.datasets.load("toy_q")
+    ga.smpl("1980Q1", "2015Q4")
+    gv, gk = quiet(ga.var, "v1", ["dlog(P)", "R"], lags=2), quiet(ga.vecm, "k1", ["RL", "R"], rank=1)
+    gs = ga.system("s1")
+    gs.append("I c Y(-1) R", "CN c Y CN(-1)")
+    quiet(gs.sur)
+    gm = ga.model("m1").merge("v1", "s1").append("Y = CN + I + G")
+    check("이름으로 넣는다 — 식의 계수는 그 객체의 것, 식마다 어디서 나왔는지", gm._eq_names == ["v1_eq1", "v1_eq2", "s1_i", "s1_cn"]
+          and [e.origin["object"] for e in gm.equations] == ["v1", "v1", "s1", "s1"] and gv.equations == gm.equations[:2]
+          and close(ga.obj("v1_eq2").coefs["(R).t(-1)"], gv.coefs.loc["R(-1)", "R"]) and quiet(gm.solve, "2010Q1", "2012Q4").counts()["ok"] == 12)
+    check("같은 것을 두 번 넣어도 식은 그대로 · 없는 이름은 까닭", quiet(gm.merge, "v1")._eq_names == ["v1_eq1", "v1_eq2", "s1_i", "s1_cn"] and raises(lambda: gm.merge("nope"), Exception))
+    quiet(gv.estimate, ["dlog(P)", "R"], lags=1)
+    check("다시 추정하면 모형 속의 식도 — 푼 결과는 낡은 것으로", len(ga.obj("v1_eq2").coefs) == 3 and close(ga.obj("v1_eq2").coefs["(R).t(-1)"], gv.coefs.loc["R(-1)", "R"])
+          and [(x["object"], x["kind"]) for x in ga.stale()] == [("m1", "solution")])
+    n_ = ga.data["R"].copy()
+    ga["R"] = np.nan
+    old_ = gv.coefs.copy()
+    bad_ = quiet(ga.refresh)
+    check("다시 추정하지 못하면 앞의 결과가 그대로 — 나온 식도, 그것을 쓰는 모형은 풀지 않는다", gv.coefs.equals(old_) and {x["object"] for x in bad_.failed} >= {"v1", "k1", "s1", "m1"}
+          and not any(x["object"] in ("v1_eq1", "m1") for x in bad_.done), str(bad_.failed)[:400])
+    ga["R"] = n_
+    quiet(ga.refresh)
+    check("자료를 되돌리면 낡은 것이 없다", ga.stale() == [], str(ga.stale()))
+    ge = quiet(ga.ecm, "e1", "log(CN)", ["log(Y)"], lags=1)
+    ga.model("m_e").merge("e1").append("Y = CN + I + G")
+    a0_ = ga.obj("e1").coefs.iloc[2]
+    ga["CN"] = ga["CN"] * (1 + 0.004 * np.cos(np.arange(len(ga.index))))
+    r_ = quiet(ga.refresh, "e1")
+    check("단기식만 골라도 장기식부터 다시 — 조정 속도가 새 장기 계수로", [x["object"] for x in r_.done][:2] == ["e1_lr", "e1"] and ga.obj("e1").coefs.iloc[2] != a0_
+          and repr(float(ga.obj("e1_lr").coefs["log(Y)"])) in ga.obj("e1").spec and ge.shortrun is ga.obj("e1"), str(r_.done)[:300])
+    ga.delete("v1", "k1")
+    check("지우면 — 모형이 쓰는 식은 남고, 아무도 쓰지 않는 것은 함께 사라진다", ga.obj("v1_eq1").origin is None and gm._eq_names[0] == "v1_eq1"
+          and not any(n.startswith("k1") for n in ga._objects))
+    check("주기 바꾸기는 시리즈에 정해 둔 집계 방식으로", close(ga.convert("CN", "A").iloc[5], ga["CN"].iloc[20:24].sum()))
 
     print("\n" + "=" * 80)
     total = len(PASS) + len(FAIL)

@@ -154,7 +154,7 @@ def form(wf, values: Optional[dict], changed: Optional[str], context: Optional[d
         if clash is not None:
             errors["a:name"] = f"시리즈 {clash} 의 이름입니다 — 그래프 이름을 다르게(예: g_{name.lower()})"
         elif other is not None:
-            errors["a:name"] = f"{A._KIND_KO.get(other.kind, other.kind)} 객체의 이름입니다 — 그래프 이름을 다르게(예: g_{name.lower()})"
+            errors["a:name"] = f"{A._KIND.get(other.kind, other.kind)} 객체의 이름입니다 — 그래프 이름을 다르게(예: g_{name.lower()})"
         elif not L.NAME.match(name):
             errors["a:name"] = "이름은 영문자나 밑줄로 시작하고 영문자 · 숫자 · 밑줄만 씁니다(예: g_y)"
     if words:

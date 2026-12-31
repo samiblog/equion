@@ -340,10 +340,10 @@ def _main(tmp, t0):
           g.members == ["CN", "I", "dlog(Y)"] and bg is not None and bg.kind == "group" and bg.members == g.members
           and same_frame(bg.frame(), g.frame()), f"{getattr(bg, 'members', None)}")
     check("I2 형식 판 — 그룹이 없으면 1(옛 equion 도 연다) · 그룹이 있으면 2", d1["format_version"] == 1 and d2["format_version"] == 2
-          and eqfile.FORMAT_VERSION == 3 and {"type": "group", "name": "g_dem", "members": ["CN", "I", "dlog(Y)"]} in d2["objects"],
+          and eqfile.FORMAT_VERSION == 4 and {"type": "group", "name": "g_dem", "members": ["CN", "I", "dlog(Y)"]} in d2["objects"],
           f"{d1['format_version']} {d2['format_version']}")
     check("I3 판 1 파일은 그대로 읽는다 · 모르는 판은 '새것'", eqn.wfopen(os.path.join(tmp, "toy_a.equion")) is not None
-          and raises(lambda: eqfile.loads(json.dumps(dict(d2, format_version=4))), eqfile.EquionFileError, "새것"))
+          and raises(lambda: eqfile.loads(json.dumps(dict(d2, format_version=eqfile.FORMAT_VERSION + 1))), eqfile.EquionFileError, "새것"))
     bad = json.loads(json.dumps(d2))
     for o in bad["objects"]:
         if o["type"] == "group":
@@ -356,7 +356,7 @@ def _main(tmp, t0):
     gw.save(gp)
     check("I6 그룹을 지우면 다시 판 1", json.load(open(gp, encoding="utf-8"))["format_version"] == 1)
     schema = json.loads(open(eqfile.SCHEMA_FILE, encoding="utf-8").read())
-    check("I7 스키마 — 판 1~3 · group 객체의 members", schema["properties"]["format_version"]["maximum"] == 3
+    check("I7 스키마 — 판 1~4 · group 객체의 members", schema["properties"]["format_version"]["maximum"] == eqfile.FORMAT_VERSION
           and "members" in schema["$defs"]["object"]["properties"])
 
     print("\n== J. 모양을 정한 그래프와 형식 판 3 (D77) ==")
@@ -399,10 +399,99 @@ def _main(tmp, t0):
     check("J5 그릴 수 없는 모양은 만들 때 까닭과 함께 — 그래프는 생기지 않는다",
           all(raises(lambda k=k: jw.graph("g_bad", "Y", look=k), ValueError, m) for k, m in bads) and "g_bad" not in jw._objects)
 
+    _joint_section(tmp)
     print(f"\n결과: {len(PASS)}/{len(PASS) + len(FAIL)} 통과 ({time.time() - t0:.1f}초)")
     if FAIL:
         print("실패:\n  " + "\n  ".join(FAIL))
     return len(FAIL)
+
+
+def _joint_section(tmp):
+    """K — 함께 추정한 것(시스템 · VAR · VECM)과 그것에서 나온 식, 형식 판 4 (0.15.0, D81)"""
+    kp, k2 = os.path.join(tmp, "joint.equion"), os.path.join(tmp, "joint2.equion")
+    kw = eqn.datasets.load("toy_q")
+    kw.smpl("1980Q1", "2015Q4")
+    v = kw.var("v1", ["dlog(Y)", "R"], lags=2, trend="ct")
+    k = kw.vecm("k1", ["RL", "R"], lags_diff=2, rank=1)
+    s = kw.system("s1")
+    s.append("I c Y(-1) R", "CN c Y CN(-1)")
+    s.sur()
+    e = kw.ecm("e1", "log(CN)", ["log(Y)"], lags=1)
+    kw.model("mod_a").merge("v1", e.shortrun)
+    kw.model("mod_b").merge("k1", "s1")
+    kw.save(kp)
+    d = json.load(open(kp, encoding="utf-8"))
+    by = {o["name"]: o for o in d["objects"]}
+    check("K1 형식 판 4 — 표본 · 지문 · 추정에 쓴 자료, 나온 식에는 어디서 나왔는지", d["format_version"] == 4 and by["v1"]["smpl"] == ["1980Q1", "2015Q4"] and by["v1"]["inputs"]
+          and by["v1_eq1"]["origin"] == {"object": "v1", "series": "dlog(Y)"} and by["e1"]["origin"]["object"] == "e1_lr" and by["e1"]["origin"]["ecm"]["lags"] == 1
+          and eqfile.check_document(d) == [], f"{eqfile.check_document(d)}")
+    b = eqn.wfopen(kp)
+    b.smpl("@all")
+    b["R"] = b["R"] * 1.1
+    b.save(k2)
+    c = eqn.wfopen(k2)
+    st = {x["object"]: x["kind"] for x in eqfile.stale(c)}
+    check("K2 자료와 파일의 표본을 바꾸고 다시 열어도 결과는 그대로 — 말없이 다시 추정하지 않는다", c.obj("v1").coefs.equals(v.coefs) and c.obj("k1").beta.equals(k.beta)
+          and np.array_equal(c.obj("s1").coefs.to_numpy(), s.coefs.to_numpy()) and np.array_equal(c.obj("s1").stderrs.to_numpy(), s.stderrs.to_numpy())
+          and c.obj("v1").sample == v.sample)
+    check("K3 그리고 낡은 것으로 보인다 — 함께 추정한 것과 거기서 나온 식", st.get("v1") == "var" and st.get("k1") == "vecm" and st.get("s1") == "system" and st.get("v1_eq2") == "equation"
+          and st.get("s1_i") == "equation" and "e1" not in st, f"{st}")
+    r = c.refresh()
+    w = eqn.datasets.load("toy_q")
+    w["R"] = w["R"] * 1.1
+    w.smpl("1980Q1", "2015Q4")
+    v9 = w.var("v9", ["dlog(Y)", "R"], lags=2, trend="ct")
+    k9 = w.vecm("k9", ["RL", "R"], lags_diff=2, rank=1)
+    res = c.obj("v1_eq2").resid.dropna()
+    check("K4 다시 계산은 처음의 표본으로 — 새로 추정한 것과 같고, 나온 식의 잔차가 VAR 의 잔차", np.array_equal(c.obj("v1").coefs.to_numpy(), v9.coefs.to_numpy())
+          and np.array_equal(c.obj("k1").alpha.to_numpy(), k9.alpha.to_numpy()) and not eqfile.stale(c) and not r.failed
+          and np.allclose(res.loc[v9.resid.index], v9.resid["R"], atol=1e-10) and {x["object"]: x["equations"] for x in r.done}["v1"] == ["v1_eq1", "v1_eq2"], f"{r.failed} {eqfile.stale(c)}")
+    c["Y"] = c["Y"] * (1 + 0.01 * np.sin(np.arange(len(c.index))))
+    spec0 = c.obj("e1").spec
+    c.refresh()
+    lr = c.obj("e1_lr").coefs
+    check("K5 두 단계 오차수정모형 — 장기식을 다시 추정하면 단기식 속의 장기 계수도 새 값으로", c.obj("e1").spec != spec0 and repr(float(lr["log(Y)"])) in c.obj("e1").spec
+          and abs(c.ecm("e2", "log(CN)", ["log(Y)"], lags=1).adjustment["계수"]) > 0 and not eqfile.stale(c))
+    hand = eqn.wfopen(kp)
+    hand.obj("e1_lr").ls("log(CN) c log(Y) R")
+    check("K6 장기식을 손으로 고치면 단기식이 낡은 것으로", any(x["object"] == "e1" for x in eqfile.stale(hand)), f"{eqfile.stale(hand)}")
+    hand.obj("v1_eq1").ls("dlog(Y) c R")
+    hand.delete("v1")
+    check("K7 나온 식을 손으로 다시 추정하면 보통 식이 되고, 원래 것을 지우면 모형이 쓰는 식은 남는다", hand.obj("v1_eq1").origin is None and hand.obj("v1_eq1").method == "ols"
+          and hand.obj("v1_eq2").origin is None and not any(x["object"].startswith("v1") for x in eqfile.stale(hand)))
+
+    old = json.loads(json.dumps(d))                      # 0.14 까지의 파일 — 어디서 나왔는지도 자료도 적지 않았다
+    old["format_version"] = 1
+    for o in old["objects"]:
+        o.pop("origin", None)
+        if o["type"] in ("system", "var", "vecm"):
+            for x in ("smpl", "inputs", "sample", "data", "fit"):
+                o.pop(x, None)
+    op = os.path.join(tmp, "joint_old.equion")
+    json.dump(old, open(op, "w", encoding="utf-8"), ensure_ascii=False)
+    z = eqn.wfopen(op)
+    check("K8 0.14 까지의 파일 — 그때처럼 지금 표본으로 추정하고, 이름과 꼴이 맞는 식을 이어 준다", z.obj("v1").coefs.equals(v.coefs) and z.obj("v1_eq1").origin == {"object": "v1", "series": "dlog(Y)"}
+          and z.obj("k1_eq2").origin["object"] == "k1" and z.obj("e1").origin["ecm"]["lags"] == 1 and not eqfile.stale(z), f"{eqfile.stale(z)}")
+    z["R"] = z["R"] * 1.1
+    z.refresh()
+    check("K9 옛 파일도 다시 계산하면 모형 속의 식까지", np.array_equal(z.obj("v1").coefs.to_numpy(), v9.coefs.to_numpy()) and not eqfile.stale(z)
+          and abs(z.obj("v1_eq2").coefs["(R).t(-1)"] - v9.coefs.loc["R(-1)", "R"]) < 1e-12)
+
+    def broken(fn):
+        x = json.loads(json.dumps(d))
+        fn({o["name"]: o for o in x["objects"]})
+        return eqfile.check_document(x)
+
+    odd = {"자료의 길이": lambda o: o["v1"]["data"][0].pop(), "표본": lambda o: o["v1"].update(sample={"start": "엉뚱"}), "나온 곳": lambda o: o["v1_eq1"].update(origin="v1")}
+    check("K10 손으로 고쳐 앞뒤가 맞지 않는 파일은 어디가 틀렸는지 짚는다", all(broken(fn) for fn in odd.values()), str({k: broken(fn)[:1] for k, fn in odd.items()}))
+    m = kw.model("mod_c").merge("v1")
+    m.drop("v1")
+    check("K11 모형에서 이름 하나로 빼기 — VAR 의 식 모두", m._eq_names == [] and kw.obj("v1").equations and raises(lambda: m.drop("v1"), KeyError))
+    kw.model("mod_a").solve(start="2000Q1", end="2002Q4")
+    kw.save(kp)
+    eqn.wfopen(kp).save(k2)
+    x1, x2 = (json.load(open(p, encoding="utf-8")) for p in (kp, k2))
+    check("K12 열고 다시 저장해도 객체는 글자까지 같다", x1["objects"] == x2["objects"] and x1["format_version"] == 4)
 
 
 def _write_wait(path, wait):

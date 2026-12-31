@@ -264,6 +264,8 @@ class Workfile:
         오류
             KeyError: 그런 시리즈나 객체가 없음
 
+        시스템·VAR·VECM 을 지우면 그것에서 나온 식도 함께 지운다. 다만 모형이 쓰는 식은 지금 계수를 정해 둔 식으로 남긴다.
+
         예
             >>> wf = eqn.datasets.load("toy_q")
             >>> wf["TMP"] = 1.0
@@ -271,10 +273,16 @@ class Workfile:
             >>> "TMP" in wf
             False
         """
+        from . import joint
+        gone = set()
         for nm in names:
             low = nm.lower()
+            if low in gone:                                # 앞에서 함께 지운 식
+                continue
             if low in self._objects:
-                del self._objects[low]
+                o = self._objects.pop(low)
+                if o.kind in joint.JOINT:
+                    gone |= {n.lower() for n in joint.release(self, o)[0]}
                 continue
             col = self._col(nm)
             if col is None:
@@ -900,6 +908,7 @@ class Workfile:
 
         관련: coint · model.merge
         """
+        from . import joint
         from .objects import ECMResult
         xs = x.split() if isinstance(x, str) and "(" not in x else ([x] if isinstance(x, str) else list(x))
         method = method.lower().replace("_", "-")
@@ -909,12 +918,13 @@ class Workfile:
         b = lr.coefs
         coint = self.coint(y, xs, trend="c" if const else "n")
         a = float(b["const"]) if const else 0.0
-        ec = f"(({y}) - ({a!r})" + "".join(f" - ({float(b[xi])!r})*({xi})" for xi in xs) + ").t(-1)"
         dterms = [f"d({xi})" for xi in xs]
         lagterms = [f"d({v}).t(-{i})" for i in range(1, lags + 1) for v in [y, *xs]]
-        two = f"d({y}) {'c ' if const else ''}{' '.join(dterms)} {ec} {' '.join(lagterms)}".strip()
+        two = joint.ecm_spec(lr, y, xs, lags, const)
+        origin = {"object": lr.name, "ecm": {"method": method, "y": y, "xs": list(xs), "lags": int(lags), "const": bool(const)}}
         if method == "two-step":
             sr = self.equation(name).ls(two)
+            sr.origin = origin                          # 장기식을 다시 추정하면 균형 오차를 새 계수로 다시 만든다(refresh)
             return ECMResult(self, name, "two-step", y, xs, sr, lr, coint, const=const)
         tmp = EquationObject(self, "_ecm_start")._make(two)
         tv = list(tmp.coef_vector())                    # 위치로: [c] d(x)… EC(-1) 시차항…
@@ -938,6 +948,7 @@ class Workfile:
             start.append(v)
         spec = f"d({y}) = c(1)*({lr_part})" + "".join(f" + {t}" for t in sr_terms)
         sr = self.equation(name).nls(spec, start=start)
+        sr.origin = origin
         return ECMResult(self, name, "nls", y, xs, sr, lr, coint, const=const)
 
     def elem(self, name: str, period) -> float:
@@ -1193,7 +1204,7 @@ class Workfile:
                     r = resid[d["name"]].dropna()
                     r.index = pd.to_datetime(r.index)
                     eq.residuals = r
-                obj._adopt(eq, d.get("spec"), loud=False, inputs=d.get("inputs"))
+                obj._adopt(eq, d.get("spec"), loud=False, inputs=d.get("inputs"), origin=d.get("origin"))
         elif t == "model":
             models.append(d)
         elif t == "system":
@@ -1314,7 +1325,8 @@ class Workfile:
             trend: 'n' · 'c'(상수) · 'ct'(상수 + 추세)
 
         돌려주는 것
-            VARObject — .coefs · .lag_order() · .granger() · .irf() · .fevd() · .forecast() · .stability(), model.merge(var)
+            VARObject — .coefs · .lag_order() · .granger() · .irf() · .fevd() · .forecast() · .stability() · .refresh(), model.merge(var).
+            같은 이름으로 다시 추정하면 모형에 든 식의 계수도 함께 바뀐다
 
         예
             >>> wf = eqn.datasets.load("toy_q")
@@ -1322,8 +1334,13 @@ class Workfile:
             >>> v.coefs.shape
             (5, 2)
         """
-        obj = VARObject(self, name).estimate(series, lags, trend)     # 추정이 성공해야 등록(실패하면 이전 객체 유지)
+        return self._joint(VARObject(self, name).estimate(series, lags, trend))     # 추정이 성공해야 등록(실패하면 이전 객체 유지)
+
+    def _joint(self, obj):
+        """새로 추정한 VAR·VECM 을 같은 이름의 것과 바꾸고, 앞의 것에서 나온 식(모형에 든 것)의 계수를 새로 넣는다."""
+        from . import joint
         self._replace_object(obj)
+        joint.sync(obj)
         return obj
 
     def vecm(self, name: str, series, lags_diff: int = 1, rank: int = 1, deterministic: str = "ci") -> VECMObject:
@@ -1336,7 +1353,7 @@ class Workfile:
             deterministic: 'n' 또는 co·ci·lo·li 조합(관계 밖·안의 상수·선형추세, 예: 'ci' · 'colo' · 'ci lo')
 
         돌려주는 것
-            VECMObject — .alpha · .beta · .gamma · .forecast(), model.merge(vecm)
+            VECMObject — .alpha · .beta · .gamma · .irf() · .fevd() · .forecast() · .stability() · .refresh(), model.merge(vecm)
 
         예
             >>> wf = eqn.datasets.load("toy_q")
@@ -1345,9 +1362,7 @@ class Workfile:
             >>> round(float(k.beta.loc["R", "EC1"]), 1)
             -1.0
         """
-        obj = VECMObject(self, name).estimate(series, lags_diff, rank, deterministic)
-        self._replace_object(obj)
-        return obj
+        return self._joint(VECMObject(self, name).estimate(series, lags_diff, rank, deterministic))
 
     def model(self, name: str) -> ModelObject:
         """모델 객체(없으면 만든다) — 이어서 .merge(추정식) · .append(항등식) · .solve().
@@ -1617,6 +1632,8 @@ class Workfile:
                 d = {"type": "equation", "name": o.name, "spec": o.spec}
                 if o.eq is not None and o.inputs:
                     d["inputs"] = o.inputs
+                if o.origin:
+                    d["origin"] = dict(o.origin)
                 d["saved"] = o.eq.to_saved() if o.eq else None
                 if o.eq is not None and o.eq.residuals is not None:
                     resid[o.name] = o.eq.residuals
@@ -1783,6 +1800,8 @@ class Workfile:
             wf._results = {str(k).lower(): str(v) for k, v in results.items()}
         else:
             wf._results = _legacy_results(wf)
+        from . import joint
+        joint.link(wf)                                     # 옛 파일 — 어디서 나온 식인지 이름과 꼴로 잇는다
         for key, pg in (pages or {}).items():
             pg._parent = wf
             wf._pages[key] = pg

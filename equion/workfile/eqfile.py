@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 
 FORMAT = "equion"
-FORMAT_VERSION = 3      # 읽을 수 있는 가장 새 판. 판 2 = 그룹 객체(D76) · 판 3 = 모양을 정한 그래프(D77) — 쓰지 않은 파일은 낮은 판 그대로(옛 equion 도 연다)
+FORMAT_VERSION = 4      # 읽을 수 있는 가장 새 판. 판 2 = 그룹 객체(D76) · 판 3 = 모양을 정한 그래프(D77) · 판 4 = 결과를 함께 적은 시스템·VAR·VECM(D81) — 쓰지 않은 파일은 낮은 판 그대로(옛 equion 도 연다)
 EXT = ".equion"
 SCHEMA_FILE = os.path.join(os.path.dirname(__file__), "equion.schema.json")
 
@@ -264,14 +264,43 @@ def model_inputs(wf, model, scenario: str, options: dict) -> Optional[str]:
 
 
 def stale(wf) -> List[dict]:
-    """지문이 맞지 않는 결과 — [{object, kind('equation'·'solution'), detail}]. 지문이 없는 결과는 보지 않는다."""
+    """지문이 맞지 않는 결과 — [{object, kind, detail}]. kind 는 'equation' · 'solution'(시나리오와 함께) · 'system' · 'var' · 'vecm'.
+    지문이 없는 결과는 보지 않는다."""
+    from . import joint
     from .objects import EquationObject, ModelObject
     out = []
+    old: Dict[str, bool] = {}                                  # 함께 추정한 객체와 장기식 — 한 번만 본다
+
+    def changed(o) -> bool:
+        low = o.name.lower()
+        if low not in old:
+            now = joint.fingerprint(wf, o) if o.kind in joint.JOINT else equation_inputs(wf, o.eq, o.spec)
+            old[low] = bool(o.inputs) and now != o.inputs
+        return old[low]
+
+    def why(o) -> Optional[str]:
+        src, lr = joint.source_of(wf, o), joint.longrun_of(wf, o)
+        if src is not None and src.fit is not None:
+            what = f"{src.kind.upper() if src.kind != 'system' else '시스템'} {src.name}"
+            if changed(src):
+                return f"{o.name}: {what}을(를) 추정한 뒤 자료가 바뀌었습니다 — 다시 계산하면 함께 맞습니다"
+            if changed(o) or not joint.follows(src, o):
+                return f"{o.name}: 계수가 {what}의 지금 추정값과 다릅니다 — 다시 계산하면 맞습니다"
+            return None
+        if changed(o):
+            return f"{o.name}: 추정한 뒤 식이나 자료가 바뀌었습니다 — 다시 추정하면 맞습니다"
+        if lr is not None and (changed(lr) or not joint.same_text(joint.ecm_text(wf, o) or o.spec, o.spec)):
+            return f"{o.name}: 장기식 {lr.name}이(가) 바뀌었습니다 — 다시 계산하면 균형 오차를 새 장기 계수로 만듭니다"
+        return None
+
     for o in wf._objects.values():
         if isinstance(o, EquationObject) and o.eq is not None and getattr(o, "inputs", None):
-            if equation_inputs(wf, o.eq, o.spec) != o.inputs:
-                out.append({"object": o.name, "kind": "equation",
-                            "detail": f"{o.name}: 추정한 뒤 식이나 자료가 바뀌었습니다 — 다시 추정하면 맞습니다"})
+            text = why(o)
+            if text:
+                out.append({"object": o.name, "kind": "equation", "detail": text})
+        elif o.kind in joint.JOINT and o.fit is not None:
+            if changed(o):
+                out.append({"object": o.name, "kind": o.kind, "detail": f"{o.name}: 추정한 뒤 자료가 바뀌었습니다 — 다시 추정하면 맞습니다"})
         elif isinstance(o, ModelObject):
             for rec in getattr(o, "_solved", {}).values():
                 fp = model_inputs(wf, o, rec.get("scenario"), rec.get("options") or {})
@@ -334,12 +363,15 @@ def _body(wf) -> dict:
 
 
 def needed_version(wf) -> int:
-    """이 워크파일을 쓰는 데 필요한 형식 판 — 모양을 정한 그래프가 있으면 3(D77), 그룹 객체가 있으면 2(D76), 아니면 1. 페이지 안도 본다.
+    """이 워크파일을 쓰는 데 필요한 형식 판 — 추정한 시스템·VAR·VECM 이나 그것에서 나온 식 · 오차수정모형이 있으면 4(D81), 모양을 정한 그래프가
+    있으면 3(D77), 그룹 객체가 있으면 2(D76), 아니면 1. 페이지 안도 본다.
     옛 equion 이 모르는 것을 말없이 버리고 다시 쓰지 않게, 꼭 필요한 만큼만 올린다."""
     from .look import NEW_KINDS
 
     def need(o) -> int:
         kind = getattr(o, "kind", None)
+        if kind in ("system", "var", "vecm") and o.fit is not None or getattr(o, "origin", None):
+            return 4
         if kind == "graph" and (getattr(o, "look", None) or o.chart in NEW_KINDS):
             return 3
         return 2 if kind == "group" else 1
@@ -481,6 +513,8 @@ def _check_body(b: dict, where: str, deep: bool) -> List[str]:
                 clean(o["look"])
             except ValueError as e:
                 out.append(f"{where}그래프 {nm}: {e}")
+        if o["type"] in ("equation", "system", "var", "vecm"):
+            out += [f"{where}{o['type']} {nm}: {x}" for x in _check_joint(o)]
         if nm.lower() in onames:
             out.append(f"{where}객체 {nm}이(가) 두 번 나옵니다")
         if nm.lower() in names:
@@ -501,6 +535,27 @@ def _check_body(b: dict, where: str, deep: bool) -> List[str]:
             continue
         out += _check_body(pg, f"페이지 {pg['key']}: ", deep)
     return out
+
+
+def _check_joint(o: dict) -> List[str]:
+    """함께 적은 결과(D81)의 모양 — 자료의 길이와 기간."""
+    og = o.get("origin")
+    if og is not None and (not isinstance(og, dict) or not (isinstance(og.get("series"), str) and isinstance(og.get("object"), str) or isinstance(og.get("ecm"), dict))):
+        return ["어디서 나온 식인지(origin)의 모양이 틀렸습니다"]
+    data, fit, span = o.get("data"), o.get("fit"), o.get("sample")
+    if data is None and fit is None:
+        return []
+    if not isinstance(span, dict) or not isinstance(span.get("start"), str) or not isinstance(span.get("end"), str):
+        return ["추정에 쓴 기간(sample)이 없습니다"]
+    if data is not None:
+        n = {len(x) if isinstance(x, list) else -1 for x in data} if isinstance(data, list) else {-1}
+        if -1 in n or len(n) != 1 or len(data) != len(o.get("series") or []):
+            return ["추정에 쓴 자료(data)가 시리즈마다 같은 길이의 수 목록이 아닙니다"]
+        if any(not isinstance(v, (int, float)) or isinstance(v, bool) for x in data for v in x):
+            return ["추정에 쓴 자료(data)에 수가 아닌 값이 있습니다"]
+    if fit is not None and (not isinstance(fit, dict) or any(not isinstance(fit.get(k), list) for k in ("coefs", "params", "cov", "sigma", "resid"))):
+        return ["추정 결과(fit)의 모양이 틀렸습니다"]
+    return []
 
 
 # ---------------------------------------------------------------------------

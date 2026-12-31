@@ -182,6 +182,9 @@ def request(action: str, values: Optional[dict], wf=None) -> Tuple[dict, dict]:
     if a.name == "graph":                              # 시리즈마다 칸이 있는 폼(D77)
         from . import chartform
         return chartform.request(values or {}, wf)
+    if a.name == "meta":                               # 채워 둔 값과 달라진 칸만(D81)
+        from . import propform
+        return propform.request(values or {})
     values = values or {}
     args: Dict[str, Any] = {}
     opts: Dict[str, Any] = {}
@@ -274,6 +277,9 @@ def file_form(wf, action: str, values: Optional[dict] = None, changed: Optional[
     if a.name == "graph":
         from . import chartform
         return chartform.form(wf, values, changed, context, ui)
+    if a.name == "meta":
+        from . import propform
+        return propform.form(wf, values, changed, context, ui)
     vals = dict(values or {})
     ctx = context or {}
     series = [str(c) for c in wf.data.columns]

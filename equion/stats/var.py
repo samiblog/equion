@@ -9,6 +9,7 @@
     fevd(res, h)                  예측오차 분산분해
     forecast(res, steps)          점 예측
     fit_vecm(Y, k_diff, r, det)   Johansen 최우 VECM(β 정규화: 위 r×r = I)
+    vecm_to_var(res)              같은 동학의 수준 VAR(충격반응·분산분해·근)
 
 배열(numpy)을 받고 돌려준다. 결정항: 'n' 없음 · 'c' 상수 · 'ct' 상수+추세. VECM 결정항: 'n'·'co'(상수, 관계 밖)·
 'ci'(상수, 공적분 관계 안)·'lo'(선형추세, 밖)·'li'(선형추세, 안)과 그 조합('cili'·'colo' …). 정의는 statsmodels VAR·VECM과 같게 맞췄다(검증 기준값).
@@ -301,6 +302,18 @@ def fit_vecm(Y: np.ndarray, k_diff: int, rank: int, det: str = "ci") -> VECMFit:
                    Y[len(Y) - (k_diff + 1):], extra={"t_last": T0})
 
 
+def vecm_to_var(fit: VECMFit) -> VARFit:
+    """VECM → 같은 동학의 수준 VAR(p = k_diff + 1): A₁ = I + Π + Γ₁, Aᵢ = Γᵢ − Γᵢ₋₁, A_p = −Γ_{p−1}. 결정항은 뺀다 — 충격반응 · 분산분해 · 근에만 쓴다."""
+    k, p = fit.alpha.shape[0], fit.k_diff + 1
+    G = [fit.gamma[:, i * k:(i + 1) * k] for i in range(fit.k_diff)]
+    A = []
+    for i in range(p):
+        a = np.eye(k) + fit.Pi if i == 0 else np.zeros((k, k))
+        a = a + (G[i] if i < len(G) else 0) - (G[i - 1] if i > 0 else 0)
+        A.append(a)
+    return VARFit(p, "n", np.vstack([a.T for a in A]), fit.resid, fit.sigma_u, fit.sigma_u, np.empty((0, 0)), fit.nobs, k, 0, fit.y_hist)
+
+
 def vecm_forecast(fit: VECMFit, steps: int) -> np.ndarray:
     """수준 예측 (steps, k)."""
     k = fit.alpha.shape[0]
@@ -328,4 +341,4 @@ def vecm_forecast(fit: VECMFit, steps: int) -> np.ndarray:
 
 
 __all__ = ["TRENDS", "VECM_DET", "VARFit", "VECMFit", "fit_var", "select_order", "granger", "ma_coefs", "irf",
-           "fevd", "forecast", "fit_vecm", "vecm_forecast", "lag_matrix"]
+           "fevd", "forecast", "fit_vecm", "vecm_to_var", "vecm_forecast", "lag_matrix"]

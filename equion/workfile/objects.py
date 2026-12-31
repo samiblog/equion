@@ -54,6 +54,7 @@ class EquationObject:
         self.eq: Optional[Equation] = None
         self.spec: Optional[str] = None
         self.inputs: Optional[str] = None      # 추정할 때 입력의 지문(.equion — 낡음 보기)
+        self.origin: Optional[dict] = None     # 어디서 나온 식인가 — 시스템·VAR·VECM 의 식, 오차수정모형의 단기식(joint.py)
         self.version = 0
 
     def __repr__(self):
@@ -77,9 +78,11 @@ class EquationObject:
             return eq
         return quiet(build)
 
-    def _adopt(self, eq: Equation, spec: str, loud: bool = True, inputs=True):
-        """추정 결과를 이 객체에 — inputs: True면 지금 입력의 지문을 만든다, 글이면 그 지문(파일에서), None이면 없음."""
-        self.eq, self.spec = eq, spec
+    def _adopt(self, eq: Equation, spec: str, loud: bool = True, inputs=True, origin: dict = None):
+        """추정 결과를 이 객체에 — inputs: True면 지금 입력의 지문을 만든다, 글이면 그 지문(파일에서), None이면 없음.
+
+        origin(어디서 나온 식인가)을 주지 않으면 지운다 — 사람이 다시 추정한 식은 더는 그 VAR 의 식이 아니다."""
+        self.eq, self.spec, self.origin = eq, spec, (dict(origin) if origin else None)
         if inputs is True:
             from .eqfile import equation_inputs
             inputs = equation_inputs(self._wf, eq, spec)
@@ -237,12 +240,14 @@ class EquationObject:
         from ..stats.robust import normalize_cov_type
         eq.cov_type, eq.cov_lags = normalize_cov_type(cov), (None if lags is None else int(lags))
         self._ensure_fit(force=True)
-        return self._adopt(eq, self.spec, loud=False)
+        return self._adopt(eq, self.spec, loud=False, origin=self.origin)
 
     def refresh(self):
         """지금 자료로 다시 추정한다 — 식 · 추정법 · 표본 · 공분산 · 가중치 · 도구변수는 처음 추정할 때의 것 그대로.
 
         워크파일의 지금 표본은 쓰지 않는다(지금 표본으로 하려면 ls 등을 다시 부른다). 고정 계수식은 잔차만 다시 셈한다.
+        시스템·VAR·VECM 에서 나온 식은 그 객체를 다시 추정해 새 계수를 받고, 두 단계 오차수정모형의 단기식은 장기식의 지금 계수로 균형 오차를
+        다시 만들어 추정한다(장기식이 낡았으면 그것부터).
 
         예
             >>> wf = eqn.datasets.load("toy_q")
@@ -255,7 +260,21 @@ class EquationObject:
 
         관련: Workfile.refresh
         """
-        old = self._require()
+        from . import joint
+        old, wf = self._require(), self._wf
+        source = joint.source_of(wf, self)
+        if source is not None:
+            source.refresh()
+            return self
+        lr = joint.longrun_of(wf, self)
+        if lr is not None and joint.ecm_text(wf, self) is not None:
+            from .eqfile import equation_inputs
+            if lr.inputs and equation_inputs(wf, lr.eq, lr.spec) != lr.inputs:
+                lr.refresh()
+            spec = joint.ecm_text(wf, self)
+            with joint.sampled(wf, [old.smpl_start, old.smpl_end] if old.smpl_start or old.smpl_end else None):
+                eq = self._make(spec, cov=old.cov_type, lags=old.cov_lags)
+            return self._adopt(eq, spec, origin=self.origin)
 
         def build():
             eq = Equation.restore(old.to_saved(), self._wf._data)
@@ -265,7 +284,7 @@ class EquationObject:
             else:
                 eq.process()
             return eq
-        return self._adopt(quiet(build), self.spec)
+        return self._adopt(quiet(build), self.spec, origin=self.origin)
 
     def fixed(self, spec: str, coefs: Union[Dict[str, float], Sequence[float]]):
         """다른 곳(다른 프로그램·Python 추정 등)에서 얻은 계수를 고정해 넣는다 — 모델에서 추정식처럼 쓰인다.
@@ -1328,8 +1347,9 @@ class ModelObject:
                 continue
             if not isinstance(item, str):
                 raise TypeError(f"merge할 수 없는 대상: {item!r}")
-            if item.lower() in wf._objects and isinstance(wf._objects[item.lower()], EquationObject):
-                self._add_eq(wf._objects[item.lower()].name)
+            held = wf._objects.get(item.strip().lower())
+            if held is not None and held.kind in ("equation", "system", "var", "vecm"):
+                self.merge(held)
             elif os.path.isfile(item):
                 est, ids = parse_equation_file(item)
                 record_input(item, "equations")
@@ -1382,7 +1402,8 @@ class ModelObject:
         return self
 
     def drop(self, *names: str):
-        """식을 뺀다 — 방정식 객체 이름 또는 항등식의 목표변수. 뺀 식의 목표변수는 외생(실측)이 된다.
+        """식을 뺀다 — 방정식 객체 이름 또는 항등식의 목표변수(시스템·VAR·VECM 의 이름이면 그것에서 나온 식 모두). 뺀 식의 목표변수는
+        외생(실측)이 된다.
 
         오류
             KeyError: 모델에 없는 이름
@@ -1396,10 +1417,12 @@ class ModelObject:
             >>> m.endogenous, "I" in m.exogenous
             (['CN', 'Y'], True)
         """
+        from . import joint
         for nm in names:
             low = nm.lower()
             before = len(self._eq_names) + len(self._identities)
-            self._eq_names = [n for n in self._eq_names if n.lower() != low]
+            out = {low} | {e.name.lower() for e in joint.derived(self._wf, nm)}
+            self._eq_names = [n for n in self._eq_names if n.lower() not in out]
             self._identities = [s for s in self._identities if s.split("=", 1)[0].strip().lower() != low]
             if len(self._eq_names) + len(self._identities) == before:
                 raise KeyError(f"모델 {self.name}에 '{nm}'이(가) 없습니다.")

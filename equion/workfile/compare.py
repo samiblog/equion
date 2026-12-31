@@ -91,6 +91,22 @@ def _equation(x, y) -> Optional[dict]:
     return out if out["settings"] or out["coefs"] else None
 
 
+def _joint(x, y) -> Optional[dict]:
+    """같은 이름의 시스템 · VAR · VECM 둘 — 설정과 계수. 추정에 쓴 자료는 계수가 말해 준다. 같으면 None."""
+    from .refresh import _flat
+    names = {"lags": "시차", "trend": "결정항", "lags_diff": "차분 시차", "rank": "공적분 순위", "deterministic": "결정항", "lines": "식", "inst": "도구변수",
+             "options": "추정 설정"}
+    if (x.fit is None) != (y.fit is None):
+        return {"name": x.name, "kind": x.kind, "what": ["추정"]}
+    p, q = ({"시리즈": getattr(o, "series", None), **{names.get(k, k): v for k, v in o._settings().items()}, "표본": o.smpl} for o in (x, y))
+    what = [k for k in p if _plain(p[k]) != _plain(q.get(k))]
+    if x.fit is not None:
+        fa, fb = _flat(x), _flat(y)
+        if set(fa) != set(fb) or any(_differs(np.array([fa[k][0]]), np.array([fb[k][0]]))[0] for k in fa):
+            what.append("계수")
+    return {"name": x.name, "kind": x.kind, "what": what} if what else None
+
+
 def _model(x, y, a, b) -> Optional[dict]:
     """같은 이름의 모형 둘 — 든 식 · 항등식 · 시나리오. 같으면 None."""
     from .workfile import _scenario_to_json
@@ -150,6 +166,9 @@ def compare(a, b) -> dict:
             elif x.kind == "model":
                 got = _model(x, y, a, b)
                 out["models"] += [got] if got else []
+            elif x.kind in ("system", "var", "vecm"):
+                got = _joint(x, y)
+                out["others"] += [got] if got else []
             else:
                 p, q = ({m: v for m, v in d[k].items() if m != "name"} for d in (da, db))
                 got = None if _plain(p) == _plain(q) else {"name": x.name, "kind": x.kind,

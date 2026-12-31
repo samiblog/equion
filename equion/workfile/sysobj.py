@@ -29,6 +29,7 @@ from ..formula.parser import DSLError, classify_line, extract_directives, split_
 from ..stats import diagnostics as _diag
 from ..stats import system as _sys
 from ..stats.result import TestResult
+from . import joint
 from .output import TableOutput, say, spool
 from .runtime import quiet
 
@@ -63,7 +64,10 @@ class SystemObject:
         self.options: dict = {}
         self.version = 0
         self._eqs: Optional[List[_SysEq]] = None
-        self._sample = None
+        self._index = None                             # 추정에 쓴 기간들
+        self._stats: Optional[List[dict]] = None       # 식마다의 통계 — 추정할 때의 자료로 셈해 둔다
+        self.smpl = None                               # 추정할 때의 표본 [처음, 끝] — None 이면 전체
+        self.inputs: Optional[str] = None              # 추정에 쓴 자료의 지문(낡음 보기)
 
     def __repr__(self):
         return f"<시스템 {self.name}: 식 {len(self._lines)}개" + (f", {self.method}" if self.method else "") + ">"
@@ -366,13 +370,13 @@ class SystemObject:
                 raise ValueError("FIML: 잔차 공분산이나 야코비안이 특이합니다(잔차가 0인 식 · 서로 같은 식) — 식을 확인하세요") from None
         else:
             fit = _sys.fit_linear(a["ys"], a["Xs"], method, Zs=a["Zs"], R=R, q=q, **opts)
-        self.fit, self._sample, self._coefs = fit, a["rows"], a["coefs"]
+        self.fit, self._index, self._coefs = fit, wf_index(self._wf)[a["rows"]], a["coefs"]
         key = "sur-it" if method == "sur" and opts.get("iterate") else method
         self.method = key
         self.options = {"method": method, "restrict": _restrict_list(restrict),
                         "inst": list(inst) if inst else None,
                         **{k: v for k, v in opts.items() if k in ("iterate",)}}
-        self.version += 1
+        self._settled()
         T = len(a["rows"])
         say(f"[{self.name}] {_LABEL[key]} — 식 {len(a['ys'])} · 계수 {len(a['coefs'])} · 표본 {T}기"
             + (f" · 로그우도 {fit.loglik:.2f}" if np.isfinite(fit.loglik) else ""))
@@ -393,7 +397,7 @@ class SystemObject:
         else:
             fit = _sys.fit_nonlinear(a["resid"], a["jac"], start, method, Zs=a["Zs"], R=R, q=q,
                                      iterate=bool(opts.get("iterate")))
-        self.fit, self._sample, self._coefs = fit, a["rows"], a["coefs"]
+        self.fit, self._index, self._coefs = fit, wf_index(self._wf)[a["rows"]], a["coefs"]
         key = "sur-it" if method == "sur" and opts.get("iterate") else method
         self.method = key
         self.options = {"method": method, "restrict": _restrict_list(restrict),
@@ -401,7 +405,7 @@ class SystemObject:
                         **({"start": [float(x) for x in np.ravel(given)] if not isinstance(given, dict)
                             else {str(k): float(v) for k, v in given.items()}} if given is not None else {}),
                         **{k: v for k, v in opts.items() if k in ("iterate",)}}
-        self.version += 1
+        self._settled()
         T = len(a["rows"])
         say(f"[{self.name}] {_LABEL[key]} — 비선형 · 식 {fit.resid.shape[1]} · 계수 {len(a['coefs'])} · 표본 {T}기"
             + (f"(식이 수가 아닌 {a['dropped']}기는 뺐다)" if a.get("dropped") else "")
@@ -409,6 +413,42 @@ class SystemObject:
             + (" · ⚠ 식별되지 않는 계수가 있어 표준오차 없음(곱으로만 든 계수 등)" if not fit.extra.get("identified", True)
                else "" if fit.extra.get("converged", True) else " · ⚠ 수렴하지 않음 — 시작값을 바꿔 보세요"))
         return self
+
+    def _settled(self):
+        """추정이 된 뒤 — 표본 · 식마다의 통계 · 지문을 남기고, 이 시스템에서 나온 식이 있으면 계수를 새로 넣는다."""
+        self.version += 1
+        self.smpl = joint.sample_of(self._wf)
+        self._stats = self._equation_stats()
+        self.inputs = joint.fingerprint(self._wf, self)
+        if self._wf._objects.get(self.name.lower()) is self:
+            joint.sync(self)
+
+    def _settings(self) -> dict:
+        return {"lines": list(self._lines), "inst": list(self._inst), "options": dict(self.options)}
+
+    def _sources(self) -> List[str]:
+        """재료가 되는 이름들이 든 글 — 지문이 본다."""
+        return [*self._lines, *self._inst, *(self.options.get("inst") or [])]
+
+    def refresh(self):
+        """지금 자료로 다시 추정한다 — 추정법 · 제약 · 도구 · 표본은 처음 추정할 때의 것 그대로. 모형에 든 식의 계수도 함께 바뀐다.
+
+        예
+            >>> wf = eqn.datasets.load("toy_q")
+            >>> _ = wf.smpl("1980Q1", "2009Q4")
+            >>> s = wf.system("s2")
+            >>> _ = s.append("I c Y(-1) R", "RL c R").sur()
+            >>> _ = wf.smpl("@all")
+            >>> wf["R"] = wf["R"] * 2
+            >>> s.refresh().method, int(s.equation_stats()["관측치"].iloc[0])
+            ('sur', 120)
+
+        관련: Workfile.refresh
+        """
+        self._require()
+        opts = dict(self.options)
+        with joint.sampled(self._wf, self.smpl):
+            return self._run(opts.pop("method"), opts.pop("restrict", None), inst=opts.pop("inst", None), **opts)
 
     def ols(self, restrict=None, start=None):
         """식마다 최소제곱 — 공유 계수·restrict 제약은 함께 반영하고, 공분산은 식 사이 상관을 반영한 샌드위치.
@@ -542,7 +582,7 @@ class SystemObject:
     def resid(self) -> pd.DataFrame:
         """식별 구조 잔차(표본 기간 × 식, 열 이름 = 목표변수)."""
         fit = self._require()
-        idx = self._wf.data.index[self._sample]
+        idx = self._index
         return pd.DataFrame(fit.resid, index=idx, columns=[q.target for q in self._parse()])
 
     @property
@@ -553,17 +593,22 @@ class SystemObject:
 
     def equation_stats(self) -> pd.DataFrame:
         """식별 R²·회귀 표준오차·DW·관측치."""
+        self._require()
+        return pd.DataFrame(self._stats if self._stats is not None else self._equation_stats()).set_index("목표")
+
+    def _equation_stats(self) -> List[dict]:
         fit = self._require()
+        at = self._wf.data.index.get_indexer(self._index)
         rows = []
         for i, q in enumerate(self._parse()):
             e = fit.resid[:, i]
-            lhs = ir.evaluate(q.lhs, lambda n: self._wf._data.data[n].to_numpy(dtype=float))[self._sample]
+            lhs = ir.evaluate(q.lhs, lambda n: self._wf._data.data[n].to_numpy(dtype=float))[at]
             tss = float(np.sum((lhs - lhs.mean()) ** 2))
             k = len(q.coefs)
             rows.append({"식": q.text, "목표": q.target, "R²": 1 - float(e @ e) / tss if tss > 0 else np.nan,
                          "회귀 표준오차": float(np.sqrt(e @ e / max(len(e) - k, 1))),
                          "DW": float(np.sum(np.diff(e) ** 2) / (e @ e)) if e @ e > 0 else np.nan, "관측치": len(e)})
-        return pd.DataFrame(rows).set_index("목표")
+        return rows
 
     def output(self) -> TableOutput:
         """계수 표와 식별 통계."""
@@ -572,7 +617,7 @@ class SystemObject:
         df = pd.DataFrame({"식·항": self._labels(), "계수": self.coefs, "표준오차": self.stderrs, "z값": self.zstats,
                            "p값": p, "": [("***" if v < .01 else "**" if v < .05 else "*" if v < .1 else "") for v in p]})
         df.index.name = "계수"
-        idx = self._wf.data.index[self._sample]
+        idx = self._index
         head = [f"추정법: {_LABEL[self.method]} · 식 {len(self._parse())} · 표본 {self._wf._label(idx[0])}~"
                 f"{self._wf._label(idx[-1])} ({len(idx)}기, 모든 식 공통)"]
         if self.options.get("restrict"):
@@ -627,38 +672,59 @@ class SystemObject:
             >>> [o.name for o in s.make_equations()]
             ['kl_cons', 'kl_i', 'kl_wp']
         """
-        from .objects import EquationObject
-        self._require()
-        wf, vals = self._wf, dict(zip(self._coefs, self.fit.params))
-        objs = []
-        for q in self._parse():
-            nm = f"{self.name}_{q.target}".lower()
-            obj = wf._objects.get(nm)
-            if obj is None or not isinstance(obj, EquationObject):
-                wf._objects.pop(nm, None)
-                obj = wf._register(EquationObject(wf, nm))
-            coefs = {f"c({k})": vals[k] for k in q.coefs}
-            obj._adopt(obj._make(q.ctext, method="fixed", coefficients=coefs), q.ctext, loud=False)
-            objs.append(obj)
-        return objs
+        return joint.make_equations(self)
+
+    def _specs(self) -> list:
+        """나온 식 — (목표변수, 이름, 식, 계수)."""
+        vals = dict(zip(self._coefs, self._require().params))
+        return [(q.target, f"{self.name}_{q.target}".lower(), q.ctext, {f"c({k})": float(vals[k]) for k in q.coefs}) for q in self._parse()]
+
+    @property
+    def derived(self) -> list:
+        """모형에 넣으려고 만든 식들(방정식 객체) — 아직 만들지 않았으면 빈 목록."""
+        return joint.derived(self._wf, self.name)
 
     # ---- 저장 -------------------------------------------------------------
     def to_json(self) -> dict:
-        """저장용 정의(dict — 식·도구·추정 설정). 열 때 같은 설정으로 다시 추정한다."""
-        return {"type": "system", "name": self.name, "lines": list(self._lines), "inst": list(self._inst),
-                "options": dict(self.options) if self.method else None}
+        """저장용 정의와 추정 결과(dict). 결과를 그대로 적으므로 자료나 파일의 표본이 바뀐 뒤에 열어도 다시 추정하지 않는다."""
+        d = {"type": "system", "name": self.name, "lines": list(self._lines), "inst": list(self._inst),
+             "options": dict(self.options) if self.method else None}
+        if self.fit is not None:
+            f = self.fit
+            d["smpl"] = self.smpl
+            if self.inputs:
+                d["inputs"] = self.inputs
+            d["sample"] = joint.span_to_json(self._wf, self._index)
+            d["fit"] = {"coefs": list(self._coefs), "params": f.params.tolist(), "cov": f.cov.tolist(), "sigma": f.sigma.tolist(),
+                        "iterations": int(f.iterations), "loglik": float(f.loglik), "stats": self._stats,
+                        "extra": {k: v.tolist() if isinstance(v, np.ndarray) else v for k, v in f.extra.items()},
+                        "resid": f.resid.T.tolist()}
+        return d
 
     @classmethod
     def from_json(cls, wf, d: dict) -> "SystemObject":
         """저장한 정의로 시스템 객체를 되살린다(워크파일 열기가 쓴다)."""
         s = cls(wf, d["name"])
         s._lines, s._inst = list(d.get("lines") or []), list(d.get("inst") or [])
-        opts = d.get("options")
-        if opts:
+        opts, kept = d.get("options"), d.get("fit")
+        if opts and kept:                              # 적어 둔 결과 그대로
+            s.options, s.smpl, s.inputs, s.version = dict(opts), d.get("smpl"), d.get("inputs"), 1
+            s.method = "sur-it" if opts["method"] == "sur" and opts.get("iterate") else opts["method"]
+            s._coefs, s._index, s._stats = list(kept["coefs"]), joint.span_from_json(wf, d["sample"]), kept.get("stats")
+            s.fit = _sys.SystemFit(s.method, np.asarray(kept["params"], dtype=float), np.asarray(kept["cov"], dtype=float),
+                                   np.asarray(kept["resid"], dtype=float).T, np.asarray(kept["sigma"], dtype=float),
+                                   int(kept.get("iterations") or 1), float(kept["loglik"]) if kept.get("loglik") is not None else np.nan,
+                                   {k: np.asarray(v, dtype=float) if isinstance(v, list) else v for k, v in (kept.get("extra") or {}).items()})
+        elif opts:                                     # 0.14 까지의 파일은 설정만 적었다 — 지금 자료와 표본으로 다시 추정한다
             opts = dict(opts)
             method = opts.pop("method")
             quiet(lambda: s._run(method, opts.pop("restrict", None), inst=opts.pop("inst", None), **opts))
+            s.inputs = None                            # 지문은 풀이 결과의 이름까지 되살린 뒤에 만든다(joint.link)
         return s
+
+
+def wf_index(wf) -> pd.DatetimeIndex:
+    return pd.DatetimeIndex(wf.data.index)
 
 
 def _restrict_list(restrict):

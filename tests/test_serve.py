@@ -621,6 +621,7 @@ def _main(tmp) -> int:
     _why_section(tmp)
     _refresh_section(tmp)
     _facts_section(tmp)
+    _joint_section(tmp)
     _undo_section(tmp)
 
     print("[J] Lectern에 등록 — equion lectern install · status · uninstall (F5)")
@@ -900,8 +901,8 @@ def _objects_section(tmp):
     a = o1.handle({"id": 1, "op": "hello", "args": {"protocol": 1}})
     ol = o1.handle({"id": 2, "op": "outline", "args": {"path": F}})
     kinds = {x["kind"] for x in ol["result"]["objects"]}
-    check("W22 옛 화면(판 1) — 개요에 그룹 객체가 이름표 '그룹'으로(아이콘 없이) · 새 요청은 쓰지 않아도 된다",
-          a["ok"] and ol["ok"] and "group" in kinds and any(x["label"] == "그룹" for x in ol["result"]["objects"])
+    check("W22 옛 화면(판 1) — 개요에 그룹 객체가 이름표 'Group'으로(아이콘 없이) · 새 요청은 쓰지 않아도 된다",
+          a["ok"] and ol["ok"] and "group" in kinds and any(x["label"] == "Group" for x in ol["result"]["objects"])
           and "icon" not in ol["result"]["objects"][0], f"{kinds}")
     doc = json.load(open(os.path.join(root, F), encoding="utf-8"))
     doc_a = json.load(open(os.path.join(root, "연.equion"), encoding="utf-8"))
@@ -939,7 +940,7 @@ def _complete_section(tmp):
 
     a, b = co("e"), co("gro", history=[])
     check("X2 첫 낱말 — 동작(이름표와 함께) · 흐린 글자는 앞서 친 줄의 나머지(없으면 첫 제안의 나머지)",
-          ins(a) == ["est", "edit", "eqview"] and a["items"][0]["detail"] == "식 추정" and a["ghost"] == "st"
+          ins(a) == ["est", "edit", "eqview", "ecm"] and a["items"][0]["detail"] == "식 추정" and a["ghost"] == "st"
           and b["ghost"] == "up g1 Y CP" and b.get("ghost_from") == "history" and b["accept"] == {"from": 0, "to": 3, "text": "group g1 Y CP"},
           f"{ins(a)} {a['ghost']!r} {b['ghost']!r}")
     c = co("est eq_c", history=["est eq_cp dlog(CP) c dlog(Y) dlog(CP(-1))"])
@@ -1062,7 +1063,7 @@ def _chart_section(tmp):
     c, d = form({**base, "a:name": "cp"}, "a:name"), form({**base, "a:name": "note1"}, "a:name")
     check("Z7 이름을 바꾸면 — 새 그래프로 · 있는 다른 그래프를 바꿈 · 시리즈나 다른 객체의 이름은 그 칸의 오류(차트는 그대로 보인다)",
           "g_y 는 그대로" in field(a, "a:name")["help"] and a["submit"] == "저장 — 새 그래프 g_new" and "g_z" in field(b, "a:name")["help"]
-          and "바꿉니다" in b["submit"] and not c["ready"] and "시리즈 CP" in c["errors"]["a:name"] and "메모" in d["errors"]["a:name"]
+          and "바꿉니다" in b["submit"] and not c["ready"] and "시리즈 CP" in c["errors"]["a:name"] and "Text" in d["errors"]["a:name"]
           and "```vega-lite" in c["preview"]["md"], f"{a['submit']} {b['submit']} {c['errors']} {d['errors']}")
     sly = save({**base, "a:name": "g_z"})
     check("Z8 다시 묻기 전에 다른 그래프의 이름으로 저장 — 모르고 덮지 않게 conflict · 새 이름은 된다", not sly["ok"] and sly["kind"] == "conflict"
@@ -1352,7 +1353,7 @@ def _values_section(tmp):
           and wf.data["CP"].iloc[lab["2019Q3"]] == 750.25 and wf.data["CP"].iloc[lab["2019Q4"]] == 1234.5 and wf.data["G"].isna().iloc[lab["2019Q4"]]
           and wf._log[-1]["who"] == "lectern", f"{e['command']} {wf._log[-1]}")
     check("Y7 고친 칸의 앞 값과 새 값 · 이제 낡은 결과 · 새 개요", len(e["data"]["changes"]) == 4 and e["data"]["changes"][0]["new"] == 750.25
-          and {x["object"] for x in e["data"]["stale"]} == {"eq_cp", "nara"} and e["outline"]["stale"], f"{e['data']['stale']}")
+          and {x["object"] for x in e["data"]["stale"]} == {"eq_cp", "nara", "v1"} and e["outline"]["stale"], f"{e['data']['stale']}")
     same = w.ok("run", action="edit", path=F, args={"cells": cells}, revision=rev())
     check("Y8 이미 그 값이면 파일을 고치지 않는다", not same["changed"] and rev() == r0 + 1 and same["revision"] == r0 + 1)
     c1 = w.call("run", action="edit", path=F, args={"cells": [{"name": "CP", "period": "2019Q3", "value": 1}]}, revision=r0)
@@ -1687,6 +1688,99 @@ def _facts_section(tmp):
     w.ok("hello", protocol=3, client="Lectern Studio", client_version="0.141.0", ui=old)
     r = w.ok("run", path=F, action="show", args={"target": "eq_i"})
     check("F9 facts 를 알리지 않은 화면에는 보내지 않는다 — md 는 글자까지 같다", "facts" not in r and "facts" not in view("Y") and r["md"] == md)
+    w.close()
+
+
+def _joint_section(tmp):
+    print("[E] 종류의 이름 · VAR 와 오차수정모형의 할 일 · 시리즈의 속성 (0.15.0, D81)")
+    from equion.cli import ui as U
+    from equion.workfile import kinds
+    root = os.path.join(tmp, "부품")
+    os.makedirs(root)
+    w = Worker(root)
+    w.ok("hello", protocol=3, client="Lectern Studio", client_version="0.147.0", ui={k: list(v) for k, v in U.VOCAB.items()})
+    w.ok("run", action="new", values={"source": "example", "example": "toy_q"})
+    F = w.ok("list")["files"][0]["path"]
+    w.ok("run", path=F, action="smpl", args={"start": "1980Q1", "end": "2015Q4"})
+
+    def verbs(*names):
+        return {x["id"]: x for x in w.ok("verbs", path=F, names=list(names))["items"]}
+
+    def submit(x, **values):
+        """할 일의 폼을 열고 그대로(또는 몇 칸만 고쳐) 실행한다 — 화면이 하는 그대로."""
+        form = w.ok("form", path=F, action=x["do"]["form"], values=x["do"]["values"])
+        vals = {**(form.get("values") or {}), **{f["name"]: f.get("value", "") for f in form["fields"]}, **values}
+        return form, w.ok("run", path=F, action=x["do"]["form"], values=vals)
+
+    many = verbs("RL", "R")
+    form, r = submit(many["many.var"], **{"o:lags": "2"})
+    form2, r2 = submit(many["many.vecm"])
+    form3, r3 = submit(verbs("CN", "Y", "G")["many.ecm"], **{"a:y": "log(CN)", "a:x": "log(Y)", "a:name": "ecm_cn"})
+    check("E1 시리즈 여럿에서 VAR · VECM · 오차수정모형을 만들어 둔다 — 이름은 저절로, 파일을 고친다고 말한다", form["changes"] and r["changed"] and "var var1 RL R --lags 2" in r["command"]
+          and r2["changed"] and r3["changed"] and r3["command"].startswith("ecm ecm_cn"), f"{r['command']} {r2['command']} {r3['command']}")
+    ob = w.ok("objects", path=F)
+    sec = {x["kind"]: x for x in ob["sections"]}
+    check("E2 묶음의 이름은 영어, 뜻(tip)은 우리말", {k: x["label"] for k, x in sec.items()} == {"series": "Series", "equation": "Equation", "var": "VAR", "vecm": "VECM"}
+          and all(x["tip"] == kinds.MEANING[k] and x["tip"] for k, x in sec.items()), f"{[(x['label'], x.get('tip')) for x in sec.values()]}")
+    v = verbs("var1")
+    looks = ["joint.irf", "joint.fevd", "joint.forecast", "joint.lags", "joint.granger", "joint.stability"]
+    got = {k: w.ok("run", path=F, action=v[k]["do"]["run"], values=v[k]["do"]["values"]) for k in looks}
+    check("E3 VAR 의 오른쪽 메뉴 — 충격반응 · 분산분해 · 전망 … 이 바로 나온다(파일은 그대로)", all(not v[k]["form"] and not x["changed"] and x["md"].startswith("# var1") for k, x in got.items())
+          and "```vega-lite" in got["joint.irf"]["md"] and "joint.refresh" not in v and "joint.lags" not in verbs("vecm1"), f"{list(v)}")
+    scr = w.ok("screen", name="object", context={"path": F, "names": ["var1"]})
+    head = next(b for b in scr["blocks"] if b["type"] == "md")["md"]
+    view = next(b for b in scr["blocks"] if b.get("id") == "view")
+    check("E4 VAR 의 객체 화면 — 머리 · 계수 표 · 앞글의 짝", head.startswith("**VAR var1** — VAR(2)") and "t값" in view["md"] and [x["label"] for x in view["facts"]] == ["방법", "변수", "결정항", "표본"]
+          and all(x["value"].split(" (")[0].split("~")[0] in view["md"].split("## ")[0] for x in view["facts"]), f"{head} {view['facts']}")
+    mix = verbs("var1", "ecm_cn")
+    form, r = submit(mix["eqs.model"], **{"a:name": "mod_a"})
+    check("E5 VAR 와 식을 함께 골라 모형으로", r["changed"] and "--add var1 --add ecm_cn" in r["command"] and "VAR var1" in r["md"], r["command"] + r["md"][:600])
+    d, e = verbs("var1_eq1"), verbs("ecm_cn")
+    check("E6 VAR 에서 나온 식에는 손으로 다시 추정하기와 계수 검정이 없다 · 단기식의 다시 추정은 오차수정모형의 폼", not {"eq.reest", "eq.wald", "eq.omitted", "eq.redundant", "eq.recursive", "eq.ecm"} & set(d)
+          and "eq.reest" not in e and e["eq.ecm"]["do"]["values"] == {"a:name": "ecm_cn", "a:y": "log(CN)", "a:x": ["log(Y)"], "o:lags": "0", "o:method": "two-step"} and "eq.wald" in e, f"{list(d)} {e.get('eq.ecm')}")
+    w.ok("run", path=F, action="edit", args={"cells": ["R=9@2001Q1"]})
+    st = {x["object"] for x in w.ok("objects", path=F)["stale"]}
+    v = verbs("var1")
+    form, r = submit(v["var.reest"])
+    r2 = w.ok("run", path=F, action=v["joint.refresh"]["do"]["run"], values=v["joint.refresh"]["do"]["values"]) if "joint.refresh" in v else {}
+    check("E7 낡으면 목록에 나오고 '다시 계산' 이 생긴다 · 다시 추정의 폼은 지금 설정 그대로", {"var1", "vecm1", "var1_eq1", "var1_eq2"} <= st and "joint.refresh" in v
+          and {f["name"]: f.get("value") for f in form["fields"]}["o:lags"] == "2" and r["changed"] and not r2["changed"], f"{st} {r2.get('summary')}")
+
+    # 속성
+    s = verbs("CN")["series.meta"]
+    form = w.ok("form", path=F, action="meta", values=s["do"]["values"])
+    fl = {f["name"]: f for f in form["fields"]}
+    check("E8 속성 — 지금 값이 채워져 있고 칸 이름은 우리말, 고칠 수 없는 사실은 미리보기에", s["label"] == "속성" and [fl[k]["label"] for k in ("o:rename", "o:desc", "o:unit", "o:source", "o:agg", "o:notes")]
+          == ["이름", "설명", "단위", "출처", "집계 방식", "메모"] and fl["o:rename"]["value"] == "CN" and fl["o:desc"]["value"] == "소비" and fl["o:agg"]["value"] == "sum"
+          and "Equation ecm_cn_lr, ecm_cn" in form["preview"]["md"] and "1970Q1~2019Q4" in form["preview"]["md"], f"{form['preview']} {[f.get('value') for f in fl.values()]}")
+    form, r = submit(s, **{"o:source": "가상 통계", "o:unit": ""})
+    check("E9 바꾼 칸만 보낸다 — 비운 칸은 지운다", r["command"] == "meta CN --unit= --source '가상 통계'" and r["changed"], r["command"])
+    form, r = submit(s)
+    check("E10 아무것도 바꾸지 않고 저장하면 파일을 고치지 않는다", not r["changed"] and r["command"] == "meta CN", r["md"][:200])
+    vals = {**form["values"], **{f["name"]: f.get("value", "") for f in form["fields"]}}
+    w.ok("run", path=F, action="meta", args={"name": ["CN"]}, opts={"desc": "다른 창에서"})
+    r = w.ok("run", path=F, action="meta", values={**vals, "o:notes": "덧붙임"})
+    check("E11 폼을 연 사이에 다른 창에서 고친 칸은 덮지 않는다", r["command"] == "meta CN --notes '덧붙임'" and r["data"]["meta"]["desc"] == "다른 창에서", f"{r['command']} {r['data']['meta']}")
+    m = verbs("Y", "R")["many.meta"]
+    form = w.ok("form", path=F, action="meta", values=m["do"]["values"])
+    fl = {f["name"]: f for f in form["fields"]}
+    _, r = submit(m, **{"o:source": "가상 통계"})
+    check("E12 여럿이면 단위 · 출처 · 집계 방식 — 서로 다르면 그렇다고 하고, 두면 그대로", list(fl) == ["a:name", "o:unit", "o:source", "o:agg"] and fl["o:unit"]["placeholder"] == "(서로 다름)"
+          and r["command"] == "meta Y R --source '가상 통계'" and r["data"]["meta"]["R"]["unit"] == "%", f"{fl} {r['command']}")
+    again = w.ok("form", path=F, action="meta", values={**vals, "a:name": "G"}, changed="a:name")
+    fl = {f["name"]: f for f in again["fields"]}
+    lost = w.ok("form", path=F, action="meta", values={**vals, "a:name": "NOPE"}, changed="a:name")
+    check("E13 시리즈를 바꾸면 그 시리즈의 값으로 다시 채운다 · 없는 이름은 그 칸의 오류", fl["o:rename"]["value"] == "G" and "정부지출" in fl["o:desc"]["value"] and not lost["ready"]
+          and lost["fields"][0].get("error"), f"{fl['o:desc']} {lost['why']}")
+    _, r = submit(s, **{"o:rename": "CONS"})
+    check("E14 이름을 바꾸면 화면이 따라갈 짝(renamed)을 준다 — 그 이름을 쓰던 식까지 바뀐다", r["data"]["renamed"] == [["CN", "CONS"]]
+          and w.ok("verbs", path=F, names=["CONS"])["kinds"] == ["series"] and "log(CONS)" in w.ok("run", path=F, action="show", args={"target": "ecm_cn"})["md"], f"{r['data'].get('renamed')}")
+    c = w.ok("complete", path=F, text="varview v")["items"]
+    c2 = w.ok("complete", path=F, text="model mod_a --add v")["items"]
+    c3 = w.ok("complete", path=F, text="var v2 dlog(")
+    ln = w.ok("line", path=F, text="var v2 dlog(Y) R --lags 1")
+    check("E15 명령 줄 — varview 와 --add 에 VAR · VECM 이 나오고, 친 줄이 그대로 돈다", {"var1", "vecm1"} <= {x["insert"] for x in c} and {"var1", "vecm1"} <= {x["insert"] for x in c2}
+          and c3["hint"]["action"] == "var" and ln["changed"], f"{c} {c2}")
     w.close()
 
 

@@ -25,6 +25,7 @@ import pandas as pd
 from .. import progress
 from ..reporting import markdown as md
 from . import eqfile, undo
+from .kinds import LABEL as _KIND
 from .output import verbose
 
 
@@ -182,7 +183,7 @@ def command_text(name: str, args: dict, opts: dict) -> str:
                 words.append(flag)
         else:
             for x in (v if o.type == "list" else [v]):
-                words += [f"{flag}={x}"] if str(x).startswith("-") else [flag, str(x)]     # -5:10 은 선택지로 읽히지 않게 붙여 쓴다
+                words += [f"{flag}={x}"] if str(x).startswith("-") or x == "" else [flag, str(x)]     # -5:10 은 선택지로 읽히지 않게 · 빈 글은 셸이 버리지 않게 붙여 쓴다
     return shlex.join(words)
 
 
@@ -430,12 +431,19 @@ def _object_info(o) -> str:
     from .objects import EquationObject, GraphObject, GroupObject, ModelObject, TableObject, TextObject
     if isinstance(o, GroupObject):
         return " ".join(o.members)
+    if o.kind in ("system", "var", "vecm"):
+        if o.fit is None:
+            return "(추정 전)"
+        from .jointacts import _method, _nobs
+        return f"{_method(o)} · {' '.join(o.series) if o.kind != 'system' else f'식 {len(o._lines)}개'} · n={_nobs(o)}"
     if isinstance(o, EquationObject):
         if o.eq is None:
             return "(추정 전)"
+        if (o.origin or {}).get("series"):
+            return f"{_how(o._wf, o)} · {o.eq.dependent_var}"
         st = o.eq.statistics or {}
         r2 = st.get("r_squared")
-        return f"{(st.get('method') or o.eq.method).upper()} {o.eq.dependent_var} · n={st.get('n_obs')}" + (
+        return f"{'오차수정 ' if (o.origin or {}).get('ecm') else ''}{(st.get('method') or o.eq.method).upper()} {o.eq.dependent_var} · n={st.get('n_obs')}" + (
             f" · R²={r2:.4f}" if isinstance(r2, float) and np.isfinite(r2) else "")
     if isinstance(o, ModelObject):
         return f"추정식 {len(o._eq_names)} · 항등식 {len(o._identities)} · 시나리오 {len(o._scenarios)} · 푼 것 {len(o._solved)}"
@@ -477,7 +485,7 @@ def _overview_md(wf, fname: str, limit: int = 40) -> str:
         more = f"(처음 {limit}개 — 전체 {len(df)}개는 `series` 또는 `--json`)" if len(df) > limit else None
         secs.append(("시리즈", T.table(f"시리즈 {len(df)}개", df.head(limit), note=more)))
     if wf._objects:
-        df = pd.DataFrame([{"이름": o.name, "종류": _KIND_KO.get(o.kind, o.kind), "내용": _object_info(o)}
+        df = pd.DataFrame([{"이름": o.name, "종류": _KIND.get(o.kind, o.kind), "내용": _object_info(o)}
                            for o in wf._objects.values()])
         secs.append(("객체", T.table(f"객체 {len(df)}개", df)))
     st = eqfile.stale(wf)
@@ -495,8 +503,6 @@ def _stale_text(items: List[dict]) -> str:
     return "\n".join(f"- {x['detail']}" for x in items) + "\n\n`refresh` 를 치면 처음의 설정 그대로 한꺼번에 다시 계산합니다."
 
 
-_KIND_KO = {"equation": "식", "model": "모형", "system": "시스템", "var": "VAR", "vecm": "VECM", "graph": "그래프",
-            "table": "표", "text": "메모", "group": "그룹"}
 _WHO_KO = {"terminal": "터미널", "claude": "Claude", "lectern": "Lectern", "python": "Python", "script": "스크립트"}
 
 
@@ -559,8 +565,12 @@ def _show_series(wf, col: str, fname: str) -> Result:
              "sd": float(ok.std()) if len(ok) > 1 else None, "min": float(ok.min()), "max": float(ok.max()),
              "last_value": float(ok.iloc[-1])}
     unit = meta.get("unit")
+    from .props import AGG
+    agg = AGG.get(meta.get("agg"), meta.get("agg"))
     lead = (f"{meta.get('desc') + ' · ' if meta.get('desc') else ''}값이 있는 기간 {stats['first']}~{stats['last']}({stats['n']}기)"
-            + (f" · 단위 {unit}" if unit else "") + (f" · 풀이 결과({wf._results[col.lower()]})" if col.lower() in wf._results else "") + ".")
+            + (f" · 단위 {unit}" if unit else "") + (f" · 출처 {meta['source']}" if meta.get("source") else "") + (f" · 집계 {agg}" if agg else "") + (f" · 풀이 결과({wf._results[col.lower()]})" if col.lower() in wf._results else "") + ".")
+    if meta.get("notes"):
+        lead += f"\n\n메모 — {meta['notes']}"
     ulabel = f"값({unit})" if unit else "값"
     st = pd.DataFrame([{"관측 수": stats["n"], "평균": stats["mean"], "표준편차": stats["sd"], "최소": stats["min"],
                         "최대": stats["max"], "마지막": stats["last_value"]}])
@@ -572,7 +582,7 @@ def _show_series(wf, col: str, fname: str) -> Result:
             ("흐름", T.chart(f"{col}(표본 {wf._label(frame.index[0])}~{wf._label(frame.index[-1])})", _line_spec(frame, wf)))]
     return Result(col, _doc(f"{col} — {fname}", lead, secs), data={"name": col, "meta": meta, **stats},
                   facts=_facts(("설명", meta.get("desc")), ("값이 있는 기간", f"{stats['first']}~{stats['last']} ({stats['n']}기)"), ("단위", unit),
-                               ("풀이 결과", wf._results.get(col.lower()))))
+                               ("출처", meta.get("source")), ("집계 방식", agg), ("메모", meta.get("notes")), ("풀이 결과", wf._results.get(col.lower()))))
 
 
 def _show_object(wf, o, fname: str) -> Result:
@@ -598,10 +608,8 @@ def _show_object(wf, o, fname: str) -> Result:
         return Result(o.name, _doc(title, f"{o.frame.shape[0]}행 {o.frame.shape[1]}열.",
                                    [("표", T.table(o.title or o.name, o.frame, index=True))]),
                       data={"name": o.name, "kind": "table", "frame": json.loads(o.frame.to_json(orient="split"))})
-    out = o.output() if hasattr(o, "output") else None
-    text = out.text() if out is not None else repr(o)
-    return Result(o.name, _doc(title, f"{_KIND_KO.get(o.kind, o.kind)} 객체.", [("결과", "```text\n" + text + "\n```")]),
-                  data={"name": o.name, "kind": o.kind, "text": text})
+    from . import jointacts                      # 시스템 · VAR · VECM
+    return jointacts.show(wf, o, title, T)
 
 
 def _show_group(wf, o, title, T) -> Result:
@@ -641,19 +649,44 @@ def _show_equation(wf, o, title, T) -> Result:
     stale = any(x["object"] == o.name for x in eqfile.stale(wf))
     cov = getattr(eq, "cov_type", "nonrobust") or "nonrobust"
     covtxt = "" if cov == "nonrobust" else f" · 표준오차 {cov.upper()}" + (f"(시차 {eq.cov_lags})" if cov == "hac" and eq.cov_lags else "")
-    lead = (f"{(st.get('method') or eq.method).upper()} 추정 · 목표변수 {eq.dependent_var} · 표본 {smpl}{covtxt}. 식 `{o.spec}`"
+    from .jointacts import equation_parts
+    src, more, extra, odata = equation_parts(wf, o, T)
+    if src:                                        # 통계와 표준오차는 함께 추정한 객체의 것이다 — 여기서 다시 세면 표본이 달라 다른 수가 된다
+        lead = f"{src} 에서 나온 식입니다 — 계수는 {src} 의 추정값 그대로이고, 그것을 다시 추정하면 함께 바뀝니다. 목표변수 {eq.dependent_var}. 식 `{o.spec}`" + (
+            " — **낡음**: 추정 뒤 자료가 바뀌었습니다(다시 계산하면 맞습니다)." if stale else ".")
+        return Result(o.name, _doc(title, lead, [("계수", T.table("계수", coef[["계수", "추정값"]]))]),
+                      data={"name": o.name, "kind": "equation", "spec": o.spec, "method": eq.method, "target": eq.dependent_var,
+                            "coefficients": {k: _num(rr["coefficients"][k]) for k in names}, "stale": stale, **odata},
+                      facts=_facts(("목표변수", eq.dependent_var, "code"), *more, ("식", o.spec, "code"),
+                                   ("상태", "낡음 — 추정 뒤 자료가 바뀌었습니다(다시 계산하면 맞습니다)" if stale else None)))
+    how = "계수를 정해 둔 식" if eq.method == "fixed" else f"{(st.get('method') or eq.method).upper()} 추정"
+    if eq.method == "fixed":
+        coef = coef[["계수", "추정값"]]             # 표준오차는 함께 추정한 객체에 있다
+    lead = (f"{how} · 목표변수 {eq.dependent_var} · 표본 {smpl}{covtxt}. 식 `{o.spec}`"
             + (" — **낡음**: 추정 뒤 식이나 자료가 바뀌었습니다(다시 추정하면 맞습니다)." if stale else "."))
-    secs = [("계수", T.table("계수 추정값", coef)), ("통계", T.table("적합 통계", stat))]
+    secs = [*extra, ("계수", T.table("계수 추정값", coef)), ("통계", T.table("적합 통계", stat))]
     data = {"name": o.name, "kind": "equation", "spec": o.spec, "method": eq.method, "target": eq.dependent_var,
             "smpl": [eq.smpl_start, eq.smpl_end], "sample": sample, "cov": cov,
             "coefficients": {k: _num(rr["coefficients"][k]) for k in names},
             "std_errors": {k: _num((rr.get("std_errors") or {}).get(k)) for k in names},
             "p_values": {k: _num((rr.get("p_values") or {}).get(k)) for k in names},
-            "statistics": {k: _num(st.get(k)) for k, _ in keys if k in st}, "stale": stale}
-    facts = _facts(("목표변수", eq.dependent_var, "code"), ("방법", (st.get("method") or eq.method).upper()), ("표본", smpl),
+            "statistics": {k: _num(st.get(k)) for k, _ in keys if k in st}, "stale": stale, **odata}
+    facts = _facts(("목표변수", eq.dependent_var, "code"), ("방법", "정해 둔 계수" if eq.method == "fixed" else (st.get("method") or eq.method).upper()),
+                   *more, ("표본", smpl),
                    ("표준오차", covtxt.replace(" · 표준오차 ", "")), ("식", o.spec, "code"),
                    ("상태", "낡음 — 추정 뒤 식이나 자료가 바뀌었습니다(다시 추정하면 맞습니다)" if stale else None))
     return Result(o.name, _doc(title, lead, secs), data=data, facts=facts)
+
+
+def _how(wf, e) -> str:
+    """식의 추정법 한 낱말 — 함께 추정한 객체에서 나온 식은 그 객체를 말한다."""
+    from . import joint
+    if e is None or e.eq is None:
+        return "(추정 전)"
+    src = joint.source_of(wf, e)
+    if src is not None:
+        return f"{_KIND.get(src.kind, src.kind)} {src.name}"
+    return "정해 둔 계수" if e.eq.method == "fixed" else e.eq.method.upper()
 
 
 def _show_model(wf, o, title, T) -> Result:
@@ -661,7 +694,7 @@ def _show_model(wf, o, title, T) -> Result:
     for n in o._eq_names:
         e = wf._objects.get(n.lower())
         eqs.append({"이름": n, "목표변수": e.eq.dependent_var if e is not None and e.eq is not None else "",
-                    "추정법": (e.eq.method.upper() if e is not None and e.eq is not None else "(추정 전)"),
+                    "추정법": _how(wf, e),
                     "식": f"`{e.spec}`" if e is not None else "(없음)"})
     for s in o._identities:
         eqs.append({"이름": "(항등식)", "목표변수": s.split("=", 1)[0].strip(), "추정법": "", "식": f"`{s}`"})
@@ -875,32 +908,85 @@ def _smpl(wf, ctx, start, end=None):
                   summary=f"표본 {s}", changed=True)
 
 
-@action(FileAction("meta", "설명·단위", "자료", True,
-                   args=[Arg("name", "시리즈", kind="series", metavar="시리즈")],
-                   options=[Opt("unit", help="단위", metavar="글"), Opt("desc", help="설명", metavar="글"),
-                            Opt("source", help="출처", metavar="글")],
-                   help="시리즈의 설명·단위·출처", example='equion toy.equion meta CN --unit 조원 --desc 민간소비'))
-def _meta(wf, ctx, name, unit=None, desc=None, source=None):
-    col = _need_series(wf, [name])[0]
-    fields = {k: v for k, v in (("unit", unit), ("desc", desc), ("source", source)) if v is not None}
-    if not fields:
-        raise ActionError("바꿀 것(--unit·--desc·--source)을 주세요")
-    m = wf.meta(col, **{k: (v if v != "" else None) for k, v in fields.items()})
-    ko = {"unit": "단위", "desc": "설명", "source": "출처", "notes": "메모", "agg": "집계"}
-    return Result("meta", _doc(f"{col} — {os.path.basename(ctx.path)}", " · ".join(f"{ko.get(k, k)} {v}" for k, v in m.items()) or "(없음)"),
-                  data={"name": col, "meta": m}, summary=f"{col} " + " · ".join(f"{k}={v}" for k, v in fields.items()), changed=True)
+@action(FileAction("meta", "속성", "자료", True,
+                   args=[Arg("name", "시리즈(여럿이면 단위 · 출처 · 집계 방식을 함께 정한다)", nargs="+", kind="series", metavar="시리즈")],
+                   options=[Opt("rename", help="새 이름 — 식 · 모형 · 그래프에 쓰인 것까지 함께 바꾼다(시리즈 하나일 때)", metavar="이름"),
+                            Opt("desc", help="설명", metavar="글"), Opt("unit", help="단위", metavar="글"), Opt("source", help="출처", metavar="글"),
+                            Opt("agg", help="집계 방식 — 낮은 주기로 바꿀 때 mean 평균 · sum 합계 · first · last · max · min", metavar="방식"),
+                            Opt("notes", help="메모", metavar="글")],
+                   help="시리즈의 이름 · 설명 · 단위 · 출처 · 집계 방식 · 메모를 정한다. 빈 글(--unit=)은 지운다. 선택지가 없으면 지금 속성을 보인다",
+                   example='equion toy.equion meta CN --unit 조원 --desc 민간소비'))
+def _meta(wf, ctx, name, rename=None, desc=None, unit=None, source=None, agg=None, notes=None):
+    from .props import AGG, FIELDS, properties
+    cols = list(dict.fromkeys(_need_series(wf, _expand_groups(wf, [name] if isinstance(name, str) else name))))
+    given = {k: str(v).strip() for k, v in (("desc", desc), ("unit", unit), ("source", source), ("agg", agg), ("notes", notes)) if v is not None}
+    if given.get("agg"):
+        a = next((k for k, v in AGG.items() if given["agg"].lower() in (k, v)), None)
+        if a is None:
+            raise ActionError(f"집계 방식은 {' · '.join(f'{k} {v}' for k, v in AGG.items())} 가운데 하나입니다(받은 것: {given['agg']})")
+        given["agg"] = a
+    new = (rename or "").strip()
+    if new and len(cols) > 1:
+        raise ActionError("이름은 시리즈 하나를 골라 바꿉니다")
+    did = []
+    for k, v in given.items():
+        if any((wf._meta.get(c) or {}).get(k, "") != v for c in cols):
+            did.append((k, v))
+            for c in cols:
+                wf.meta(c, **{k: v or None})
+    ren = None
+    if new and new != cols[0]:
+        try:
+            ren = wf.rename(cols[0], new)
+        except ValueError as e:
+            raise ActionError(str(e)) from None
+    ctx.command = command_text("meta", {"name": cols}, {**dict(did), **({"rename": ren["new"]} if ren else {})})
+    cols = [ren["new"]] if ren else cols
+    T, all_ = _Tables(), [properties(wf, c) for c in cols]
+    bits = ([f"이름 {ren['old']} → {ren['new']}"] if ren else []) + [f"{FIELDS[k]} {AGG.get(v, v) if k == 'agg' else v}" if v else f"{FIELDS[k]} 지움" for k, v in did]
+    lead = ("바꾸었습니다: " + " · ".join(bits) + ".") if bits else "바뀐 것이 없습니다." if given or new else f"{', '.join(cols)} 의 속성."
+    if ren and ren["changed"]:
+        lead += f" 그 이름을 쓰던 {', '.join(x['name'] for x in ren['changed'])} 도 함께 바꾸었습니다."
+    body = T.table("속성", props_table(wf, all_))
+    data = {"name": cols[0] if len(cols) == 1 else cols, "meta": wf.meta(cols[0]) if len(cols) == 1 else {c: wf.meta(c) for c in cols},
+            "properties": all_, **({"renamed": ren["renamed"], "changed_objects": ren["changed"]} if ren else {})}
+    return Result("속성", _doc(f"{', '.join(cols)} — {os.path.basename(ctx.path)}", lead, [("속성", body)]), data=data,
+                  summary=f"{', '.join([ren['old']] if ren else cols)} — " + " · ".join(bits), changed=bool(bits))
+
+
+def props_table(wf, rows: List[dict]) -> pd.DataFrame:
+    """속성 표 — 하나면 항목마다 한 줄, 여럿이면 시리즈마다 한 줄."""
+    from .props import AGG, FIELDS
+    if len(rows) > 1:
+        df = pd.DataFrame([{"시리즈": r["name"], **{lab: (AGG.get(r[k], r[k]) if k == "agg" else r[k]) or "" for k, lab in FIELDS.items()},
+                            "값이 있는 기간": "~".join(r["range"]) if r["range"] else "(값 없음)"} for r in rows])
+        return df.drop(columns=[c for c in ("메모", "집계 방식", "설명") if not df[c].astype(bool).any()])
+    r = rows[0]
+    out = [("이름", r["name"])] + [(lab, AGG.get(r[k], r[k]) if k == "agg" else r[k]) for k, lab in FIELDS.items()]
+    out += [("주기", FREQ_KO.get(r["freq"], r["freq"])), ("값이 있는 기간", f"{r['range'][0]}~{r['range'][1]} ({r['n']}기)" if r["range"] else "(값 없음)"),
+            ("만든 식", f"`{r['formula']}`" if r["formula"] else None), ("풀이 결과", r["result"])]
+    out += [(f"쓰는 {_KIND[k]}", ", ".join(v)) for k, v in r["used_by"].items()]
+    return pd.DataFrame([{"항목": a, "값": b if b not in (None, "") else "–"} for a, b in out if b not in (None, "") or a in FIELDS.values()])
 
 
 @action(FileAction("delete", "지우기", "자료", True,
                    args=[Arg("names", "시리즈·객체 이름(여럿)", nargs="+", kind="name", metavar="이름")],
                    help="시리즈나 객체를 지운다", example="equion toy.equion delete TMP eq_old"))
 def _delete(wf, ctx, names):
+    from . import joint
+    made = {e.name: o.name for o in wf._objects.values() if o.kind in joint.JOINT and o.name.lower() in {str(n).lower() for n in names}
+            for e in joint.derived(wf, o.name)}             # 함께 추정한 것을 지우면 — 모형이 쓰지 않는 식은 함께, 쓰는 식은 계수를 정해 둔 식으로
     try:
         wf.delete(*names)
     except KeyError as e:
         raise ActionError(e.args[0] if e.args else str(e)) from None
-    return Result("지우기", _doc(f"지우기 — {os.path.basename(ctx.path)}", f"지웠습니다: {', '.join(names)}."),
-                  data={"deleted": list(names)}, summary="지움 " + ", ".join(names), changed=True)
+    kept = [n for n in made if n.lower() in wf._objects]
+    gone = [n for n in made if n not in kept and n.lower() not in {str(x).lower() for x in names}]
+    lead = f"지웠습니다: {', '.join([*names, *gone])}."
+    if kept:
+        lead += f" 모형이 쓰는 식 {', '.join(kept)} 은(는) 지금 계수를 정해 둔 식으로 남겼습니다 — 자료가 바뀌어도 다시 추정되지 않습니다."
+    return Result("지우기", _doc(f"지우기 — {os.path.basename(ctx.path)}", lead),
+                  data={"deleted": [*names, *gone], "kept": kept}, summary="지움 " + ", ".join([*names, *gone]), changed=True)
 
 
 # ---------------------------------------------------------------------------
@@ -950,25 +1036,30 @@ def _est(wf, ctx, name, spec, method=None, cov=None, lags=None, weights=None):
 # ---------------------------------------------------------------------------
 @action(FileAction("model", "모형 만들기", "모형", True,
                    args=[Arg("name", "모형 이름", kind="object", metavar="이름")],
-                   options=[Opt("add", "list", help="더할 식(객체 이름 — 여러 번)", metavar="식"),
+                   options=[Opt("add", "list", help="더할 것 — 식 · VAR · VECM · 시스템(객체 이름, 여러 번). VAR 와 VECM 은 변수마다 식 하나로 들어간다", metavar="식"),
                             Opt("identity", "list", help="더할 항등식(여러 번, 예: 'Y = CN + I + G')", metavar="식"),
-                            Opt("drop", "list", help="뺄 식·항등식 목표(여러 번)", metavar="이름")],
-                   help="모형을 만들거나 고친다 — 추정한 식을 더하고 항등식을 붙인다",
+                            Opt("drop", "list", help="뺄 식 · 항등식 목표 · VAR(그 식 모두) — 여러 번", metavar="이름")],
+                   help="모형을 만들거나 고친다 — 추정한 식과 VAR · VECM 을 더하고 항등식을 붙인다",
                    example='equion toy.equion model m --add eq_cn --add eq_i --identity "Y = CN + I + G"'))
 def _model(wf, ctx, name, add=(), identity=(), drop=()):
-    from .objects import EquationObject, ModelObject
+    from .objects import ModelObject
     if wf._col(name) is not None:
         raise ActionError(_name_clash(wf, name, "모형", f"{name.lower()}_model"))
     o = wf._objects.get(name.lower())
     if o is not None and not isinstance(o, ModelObject):
-        raise ActionError(f"'{name}'은(는) {_KIND_KO.get(o.kind, o.kind)} 객체입니다")
+        raise ActionError(f"'{name}'은(는) {_KIND.get(o.kind, o.kind)} 객체입니다")
     for e in add:
         x = wf._objects.get(e.lower())
-        if not isinstance(x, EquationObject):
-            raise ActionError(f"'{e}'은(는) 이 파일의 식이 아닙니다 — 먼저 est로 추정하세요")
+        if x is None or x.kind not in ("equation", "system", "var", "vecm"):
+            raise ActionError(f"'{e}'은(는) 이 파일의 식이 아닙니다 — 먼저 est(VAR 는 var, VECM 은 vecm)로 추정하세요")
+        if x.kind != "equation" and x.fit is None:
+            raise ActionError(f"'{e}'은(는) 아직 추정하지 않았습니다")
     m = wf.model(name)
     if drop:
-        m.drop(*drop)
+        try:
+            m.drop(*drop)
+        except KeyError as e:
+            raise ActionError(e.args[0]) from None
     if add:
         m.merge(*add)
     if identity:
@@ -1261,7 +1352,7 @@ def _memo(wf, ctx, name, text, append=False):
     from .objects import TextObject
     o = wf._objects.get(name.lower())
     if o is not None and not isinstance(o, TextObject):
-        raise ActionError(f"'{name}'은(는) {_KIND_KO.get(o.kind, o.kind)} 객체입니다")
+        raise ActionError(f"'{name}'은(는) {_KIND.get(o.kind, o.kind)} 객체입니다")
     body = text.replace("\\n", "\n")
     if append and o is not None and o.md:
         body = o.md.rstrip() + "\n\n" + body
@@ -1383,7 +1474,7 @@ def _graph(wf, ctx, name, series=None, **opts):
     from .objects import GraphObject
     old = wf._objects.get(str(name).lower())
     if old is not None and not isinstance(old, GraphObject):
-        raise ActionError(f"'{name}'은(는) {_KIND_KO.get(old.kind, old.kind)} 객체입니다 — 그래프 이름을 다르게(예: g_{str(name).lower()})")
+        raise ActionError(f"'{name}'은(는) {_KIND.get(old.kind, old.kind)} 객체입니다 — 그래프 이름을 다르게(예: g_{str(name).lower()})")
     if wf._col(name) is not None:
         raise ActionError(_name_clash(wf, name, "그래프", f"g_{str(name).lower()}"))
     given = [k for k, v in opts.items() if v not in (None, "", [])]
@@ -1406,7 +1497,7 @@ def _graph(wf, ctx, name, series=None, **opts):
 
 
 @action(FileAction("refresh", "다시 계산", "파일", True,
-                   args=[Arg("names", "식 · 모형 · 모형:시나리오 — 비우면 낡은 것 모두", nargs="*", kind="name", metavar="이름")],
+                   args=[Arg("names", "식 · VAR · VECM · 시스템 · 모형 · 모형:시나리오 — 비우면 낡은 것 모두", nargs="*", kind="name", metavar="이름")],
                    options=[Opt("series", "bool", False, help="식(genr)으로 만든 시리즈 가운데 지금 재료와 맞지 않는 것도 만든 식으로 다시")],
                    help="낡은 식을 다시 추정하고 그것을 쓰는 풀이까지 다시 푼다 — 추정법·표본·공분산·풀이 구간은 처음 계산할 때의 것 그대로",
                    example="equion toy.equion refresh"))
@@ -1419,7 +1510,10 @@ def _refresh(wf, ctx, names=(), series=False):
         raise ActionError(str(e)) from None
     T, fname = _Tables(), os.path.basename(ctx.path)
     eqs, sols = ([x for x in r.done if x["kind"] == k] for k in ("equation", "solution"))
-    n = [f"{lab} {len(xs)}개를 다시 {did}" for lab, xs, did in (("시리즈", r.made, "만들고"), ("식", eqs, "추정하고"), ("시나리오", sols, "풀고")) if xs]
+    joints = [x for x in r.done if x["kind"] in ("system", "var", "vecm")]
+    n = [f"{lab} {len(xs)}개를 다시 {did}" for lab, xs, did in (
+        ("시리즈", r.made, "만들고"), *((_KIND[k], [x for x in joints if x["kind"] == k], "추정하고") for k in ("system", "var", "vecm")),
+        ("식", eqs, "추정하고"), ("시나리오", sols, "풀고")) if xs]
     if n:
         head, did = n[-1].rsplit(" ", 1)
         n[-1] = f"{head} {({'만들고': '만들었습니다', '추정하고': '추정했습니다', '풀고': '풀었습니다'})[did]}"
@@ -1434,6 +1528,14 @@ def _refresh(wf, ctx, names=(), series=False):
     if r.made:
         secs.append(("다시 만든 시리즈", T.table("다시 만든 시리즈", pd.DataFrame(
             [{"시리즈": x["name"], "만든 식": x["expr"], "달라진 기간": _during(x), "기간 수": x["n"]} for x in r.made]))))
+    if joints:
+        rows = []
+        for x in joints:
+            g = x["largest"] or {}
+            rows.append({"이름": x["object"], "방법": x["method"], "앞 관측 수": x["n_obs"][0], "관측 수": x["n_obs"][1],
+                         "가장 달라진 계수": g.get("name") or "(그대로)", "앞 값": g.get("before"), "새 값": g.get("after"),
+                         "계수를 새로 넣은 식": ", ".join(x["equations"]) or "–"})
+        secs.append(("다시 추정한 VAR · VECM · 시스템", T.table("함께 추정한 것 — 앞과 뒤", pd.DataFrame(rows))))
     if eqs:
         rows = []
         for x in eqs:
@@ -1584,7 +1686,7 @@ def _an_chart(T, chart) -> str:
                    args=[Arg("analysis", "분석 이름(equion 파일 an --help)", kind="analysis", metavar="분석"),
                          Arg("target", "대상 — 시리즈·식(여럿, 예: CN Y · 'dlog(CN)') 또는 모형", nargs="+", kind="target", metavar="대상")],
                    options=[Opt("smpl", help="표본(상대 기간 가능 — 1990Q1:last, last-39:last)", metavar="S:E"),
-                            Opt("keep", help="결과를 이 이름의 메모로 이 파일에 남긴다", metavar="메모"),
+                            Opt("keep", help="결과를 이 이름으로 이 파일에 남긴다 — 메모로(var · vecm · ecm 은 그 객체와 식으로)", metavar="이름"),
                             Opt("options", "dict", help="분석의 선택지(명령줄은 --이름 값)")],
                    help="등록부의 분석 — 요약·단위근·공적분·기초 통계·히스토그램·자기상관·상관·그랜저·VAR·안정성·승수 …",
                    example="equion toy.equion an unitroot CN Y --trend ct", changes_if="keep"))
@@ -1621,10 +1723,15 @@ def _an(wf, ctx, analysis, target, smpl=None, keep=None, options=None):
             raise
         except (ValueError, KeyError, RuntimeError, np.linalg.LinAlgError) as ex:
             raise ActionError(f"{a.label}({tgt}): {ex.args[0] if isinstance(ex, KeyError) and ex.args else ex}") from None
-    finally:
-        wf._smpl = old
         for k in set(wf._objects) - had:           # 계산에 쓴 임시 객체(an_var 와 그 식들) — --keep 때 파일에 남지 않게
             del wf._objects[k]
+        from . import jointacts
+        kept = jointacts.keep(wf, ctx, analysis, keep, tgt, opts) if keep and analysis in jointacts.KEEPS else None
+    finally:
+        wf._smpl = old
+        if keep is None or analysis not in ("var", "vecm", "ecm"):
+            for k in set(wf._objects) - had:
+                del wf._objects[k]
     T = _Tables()
     fname = os.path.basename(ctx.path)
     lead = " · ".join(x for x in (f"대상 {out.target}", f"표본 {out.sample[0]}~{out.sample[1]}" if out.sample else None) if x) + "."
@@ -1647,11 +1754,16 @@ def _an(wf, ctx, analysis, target, smpl=None, keep=None, options=None):
             "tables": [{"title": t, "frame": json.loads(df.to_json(orient="split", force_ascii=False))} for t, df in out.tables]}
     res = Result(a.label, body, data=data, summary="",
                  facts=_facts(("대상", out.target, "code"), ("표본", f"{out.sample[0]}~{out.sample[1]}" if out.sample else None)))
-    if keep:
+    if keep and kept is not None:
+        k = wf._objects[keep.lower()].kind
+        res.md = res.md.rstrip() + f"\n\n## 남긴 것\n\n이 결과를 {_KIND[k]} {keep} (으)로 파일에 두었습니다. 모형에 넣거나 자료가 바뀌면 다시 계산할 수 있습니다.\n"
+        res.summary, res.changed = kept.summary, True
+        res.data["keep"], res.data["kept_as"] = keep, k
+    elif keep:
         from .objects import TextObject
         o = wf._objects.get(keep.lower())
-        if o is not None and not isinstance(o, TextObject):
-            raise ActionError(f"'{keep}'은(는) {_KIND_KO.get(o.kind, o.kind)} 객체입니다 — 메모 이름을 다르게")
+        if o is not None and not isinstance(o, TextObject):       # 메모는 메모만 바꾼다
+            raise ActionError(f"'{keep}'은(는) {_KIND.get(o.kind, o.kind)} 객체입니다 — 메모 이름을 다르게")
         if wf._col(keep) is not None:
             raise ActionError(_name_clash(wf, keep, "메모", f"note_{keep.lower()}"))
         _CHARTS[0], was = True, _CHARTS[0]
@@ -1784,7 +1896,7 @@ def _seas(wf, ctx, series, method="stl", model="additive", name=None):
     for suf in ("_SA", "_SF"):
         o = wf._objects.get((base + suf).lower())
         if o is not None:
-            raise ActionError(f"'{base}{suf}'은(는) 이미 {_KIND_KO.get(o.kind, o.kind)} 객체 이름입니다 — --name 으로 다른 앞부분을")
+            raise ActionError(f"'{base}{suf}'은(는) 이미 {_KIND.get(o.kind, o.kind)} 객체 이름입니다 — --name 으로 다른 앞부분을")
     try:
         r = wf.seas(col, method=method, model=model, name=base)
     except ValueError as e:
@@ -1841,7 +1953,7 @@ def _disagg(wf, ctx, file, series, name=None, method="denton", indicator=None, c
     new = (name or (col if wf._col(col) is None else f"{col}_{wf.freq}")).strip()   # 이름을 주지 않으면 있던 시리즈를 덮지 않는다
     o = wf._objects.get(new.lower())
     if o is not None:
-        raise ActionError(f"'{new}'은(는) 이 파일의 {_KIND_KO.get(o.kind, o.kind)} 객체 이름입니다 — --name 으로 다른 이름을")
+        raise ActionError(f"'{new}'은(는) 이 파일의 {_KIND.get(o.kind, o.kind)} 객체 이름입니다 — --name 으로 다른 이름을")
     if method == "chow-lin" and not indicator:
         raise ActionError("chow-lin 은 지표(--indicator — 이 파일의 높은 주기 시리즈)가 있어야 합니다")
     ind = _need_series(wf, [indicator])[0] if indicator else None
@@ -2052,7 +2164,7 @@ def _system(wf, ctx, name, add=(), method="sur", inst=None, shared=False):
         raise ActionError(_name_clash(wf, name, "시스템", f"sys_{name.lower()}"))
     old = wf._objects.get(name.lower())
     if old is not None and old.kind != "system":
-        raise ActionError(f"'{name}'은(는) {_KIND_KO.get(old.kind, old.kind)} 객체입니다 — 시스템 이름을 다르게")
+        raise ActionError(f"'{name}'은(는) {_KIND.get(old.kind, old.kind)} 객체입니다 — 시스템 이름을 다르게")
     exprs, insts = [], []
     for n in names:
         o = wf._objects.get(str(n).lower())
@@ -2153,7 +2265,7 @@ def _rename(wf, ctx, old, new):
         r = wf.rename(old, new)
     except ValueError as e:
         raise ActionError(str(e)) from None
-    ko = {**_KIND_KO, "series": "시리즈"}
+    ko = _KIND
     T = _Tables()
     more = r["renamed"][1:]
     lead = f"{ko.get(r['kind'], r['kind'])} {r['old']}을(를) {r['new']}(으)로 바꾸었습니다. 값과 추정 결과는 그대로입니다."
@@ -2197,7 +2309,7 @@ def _compare(wf, ctx, other):
     na, nb = os.path.basename(ctx.path), os.path.basename(other)
     if na.lower() == nb.lower():                           # 이름이 같으면 폴더까지
         na, nb = "이 파일", str(other).replace(os.sep, "/")
-    ko = {**_KIND_KO, "series": "시리즈", "result": "풀이 결과"}
+    ko = _KIND
     T, secs = _Tables(), []
     s, z, o = r["series"], r["results"], r["objects"]
     if r["equal"]:
@@ -2253,3 +2365,6 @@ def _cut(T, title: str, df: pd.DataFrame, limit: int = 40) -> str:
 
 def _fact(v) -> str:
     return "(없음)" if v is None else f"{v:.4f}" if isinstance(v, float) else str(v)
+
+
+from . import jointacts  # noqa: E402,F401 — VAR · VECM · 오차수정모형의 동작을 등록한다

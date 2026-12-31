@@ -84,7 +84,8 @@ def digests(wf, stale: Optional[List[dict]] = None) -> Dict[str, str]:
                 return set()
         if kind == "equation":
             sv = o.get("saved") or {}
-            return eqfile._tokens(o.get("spec"), sv.get("equation_str"), list(sv.get("instruments") or []), sv.get("weights"))
+            return eqfile._tokens(o.get("spec"), sv.get("equation_str"), list(sv.get("instruments") or []), sv.get("weights"),
+                                  (o.get("origin") or {}).get("object"))     # 나온 곳이 낡으면 그 식의 보기도 달라진다
         got = eqfile._tokens(text[o["name"].lower()])
         if kind == "model":                                      # 풀이가 쓴 결과 시리즈도 이 모형의 것이다
             own = f"모델 {o['name']}·"

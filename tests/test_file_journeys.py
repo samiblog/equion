@@ -598,6 +598,51 @@ def fj16(tmp):
     check("FJ16.6 Claude 가 한 일을 보면 무엇이 언제 바뀌었는지 안다", c == 0 and "edit" in o and "Lectern" in o and "2024Q4" in o, o[:400])
 
 
+def fj17(tmp):
+    print("\n[FJ17] 바깥 변수의 앞날을 VAR 로, 소비는 오차수정모형으로 — 모형에 넣어 전망하고, 자료가 고쳐지면 한 번에 다시")
+    import shlex
+    path = os.path.join(tmp, "나라.equion")
+    steps = [["smpl", "1985Q1", "2024Q4"], ["var", "ext", "dlog(G)", "dlog(X)", "--lags", "2"], ["ecm", "ecm_cp", "log(CP)", "log(Y)", "--lags", "1"],
+             ["est", "eq_m", "dlog(M) c dlog(Y) dlog(X)"], ["est", "eq_i", "dlog(I) c dlog(Y(-1)) d(RL(-1))"],
+             ["model", "nara", "--add", "ext", "--add", "ecm_cp", "--add", "eq_m", "--add", "eq_i", "--identity", "Y = CP + I + G + X - M + SD"],
+             ["meta", "G", "X", "--source", "가상 나라 국민계정"], ["meta", "G", "--rename", "GOV", "--agg", "sum"]]
+    run(["new", path, "--example", "macro_q"])
+    bad = [(s, r[2]) for s, r in ((s, run([path, *s])) for s in steps) if r[0]]
+    d = {o["name"]: o for o in doc(path)["objects"]}
+    check("FJ17.1 VAR · 오차수정모형 · 보통 식이 한 모형에 — 이름을 바꿔도 이어진다", not bad and d["nara"]["equations"] == ["ext_eq1", "ext_eq2", "ecm_cp", "eq_m", "eq_i"]
+          and d["ext"]["series"] == ["dlog(GOV)", "dlog(X)"] and d["ext_eq1"]["origin"] == {"object": "ext", "series": "dlog(GOV)"}, f"{bad}")
+    c, r = js([path, "solve", "nara", "--start", "2010Q1", "--end", "2024Q4"])
+    c2, r2 = js([path, "forecast", "nara", "2025Q1", "2026Q4", "--exog-fill", "last"])
+    vf = js([path, "varview", "ext", "--what", "forecast", "--periods", "8"])[1]["forecast"]["dlog(GOV)"]
+    g = js([path, "series", "dlog(GOV_0)", "--start", "2025Q1", "--end", "2026Q4"])[1]
+    got = g["series"]["dlog(GOV_0)"]                       # 첫 기는 앞 기의 풀이 값이 없어 비어 있다
+    check("FJ17.2 과거 재현과 전망이 풀린다 — 모형 속의 정부지출은 VAR 의 전망 그대로 간다", c == c2 == 0 and r["counts"]["ok"] == 60 and r2["counts"]["ok"] == 8
+          and len(got) == 8 and max(abs(a - b) for a, b in zip(got[1:], vf[1:])) < 1e-6, f"{r.get('counts')} {r2.get('counts')} {str(g)[:300]} {vf}")
+    run([path, "edit", "GOV=230@2020Q2", "Y=1100@2020Q2"])
+    st = {x["object"] for x in js([path, "check"])[1]["stale"]}
+    before = {o["name"]: o for o in doc(path)["objects"]}
+    c, r = js([path, "refresh"])
+    after = {o["name"]: o for o in doc(path)["objects"]}
+    order = [x["object"] for x in r["done"]]
+    check("FJ17.3 지난 자료가 고쳐졌다 — 무엇이 낡았는지 모두 알리고, 다시 계산은 VAR → 식 → 단기식 → 풀이 차례로", {"ext", "ext_eq1", "ecm_cp_lr", "ecm_cp", "eq_m", "eq_i", "nara"} <= st
+          and c == 0 and not r["failed"] and order[0] == "ext" and order.index("ecm_cp_lr") < order.index("ecm_cp") < order.index("nara")
+          and before["ext_eq1"]["saved"] != after["ext_eq1"]["saved"] and before["ecm_cp"]["spec"] != after["ecm_cp"]["spec"]
+          and not js([path, "check"])[1]["stale"], f"{st} {order} {r['failed']}")
+    lines = [x for x in run([path, "log", "--script"])[1].splitlines() if x.startswith("equion ")]
+    again = os.path.join(tmp, "다시.equion")
+    codes = []
+    for x in lines:
+        a = [again if w.endswith("나라.equion") else w for w in shlex.split(x)[1:]]
+        codes.append(run(a)[0])
+    c, r = js([path, "compare", again])
+    check("FJ17.4 한 일의 명령을 차례로 다시 치면 같은 파일이 된다(VAR · 오차수정 · 속성 · 다시 계산까지)", len(lines) >= 12 and not any(codes) and c == 0
+          and r.get("same", r.get("equal")) is True, f"{codes} {str(r)[:600]}")
+    rev = doc(path)["revision"]
+    c, r = js([path, "meta", "GOV"])
+    check("FJ17.5 지우기 전에 어디에 쓰는지 속성에서 본다 — 파일은 그대로", c == 0 and r["properties"][0]["used_by"] == {"equation": ["ext_eq1", "ext_eq2"], "var": ["ext"], "model": ["nara"]}
+          and r["properties"][0]["source"] == "가상 나라 국민계정" and doc(path)["revision"] == rev, f"{r}"[:600])
+
+
 def test_suite():
     assert main() == 0
 
@@ -608,7 +653,7 @@ def main():
     tmp = tempfile.mkdtemp(prefix="equion_fj_")
     t0 = time.time()
     try:
-        for fn in (fj1, fj2, fj3, fj4, fj5, fj6, fj7, fj8, fj9, fj10, fj11, fj12, fj13, fj14, fj15, fj16):
+        for fn in (fj1, fj2, fj3, fj4, fj5, fj6, fj7, fj8, fj9, fj10, fj11, fj12, fj13, fj14, fj15, fj16, fj17):
             sub = os.path.join(tmp, fn.__name__)
             os.makedirs(sub)
             try:

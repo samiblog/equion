@@ -25,6 +25,7 @@ METHODS = ("ls", "tsls", "nls", "gmm", "liml", "wls")
 _ASSIGN = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)\s*(\S.*)$")
 _CELL_VALUE = re.compile(r"^(NA|[+-]?[\d.,]+)\s*@\s*\d{4}\S*$", re.I)
 JOIN_KINDS = ("equation", "expr", "text")
+KEEP_HELP = "결과를 이 이름으로 파일에 남긴다 — 메모로(var · vecm · ecm 은 그 객체와 식으로)"
 PLACEHOLDER = "빠른 실행 — 예: YD = Y - T · ls eq1 dlog(CP) c dlog(Y) · an granger Y CP · ? 도움말"
 
 
@@ -190,7 +191,7 @@ class _Pool:
 
     def series(self):
         for n, r in self.rows.items():
-            yield n, "series", _short(" · ".join(x for x in (r.get("desc"), r.get("unit")) if x) or "시리즈")
+            yield n, "series", _short(" · ".join(x for x in (r.get("desc"), r.get("unit")) if x) or "Series")
 
     def objects(self, *kinds):
         if self.wf is None:
@@ -207,7 +208,7 @@ class _Pool:
             if isinstance(o, ModelObject) and (model is None or o.name.lower() == str(model).lower()):
                 for sc in o._scenarios.values():
                     if sc.name.lower() != "baseline":
-                        yield (sc.name if model else f"{o.name}:{sc.name}"), "scenario", f"모형 {o.name} · 별칭 {sc.alias}"
+                        yield (sc.name if model else f"{o.name}:{sc.name}"), "scenario", f"Model {o.name} · 별칭 {sc.alias}"
 
     def periods(self, frag: str, all_word: bool = False):
         wf = self.wf
@@ -289,7 +290,7 @@ def _arg_cands(pool, action: str, arg, pos: List[str]):
     k = arg.kind
     if k in ("series",):
         yield from pool.series()
-        if action in ("series", "graph", "fcsteval"):
+        if action in ("series", "graph", "fcsteval", "var", "vecm", "ecm", "meta"):
             yield from pool.objects("group")
     elif k == "cells":                                             # 칸 — '이름=' 까지 받는다(값은 사람이)
         for n, kind, detail in pool.series():
@@ -305,8 +306,8 @@ def _arg_cands(pool, action: str, arg, pos: List[str]):
         yield from ((n, kind, detail) for n, kind, detail in pool.paths() if n.lower().endswith(".equion") and n != pool.own)
     elif k == "analysis":
         yield from pool.analyses()
-    elif action == "refresh":                                      # 낡음을 보는 것 — 식 · 모형 · 시나리오
-        yield from pool.objects("equation", "model")
+    elif action == "refresh":                                      # 낡음을 보는 것 — 식 · 함께 추정한 것 · 모형 · 시나리오
+        yield from pool.objects("equation", "system", "var", "vecm", "model")
         yield from pool.scenarios()
     elif action == "rename" and k == "name":                       # 풀이 결과의 이름은 변수를 따라가므로 뺀다
         yield from ((n, kind, detail) for n, kind, detail in pool.series() if pool.wf is None or n.lower() not in pool.wf._results)
@@ -319,7 +320,7 @@ def _arg_cands(pool, action: str, arg, pos: List[str]):
     elif k == "object":
         want = {"wald": ("equation",), "omitted": ("equation",), "redundant": ("equation",), "eqview": ("equation",),
                 "est": ("equation",), "model": ("model",), "system": ("system",), "memo": ("text",), "graph": ("graph",),
-                "group": ("group",)}.get(action)
+                "group": ("group",), "var": ("var",), "vecm": ("vecm",), "ecm": ("equation",), "varview": ("var", "vecm")}.get(action)
         if want:
             yield from pool.objects(*want)
     elif k == "str" and action == "scenario" and pos:
@@ -334,7 +335,7 @@ def _opt_cands(pool, action: str, flag: str, o, pos: List[str]):
         return
     name = flag[2:].replace("-", "_")
     if name in ("add", "drop"):
-        yield from pool.objects("equation")
+        yield from pool.objects(*(("equation",) if action == "system" else ("equation", "system", "var", "vecm")))
     elif name == "scenario":
         yield from pool.scenarios(pos[0] if pos else None)
     elif name in ("start", "end"):
@@ -371,7 +372,7 @@ def _usage(head: str, action, an=None, cur_arg: int = None, cur_opt: str = None)
         parts.append({"text": f"[{_flag(o.name)}{(' ' + val) if val else ''}]", "kind": "option", "current": cur_opt == _flag(o.name)})
     if an is not None:
         parts += [{"text": "[--smpl S:E]", "kind": "option", "current": cur_opt == "--smpl"},
-                  {"text": "[--keep 메모]", "kind": "option", "current": cur_opt == "--keep"}]
+                  {"text": "[--keep 이름]", "kind": "option", "current": cur_opt == "--keep"}]
     return parts
 
 
@@ -391,7 +392,7 @@ def _hint(head: str, action, an=None, cur_arg=None, cur_opt=None, opts=None) -> 
     if cur_opt is not None and opts is not None:
         o = opts.get(cur_opt)
         what = {"name": cur_opt, "help": getattr(o, "help", "") or ("표본 — 1990Q1:2019Q4 · last-39:last" if cur_opt == "--smpl" else
-                                                                 "결과를 이 이름의 메모로 남긴다" if cur_opt == "--keep" else "")}
+                                                                 KEEP_HELP if cur_opt == "--keep" else "")}
     elif cur_arg is not None and args:
         g = args[min(cur_arg, len(args) - 1)]
         what = {"name": g.metavar or g.name, "help": g.help}
@@ -505,7 +506,7 @@ def complete(wf, text: str, cursor: int = None, files=None, history=None, own: s
         pos, pending, seen, opts = _scan(action, words[2:], an)
         hint = _hint(head, action, an, cur_arg=0)
         if cur[0].startswith("--"):
-            cands = [(f, "option", getattr(o, "help", "") if o is not None else ("표본" if f == "--smpl" else "메모로 남기기"))
+            cands = [(f, "option", getattr(o, "help", "") if o is not None else ("표본" if f == "--smpl" else "파일에 남기기"))
                      for f, o in opts.items()]
             return with_history(finish(cands, cur[0], cur[1], "option", _hint(head, action, an, cur_opt=cur[0], opts=opts)))
         if pending is not None:
@@ -615,9 +616,9 @@ def topic_md(name: str) -> str:
     opts = ("\n표 1. 선택지\n\n| 선택지 | 값 | 기본 | 뜻 |\n|---|---|---|---|\n" + "\n".join(rows) + "\n") if rows else ""
     ex = (x.example or "").replace("equion an ", "an ", 1)
     return (f"# an {key} — {x.label}\n\n{x.help}. 갈래 {x.group} · 대상 {', '.join(reg.TARGET_KO.get(t, t) for t in x.targets)} · "
-            f"결과 {x.results}. 파일을 바꾸지 않습니다(--keep 메모 를 주면 결과를 메모로 남깁니다).\n\n"
+            f"결과 {x.results}. 파일을 바꾸지 않습니다(--keep 이름 을 주면 결과를 {'그 객체로' if key in ('var', 'vecm', 'ecm') else '메모로'} 남깁니다).\n\n"
             f"꼴: `an {key} 대상…{''.join(' [' + _flag(o.name) + (' ' + _optval(o) if _optval(o) else '') + ']' for o in x.options)}"
-            f"{' [--smpl S:E]' if x.smpl else ''} [--keep 메모]`\n"
+            f"{' [--smpl S:E]' if x.smpl else ''} [--keep 이름]`\n"
             + opts + (f"\n예: `{ex}`\n" if ex else ""))
 
 

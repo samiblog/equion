@@ -5,7 +5,9 @@
 '다시 추정'(est)과 다른 점은 설정이다. 여기서는 그 결과를 처음 계산할 때 쓴 것(추정법 · 표본 · 공분산 · 가중치 · 풀이 구간 · 전망의 채우는 규칙)을
 그대로 쓴다. 파일의 지금 표본은 보지 않는다. 바뀐 것은 자료뿐이므로 앞뒤의 차이가 곧 자료가 바뀐 몫이다.
 
-차례는 식 → 풀이다. 식을 다시 추정하면 그것을 쓰는 풀이가 새로 낡으므로, 풀이는 식이 끝난 뒤에 다시 살핀다. 식 하나를 다시 추정하지 못하면 그 식을 쓰는
+차례는 함께 추정한 것(시스템 · VAR · VECM) → 식 → 오차수정모형의 단기식 → 풀이다. 시스템 · VAR · VECM 에서 나온 식은 따로 추정하지 않는다 — 그 객체를
+다시 추정하고 새 계수를 식에 옮긴다(0.14 까지는 식의 계수를 그대로 두고 다시 추정했다고 알렸다 — D81). 단기식은 장기식의 새 계수로 균형 오차를 다시
+만든다. 식을 다시 추정하면 그것을 쓰는 풀이가 새로 낡으므로, 풀이는 식이 끝난 뒤에 다시 살핀다. 식 하나를 다시 추정하지 못하면 그 식을 쓰는
 모형은 풀지 않는다 — 옛 계수로 푼 결과를 새것처럼 보이지 않게.
 
 식으로 만든 시리즈(genr)는 값만 남아 낡음을 표시하지 않는다. 대신 한 일의 기록에서 만든 식을 찾아 지금 재료로 다시 셈해 보고, 값이 다르면 이름을
@@ -47,8 +49,9 @@ class RefreshResult:
             >>> wf.refresh().text()
             '식 1 다시 계산'
         """
-        n = {k: sum(x["kind"] == k for x in self.done) for k in ("equation", "solution")}
-        did = " · ".join(f"{lab} {k}" for lab, k in (("시리즈", len(self.made)), ("식", n["equation"]), ("풀이", n["solution"])) if k)
+        n = {k: sum(x["kind"] == k for x in self.done) for k in ("system", "var", "vecm", "equation", "solution")}
+        did = " · ".join(f"{lab} {k}" for lab, k in (("시리즈", len(self.made)), ("시스템", n["system"]), ("VAR", n["var"]), ("VECM", n["vecm"]),
+                                                     ("식", n["equation"]), ("풀이", n["solution"])) if k)
         bad = f"못 한 것 {len(self.failed)}({', '.join(_label(x) for x in self.failed[:4])}{' …' if len(self.failed) > 4 else ''})" if self.failed else ""
         return " · ".join(x for x in (f"{did} 다시 계산" if did else "", bad) if x)
 
@@ -112,9 +115,9 @@ def _writers(wf) -> List[dict]:
         elif head == "forecast" and "--exog-fill" in rest and len(rest) > 1:
             for x in out.values():                         # 전망 구간의 값은 규칙으로 채운 것일 수 있다
                 x["until"] = min((v for v in (x["until"], wf_pos(wf, rest[1])) if v is not None), default=None)
-        elif head == "rename" and len(rest) > 1:
+        elif (head == "rename" and len(rest) > 1) or (head == "meta" and rest and "--rename" in opts):
             from .rename import swap
-            a, b = rest[0], rest[1]
+            a, b = rest[0], rest[1] if head == "rename" else opts["--rename"]
             for k in list(out):
                 x = out.pop(k)
                 x["expr"] = swap(x["expr"], {a.lower(): b})
@@ -223,6 +226,44 @@ def _equation_entry(o, before: Tuple[dict, dict]) -> dict:
     return out
 
 
+def _flat(o) -> Dict[str, Tuple[float, float]]:
+    """함께 추정한 객체의 계수를 한 줄로 — {이름: (값, 표준오차)}. VECM 은 α · Γ 와 공적분 벡터(표준오차 없음)."""
+    if o.kind == "system":
+        return {str(k): (float(v), float(o.stderrs[k])) for k, v in o.coefs.items()}
+    if o.kind == "var":
+        se = o.stderrs
+        return {f"{s}: {r}": (float(o.coefs.loc[r, s]), float(se.loc[r, s])) for s in o.coefs.columns for r in o.coefs.index}
+    out = {}
+    for what, t in (("α", o.alpha), ("β", o.beta), ("Γ", o.gamma)):
+        out.update({f"{what} {r}: {c}": (float(t.loc[r, c]), np.nan) for r in t.index for c in t.columns})
+    return out
+
+
+def _joint_method(o) -> str:
+    return (o.method or "").upper() if o.kind == "system" else f"VAR({o.fit.p})" if o.kind == "var" else f"VECM(순위 {o.fit.rank})"
+
+
+def _nobs(o) -> int:
+    return int(o.fit.resid.shape[0]) if o.kind == "system" else int(o.fit.nobs)
+
+
+def _joint_entry(o, before: Dict[str, Tuple[float, float]], n0: int, moved: List[str]) -> dict:
+    """함께 추정한 객체 하나의 앞뒤 — 가장 크게 달라진 계수와 새 계수를 받은 식들."""
+    out = {"object": o.name, "kind": o.kind, "method": _joint_method(o), "smpl": o.smpl, "n_obs": [n0, _nobs(o)], "largest": None,
+           "equations": moved}
+    top = None
+    for k, (b, _) in _flat(o).items():
+        a, s = before.get(k, (np.nan, np.nan))
+        if not np.isfinite(a) or a == b:
+            continue
+        size = abs(b - a) / s if np.isfinite(s) and s > 0 else abs(b - a) / max(abs(a), 1e-300)
+        if top is None or size > top[0]:
+            top = (size, k, a, b, s)
+    if top is not None:
+        out["largest"] = {"name": top[1], "before": top[2], "after": top[3], "se": _num(top[4])}
+    return out
+
+
 def _solution_entry(m, r, before: Dict[str, np.ndarray], forecast: bool) -> dict:
     """풀이 하나의 앞뒤 — 기간의 상태 수 · 그 변수의 평균 크기에 견주어 가장 크게 달라진 값."""
     out = {"object": m.name, "kind": "solution", "scenario": r.scenario, "forecast": forecast, "start": r.start, "end": r.end,
@@ -254,7 +295,8 @@ def _solution_entry(m, r, before: Dict[str, np.ndarray], forecast: bool) -> dict
 # 다시 계산
 # ---------------------------------------------------------------------------
 def _pick(wf, names: Sequence[str]) -> Tuple[set, Dict[str, Optional[set]], set]:
-    """준 이름들 → (식, {모형: 시나리오들 또는 None(모두)}, 시리즈) — 모두 소문자. 모르는 이름이면 ValueError."""
+    """준 이름들 → (식 · 시스템 · VAR · VECM, {모형: 시나리오들 또는 None(모두)}, 시리즈) — 모두 소문자. 모르는 이름이면 ValueError."""
+    from . import joint
     from .objects import EquationObject, ModelObject
     eqs, models, series = set(), {}, set()
     for raw in names:
@@ -265,6 +307,12 @@ def _pick(wf, names: Sequence[str]) -> Tuple[set, Dict[str, Optional[set]], set]
             if o.eq is None:
                 raise ValueError(f"식 {o.name}은(는) 아직 추정 전입니다 — 먼저 추정하세요")
             eqs.add(base.lower())
+            if joint.longrun_of(wf, o) is not None:            # 오차수정모형의 단기식 — 낡은 장기 계수로 새것처럼 보이지 않게 장기식부터
+                eqs.add(joint.longrun_of(wf, o).name.lower())
+        elif o is not None and o.kind in joint.JOINT and not sc:
+            if o.fit is None:
+                raise ValueError(f"{o.name}은(는) 아직 추정 전입니다 — 먼저 추정하세요")
+            eqs |= {base.lower(), *(e.name.lower() for e in joint.derived(wf, o.name))}
         elif isinstance(o, ModelObject):
             if sc and sc.lower() not in o._scenarios:
                 raise ValueError(f"시나리오 '{sc}'이(가) 없습니다: {', '.join(o._scenarios)}")
@@ -282,12 +330,13 @@ def _pick(wf, names: Sequence[str]) -> Tuple[set, Dict[str, Optional[set]], set]
             series.add(name.lower())
         else:
             what = f"{o.kind} 객체라 낡음을 보지 않습니다" if o is not None else "이 파일에 없습니다"
-            raise ValueError(f"'{name}'은(는) {what} — 식 · 모형 · 모형:시나리오의 이름을 주세요")
+            raise ValueError(f"'{name}'은(는) {what} — 식 · 시스템 · VAR · VECM · 모형 · 모형:시나리오의 이름을 주세요")
     return eqs, models, series
 
 
 def refresh(wf, names: Sequence[str] = (), series: bool = False) -> RefreshResult:
     """낡은 결과를 다시 계산한다 — 워크파일의 메서드 `wf.refresh` 가 부른다."""
+    from . import joint
     names = [n for n in names if str(n).strip()]
     eqs, models, want = _pick(wf, names)
     res = RefreshResult()
@@ -301,8 +350,22 @@ def refresh(wf, names: Sequence[str] = (), series: bool = False) -> RefreshResul
     if series or want:
         res.made = _remake(wf, None if series and not names else want)
     st = eqfile.stale(wf)
-    todo = [x["object"] for x in st if x["kind"] == "equation" and (not names or x["object"].lower() in eqs)]
-    users = {m.name.lower() for m in wf._objects.values() if m.kind == "model" and any(n.lower() in {t.lower() for t in todo} for n in m._eq_names)}
+    hit = [x["object"] for x in st if x["kind"] != "solution" and (not names or x["object"].lower() in eqs)]
+    changing = {n.lower() for n in hit}
+    users = {m.name.lower() for m in wf._objects.values() if m.kind == "model" and any(n.lower() in changing for n in m._eq_names)}
+    groups: Dict[str, bool] = {}                           # 함께 추정한 객체 → 다시 추정할까(아니면 계수만 식에 옮긴다)
+    plain: List[str] = []
+    for n in hit:
+        o = wf._objects[n.lower()]
+        if o.kind in joint.JOINT:
+            groups[n.lower()] = True
+        elif joint.source_of(wf, o) is not None:
+            groups.setdefault(joint.source_of(wf, o).name.lower(), False)
+        else:
+            plain.append(n)
+    for n in groups:
+        groups[n] = any(x["object"].lower() == n for x in st)
+    todo = [*groups, *sorted(plain, key=lambda n: joint.longrun_of(wf, wf._objects[n.lower()]) is not None)]
     guess = {(m.lower(), s.lower()) for m, s in solutions(st)} | {
         (m, s) for m in users if not names or m in models for s in wf._objects[m]._solved if not names or models[m] is None or s in models[m]}
     if names:
@@ -316,6 +379,25 @@ def refresh(wf, names: Sequence[str] = (), series: bool = False) -> RefreshResul
             tell(k, name)
             k += 1
             o = wf._objects[name.lower()]
+            if o.kind in joint.JOINT:
+                mine = [e.name for e in joint.derived(wf, o.name)]
+                b0, n0 = _flat(o), _nobs(o)
+                try:
+                    if groups[name.lower()]:
+                        o.refresh()
+                    else:
+                        joint.sync(o)
+                except Exception as e:  # noqa: BLE001
+                    bad |= {name.lower(), *(x.lower() for x in mine)}
+                    res.failed.append({"object": o.name, "kind": o.kind, "why": _reason(e)})
+                    continue
+                res.done.append(_joint_entry(o, b0, n0, mine))
+                continue
+            lr = joint.longrun_of(wf, o)
+            if lr is not None and lr.name.lower() in bad:
+                bad.add(name.lower())
+                res.failed.append({"object": o.name, "kind": "equation", "why": f"장기식 {lr.name}을(를) 다시 추정하지 못해 그대로 두었습니다"})
+                continue
             before = (dict(o.eq.statistics or {}), dict(o.eq.regression_results or {}))
             try:
                 o.refresh()
